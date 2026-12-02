@@ -659,3 +659,117 @@ def test_slicing_the_board_carries_its_hole_marks(win, monkeypatch):
     win._controls.set_hole_marks()
     p = win._controls.get_params()
     assert p["bolt_holes"] == "1" and "hole_ring_counts" not in p
+
+
+# --- Tools > Test Specimens (docs/PLAN_SPECIMEN_LIBRARY.md, S4) ---------------------------------
+
+def _specimens_dialog(tmp_path, job=None):
+    from cfrp_core import ProcessConfig
+    from cfrp_core.specimens import SPECIMEN_MACHINE
+    from gui.specimens_dialog import SpecimensDialog
+    return SpecimensDialog(ProcessConfig, lambda: SPECIMEN_MACHINE, job=job, root=tmp_path / "templates")
+
+
+def test_specimens_dialog_builds_the_job_and_plans_it(app, tmp_path):
+    dlg = _specimens_dialog(tmp_path)
+    dlg.template.setCurrentIndex(dlg.template.findData("D7264-FLEX-32"))
+    job = dlg.current_job()
+    assert [lv.code for lv in job.levels] == ["L", "H"] and job.count_per_level == 12
+    assert "L: 61.44 x 13 mm, 5 layers" in dlg.plan_lbl.text() and dlg.write_btn.isEnabled()
+    dlg.template.setCurrentIndex(dlg.template.findData("D3039-T-0"))       # 250 mm: not on a 180 bed
+    assert "does not fit" in dlg.plan_lbl.text() and not dlg.write_btn.isEnabled()
+
+
+def test_specimens_dialog_writes_the_same_files_as_the_cli(app, tmp_path):
+    from cfrp_core.specimens import LevelSpec, SpecimenJob
+    job = SpecimenJob(project="ML01", template_id="D2344-SBS", thickness_mm=4.0, layer_height_mm=0.5,
+                      levels=(LevelSpec(code="L", track_gap_mm=1.2),), count_per_level=2, spare_per_level=0)
+    dlg = _specimens_dialog(tmp_path, job)
+    written = dlg.write_to(tmp_path / "out")
+    names = sorted(p.name.split("_n2")[1] for p in written)
+    assert names == [".gcode", "_bedmap.svg", "_report.txt", "_specimens.csv"]
+    assert dlg.job.template_id == "D2344-SBS" and len(dlg.files[0].rows) == 2
+
+
+def test_specimens_dialog_saves_a_lab_template(app, tmp_path):
+    dlg = _specimens_dialog(tmp_path)
+    dlg.template.setCurrentIndex(dlg.template.findData("D570-WATER-BAR"))
+    dlg.levels.item(0, 2).setText("0, 90, 0")
+    path, mine = dlg.save_as_template("LAB-WATER-3", "Water bar, three plies")
+    assert path.is_file() and mine.default_layup == (0.0, 90.0, 0.0)
+    assert dlg.template.currentData() == "LAB-WATER-3"
+
+
+def test_project_keeps_the_last_specimen_job(win, tmp_path):
+    from cfrp_core.specimens import LevelSpec, SpecimenJob
+    job = SpecimenJob(project="ML02", template_id="D7264-FLEX-32", thickness_mm=1.6, layer_height_mm=0.32,
+                      levels=(LevelSpec(code="H", track_gap_mm=0.6),), count_per_level=4, seed=9)
+    win._specimens.form.set_job(job)                 # the job on the Test Specimens tab is saved
+    path = win.save_project(str(tmp_path / "spec"))
+    win._specimens.form.seed.setValue(1)
+    win._open_project(path)
+    back = win._specimens.form.current_job().model_copy(update={"date": None})
+    assert back == job and win._specimen_job.seed == 9
+
+
+
+# --- Library and the Test Specimens tab ------------------------------------------------------
+
+def test_library_lists_every_kind_and_searches(app, tmp_path):
+    from gui.library_panel import LibraryPanel
+    lib = LibraryPanel(lambda: {"shape": "Circle", "width": 40.0, "v_max": 99.0}, parts_root=tmp_path)
+    heads = [lib.tree.topLevelItem(i).text(0) for i in range(lib.tree.topLevelItemCount())]
+    assert [h.split("  (")[0] for h in heads] == ["Test specimens", "Calibration coupons", "Sample parts", "My parts"]
+    lib.search.setText("D7264")
+    assert lib.tree.topLevelItemCount() == 1 and lib.tree.topLevelItem(0).child(0).text(0) == "D7264-FLEX-32"
+    lib.search.setText("zzzz")
+    assert "Nothing matches" in lib.tree.topLevelItem(0).text(0)
+
+
+def test_library_actions_emit_and_save_parts(app, tmp_path):
+    from gui.library_panel import LibraryPanel
+    lib = LibraryPanel(lambda: {"shape": "Circle", "width": 40.0, "v_max": 99.0}, parts_root=tmp_path)
+    got = []
+    lib.add_specimen.connect(lambda t: got.append(("spec", t)))
+    lib.load_part.connect(lambda p: got.append(("part", p)))
+    lib.write_coupon.connect(lambda k: got.append(("coupon", k)))
+    assert lib.select("D2344-SBS") and lib.primary.text() == "Add to bed"
+    lib.run_primary()
+    assert lib.select("plate-60-cross") and lib.primary.text() == "Load"
+    lib.run_primary()
+    assert lib.select("track_gap") and lib.primary.text() == "Write G-code…"
+    lib.run_primary()
+    path = lib.save_current_as("my disc")
+    assert path.is_file() and lib.current().id == "mine:my disc" and lib.delete_btn.isVisibleTo(lib)
+    lib.run_primary()
+    assert got[0] == ("spec", "D2344-SBS") and got[1][1]["layup_seq"] == "0, 90" and got[2] == ("coupon", "track_gap")
+    assert got[3][1] == {"shape": "Circle", "width": 40.0}          # machine / material keys not kept
+
+
+def test_specimens_page_previews_the_bed_without_slicing(app, tmp_path):
+    from cfrp_core import ProcessConfig
+    from cfrp_core.specimens import SPECIMEN_MACHINE
+    from gui.specimens_dialog import SpecimensPage
+    page = SpecimensPage(ProcessConfig, lambda: SPECIMEN_MACHINE, root=tmp_path)
+    page.form.select_template("D7264-FLEX-32")
+    page.form.thickness.setValue(1.6)
+    assert page.preview.files.count() == 2                     # L and H: one file each
+    assert "L-B14 (spare)" in page.preview.current_svg()
+    page.form.count.setValue(6)
+    page.form.spares.setValue(1)
+    page.form.mix.setChecked(True)                              # both levels on one bed
+    assert page.preview.files.count() == 1 and "14 specimen" in page.preview.title.text()
+    page.form.count.setValue(40)                                # does not fit: said, not drawn
+    assert "do not fit" in page.preview.note.text() and not page.form.write_btn.isEnabled()
+
+
+def test_main_window_library_loads_parts_and_adds_specimens(win):
+    win._controls.v_max_spin.setValue(17.0) if hasattr(win._controls, "v_max_spin") else win._controls.vmax_spin.setValue(17.0)
+    win._library.select("disc-60")
+    win._library.run_primary()
+    p = win._controls.get_params()
+    assert p["shape"] == "Circle" and p["width"] == 60.0 and p["v_max"] == 17.0      # speed kept
+    win._library.select("D150-DIEL-50")
+    win._library.run_primary()
+    assert win._modes.currentWidget() is win._specimens
+    assert win._specimens.form.template.currentData() == "D150-DIEL-50"

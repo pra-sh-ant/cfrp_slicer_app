@@ -46,10 +46,15 @@ src/cfrp_core/            UI-free slicing library (no Qt or other UI imports)
   hints.py                fix_hint: plain-language fix for each check message
   project.py              .cfrpproj: settings + PCB design + ink settings + print mode
   profiles.py             named machine / fibre-resin / ink profiles (user folder)
+  library.py              the part library: specimens, calibration coupons, sample parts, the
+                          user's parts (~/.cfrp_slicer/parts/*.cfrpproj, part settings only)
   specimens/              test specimen library (docs/PLAN_SPECIMEN_LIBRARY.md): templates.py
                           (standards as data, bundled data/*.json + user folder), sizes.py (safe
                           size rules), naming.py (specimen / trace IDs, job file names),
-                          build.py (padded Square/Rectangle per specimen -> slice_part, CSV row)
+                          layout.py (slots on the bed), build.py (one specimen: padded
+                          Square/Rectangle; a bed: padded boxes as a temporary STL, Print All
+                          Islands, per-island gaps via geometry.island_track_gaps; CSV rows,
+                          bed map SVG, report)
   specialty.py            Mushroom overhang test (lru-cached, copies returned)
   gcode/writer.py         compile_gcode (Marlin-style, M1995 UV)
   validation.py           validate_trajectory (spec §13)
@@ -60,7 +65,9 @@ src/cfrp_core/            UI-free slicing library (no Qt or other UI imports)
   board.py                slice_structural_board: fibre laminate + DIW on top
 gui/                      PySide6 app: controls_panel (greyed settings), results_panel
                           (issues, dashboard, G-code), viewer_gl + toolpath_mesh +
-                          range_slider (shaded tube viewer), pcb_editor (structural PCB)
+                          range_slider (shaded tube viewer), pcb_editor (structural PCB),
+                          specimens_dialog (Test Specimens tab: SpecimenForm + BedPreview;
+                          the same form as a dialog), library_panel (Library tab)
 tests/                    pytest + hypothesis; tests/golden = characterization data
 ```
 

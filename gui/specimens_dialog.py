@@ -1,0 +1,608 @@
+"""Test specimens in the app (cfrp_core.specimens; docs/PLAN_SPECIMEN_LIBRARY.md).
+
+    SpecimenForm     the job: specimen, thickness, fibre levels, count,
+                     spacing, pad, yarn; Write files (sliced in the
+                     background) and Save as template
+    SpecimensPage    the Test Specimens tab: the form beside a live bed map
+                     (drawn from the layout, no slicing) of every file
+    SpecimensDialog  the form in a dialog (Tools > Test Specimens)
+"""
+from __future__ import annotations
+
+import datetime as dt
+from pathlib import Path
+
+from PySide6.QtCore import QByteArray, Qt, QThread, Signal
+from PySide6.QtSvgWidgets import QSvgWidget
+from PySide6.QtWidgets import (
+    QAbstractItemView,
+    QCheckBox,
+    QComboBox,
+    QDialog,
+    QDoubleSpinBox,
+    QFileDialog,
+    QFormLayout,
+    QHBoxLayout,
+    QInputDialog,
+    QLabel,
+    QLineEdit,
+    QMessageBox,
+    QProgressBar,
+    QPushButton,
+    QScrollArea,
+    QSpinBox,
+    QSplitter,
+    QTableWidget,
+    QTableWidgetItem,
+    QVBoxLayout,
+    QWidget,
+)
+
+from cfrp_core.legacy import parse_layup
+from cfrp_core.specimens import (
+    LevelSpec,
+    SpecimenJob,
+    list_templates,
+    make_specimen_job,
+    plan_specimen,
+    preview_job,
+    rows_to_csv,
+    save_template,
+    serpentine_pad,
+)
+
+
+def _spin(lo, hi, value, step, decimals=2, suffix=" mm"):
+    s = QDoubleSpinBox()
+    s.setRange(lo, hi)
+    s.setDecimals(decimals)
+    s.setSingleStep(step)
+    s.setValue(value)
+    s.setSuffix(suffix)
+    return s
+
+
+def write_files(files, folder) -> list[Path]:
+    """Every file of every SpecimenFile into `folder`; returns the paths."""
+    folder = Path(folder)
+    folder.mkdir(parents=True, exist_ok=True)
+    written = []
+    for f in files:
+        parts = {".gcode": f.result.gcode, "_specimens.csv": rows_to_csv(f.rows), "_report.txt": f.report}
+        if f.svg:
+            parts["_bedmap.svg"] = f.svg
+        for suffix, text in parts.items():
+            path = folder / f"{f.stem}{suffix}"
+            path.write_text(text, encoding="utf-8")
+            written.append(path)
+    return written
+
+
+class _SliceJob(QThread):
+    """make_specimen_job off the UI thread."""
+    done = Signal(object)          # list[SpecimenFile]
+    failed = Signal(str)
+
+    def __init__(self, job, base, machine, root):
+        super().__init__()
+        self._args = (job, base, machine, root)
+
+    def run(self):
+        try:
+            self.done.emit(make_specimen_job(*self._args))
+        except Exception as exc:                       # shown to the user, never lost
+            self.failed.emit(str(exc))
+
+
+class SpecimenForm(QWidget):
+    """`base()` -> ProcessConfig of the current material / speed / G-code
+    settings; `machine()` -> MachineProfile. `changed` fires on every edit;
+    `written(files, folder)` after Write files. `root`: user template folder
+    (tests)."""
+
+    changed = Signal()
+    written = Signal(object, str)
+
+    def __init__(self, base, machine, job: SpecimenJob | None = None, root=None, parent=None):
+        super().__init__(parent)
+        self._base, self._machine, self._root = base, machine, root
+        self.files, self.job, self._worker = [], None, None
+        self.pages, self.error = [], ""          # preview_job of the current job, or why it cannot print
+        lay = QVBoxLayout(self)
+        form = QFormLayout()
+        form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
+        form.setRowWrapPolicy(QFormLayout.DontWrapRows)
+        lay.addLayout(form)
+
+        self.template = QComboBox()
+        self.template.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.template.setMinimumContentsLength(18)
+        self.template.setToolTip("The standard and specimen. Your own templates (Save as template) follow the "
+                                 "bundled ones.")
+        form.addRow("Specimen", self.template)
+        self.about = QLabel()
+        self.about.setObjectName("hint")
+        self.about.setWordWrap(True)
+        self.about.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        form.addRow("", self.about)
+        self.project = QLineEdit("ML01")
+        self.project.setToolTip("Project code at the front of every ID and file name (letters and digits).")
+        form.addRow("Project", self.project)
+        self.thickness = _spin(0.1, 50, 1.6, 0.1)
+        self.thickness.setToolTip("Nominal thickness t; the template's size rules and the layer count use it.")
+        form.addRow("Thickness", self.thickness)
+        self.layer_h = _spin(0.05, 2, 0.32, 0.01)
+        form.addRow("Layer height", self.layer_h)
+
+        self.levels = QTableWidget(0, 3)
+        self.levels.setHorizontalHeaderLabels(["Level", "Track gap (mm)", "Layup (blank = template's)"])
+        self.levels.horizontalHeader().setStretchLastSection(True)
+        self.levels.verticalHeader().setVisible(False)
+        self.levels.setSelectionBehavior(QAbstractItemView.SelectRows)
+        self.levels.setFixedHeight(120)              # a header and four levels; more scroll
+        self.levels.setToolTip("One row per fibre level: a capital letter, its track gap, and optionally a "
+                               "layup such as 0, 90, 0.")
+        lv_box = QWidget()
+        lv_lay = QVBoxLayout(lv_box)
+        lv_lay.setContentsMargins(0, 0, 0, 0)
+        lv_lay.addWidget(self.levels)
+        btns = QHBoxLayout()
+        add, rem = QPushButton("Add level"), QPushButton("Remove level")
+        add.clicked.connect(self._add_next_level)
+        rem.clicked.connect(self._remove_level)
+        btns.addWidget(add)
+        btns.addWidget(rem)
+        btns.addStretch(1)
+        lv_lay.addLayout(btns)
+        form.addRow("Fibre levels", lv_box)
+
+        self.count = QSpinBox()
+        self.count.setRange(1, 200)
+        self.count.setValue(12)
+        self.count.setToolTip("Specimens per level. 1 with no spares = a single specimen per file.")
+        form.addRow("Per level", self.count)
+        self.spares = QSpinBox()
+        self.spares.setRange(0, 50)
+        self.spares.setValue(2)
+        form.addRow("Spares per level", self.spares)
+        self.gap = _spin(1, 50, 5, 0.5)
+        self.gap.setToolTip("Clear space between neighbouring slots on the bed.")
+        form.addRow("Space between", self.gap)
+        self.margin = _spin(0, 50, 10, 1)
+        form.addRow("Bed margin", self.margin)
+        self.mix = QCheckBox("All levels on one bed")
+        self.mix.setToolTip("All fibre levels in one stroke on one bed (they must share a layup). "
+                            "Off: one file per level.")
+        form.addRow("", self.mix)
+        self.randomise = QCheckBox("Shuffle levels")
+        self.randomise.setToolTip("On a mixed bed, place the levels in random slots (by the seed) so bed "
+                                  "position does not follow the level.")
+        self.randomise.setChecked(True)
+        form.addRow("", self.randomise)
+        self.seed = QSpinBox()
+        self.seed.setRange(0, 999999)
+        self.seed.setToolTip("Same seed, same bed: it is written in the report.")
+        form.addRow("Seed", self.seed)
+        self.pad = QComboBox()
+        self.pad.addItem("Nominal (on the outline)", "nominal")
+        self.pad.addItem("Fill (solid, part larger)", "fill")
+        self.pad.setToolTip("How far the outline is grown for the serpentine's U-turns.\n"
+                            "Nominal: fibre on the outline to within half a gap; small specimens under-filled.\n"
+                            "Fill: solid to the outline; the turns lie outside it, so the part comes out larger.\n"
+                            "The report gives each specimen's coverage; measure the printed part either way.")
+        form.addRow("Outline pad", self.pad)
+        self.tex = _spin(0, 100000, 0, 1, 1, " tex")
+        self.tex.setToolTip("Dry yarn linear density (g per km) for the nominal Vf; 0 leaves Vf blank.")
+        form.addRow("Yarn", self.tex)
+        self.density = _spin(0, 10, 0, 0.01, 2, " g/cm³")
+        self.density.setToolTip("Fibre density for the nominal Vf; 0 leaves Vf blank.")
+        form.addRow("Fibre density", self.density)
+
+        # The full plan: sizes, layers, pad, the template's warnings.
+        self.plan_lbl = QLabel()
+        self.plan_lbl.setWordWrap(True)
+        self.plan_lbl.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        lay.addWidget(self.plan_lbl)
+        lay.addStretch(1)
+        # The footer: one line saying what will print (or why not), and the
+        # actions. The Test Specimens tab pins it under the scrolling form.
+        self.footer = QWidget()
+        foot = QVBoxLayout(self.footer)
+        foot.setContentsMargins(0, 6, 0, 0)
+        self.summary = QLabel()
+        self.summary.setAccessibleName("Job summary")
+        foot.addWidget(self.summary)
+        self.busy = QProgressBar()
+        self.busy.setRange(0, 0)
+        self.busy.setVisible(False)
+        self.busy.setAccessibleName("Slicing the specimens")
+        foot.addWidget(self.busy)
+        row = QHBoxLayout()
+        self.write_btn = QPushButton("Write files…")
+        self.write_btn.setObjectName("primary")
+        self.write_btn.setToolTip("Slice the job and write the G-code, CSV, bed map and report to a folder")
+        self.write_btn.clicked.connect(self._write)
+        self.template_btn = QPushButton("Save as template…")
+        self.template_btn.setToolTip("Keep a copy of this specimen under your own id (e.g. with your layup)")
+        self.template_btn.clicked.connect(self._save_template)
+        row.addWidget(self.write_btn, 1)
+        row.addWidget(self.template_btn)
+        foot.addLayout(row)
+        lay.addWidget(self.footer)
+
+        self._refresh_templates()
+        if job is not None:
+            self.set_job(job)
+        else:
+            self._add_level("L", 1.2, "")
+            self._add_level("H", 0.6, "")
+        self.template.currentIndexChanged.connect(self._update_plan)
+        for w in (self.thickness, self.layer_h, self.count, self.spares, self.gap, self.margin, self.seed,
+                  self.tex, self.density):
+            w.valueChanged.connect(self._update_plan)
+        self.project.textChanged.connect(self._update_plan)
+        self.levels.itemChanged.connect(self._update_plan)
+        for w in (self.mix, self.randomise):
+            w.toggled.connect(self._update_plan)
+        self.pad.currentIndexChanged.connect(self._update_plan)
+        self._update_plan()
+
+    # --- levels -----------------------------------------------------------------------
+    def _add_level(self, code, gap, layup):
+        r = self.levels.rowCount()
+        self.levels.blockSignals(True)
+        self.levels.insertRow(r)
+        for c, text in enumerate((code, f"{gap:g}", layup)):
+            self.levels.setItem(r, c, QTableWidgetItem(text))
+        self.levels.blockSignals(False)
+
+    def _add_next_level(self):
+        used = {self.levels.item(r, 0).text().strip() for r in range(self.levels.rowCount()) if self.levels.item(r, 0)}
+        code = next((c for c in "LHMNABCDEFGJKPQRSTUVWXYZ" if c not in used), "")
+        self._add_level(code, 1.2, "")
+        self._update_plan()
+
+    def _remove_level(self):
+        rows = sorted({i.row() for i in self.levels.selectedIndexes()}, reverse=True) or [self.levels.rowCount() - 1]
+        for r in rows:
+            if r >= 0:
+                self.levels.removeRow(r)
+        self._update_plan()
+
+    def _level_specs(self):
+        out = []
+        for r in range(self.levels.rowCount()):
+            cell = [(self.levels.item(r, c).text().strip() if self.levels.item(r, c) else "") for c in range(3)]
+            if not any(cell):
+                continue
+            try:
+                gap = float(cell[1])
+            except ValueError as exc:
+                raise ValueError(f"Level {cell[0] or r + 1}: the track gap {cell[1]!r} is not a number.") from exc
+            out.append(LevelSpec(code=cell[0], track_gap_mm=gap, layup=parse_layup(cell[2]) if cell[2] else None))
+        if not out:
+            raise ValueError("Add at least one fibre level (a letter and its track gap).")
+        return tuple(out)
+
+    # --- job ----------------------------------------------------------------------------
+    def _refresh_templates(self, select=None):
+        current = select or self.template.currentData()
+        self._templates = list_templates(self._root)
+        self.template.blockSignals(True)
+        self.template.clear()
+        for t in self._templates.values():
+            self.template.addItem(f"{t.id}  ({t.standard}: {t.title})", t.id)
+        if current in self._templates:
+            self.template.setCurrentIndex(list(self._templates).index(current))
+        self.template.blockSignals(False)
+
+    def select_template(self, template_id: str) -> bool:
+        """Choose a template (from the Library's Add to bed)."""
+        if template_id not in self._templates:
+            self._refresh_templates()
+        if template_id not in self._templates:
+            return False
+        self.template.setCurrentIndex(list(self._templates).index(template_id))
+        t = self._templates[template_id]
+        if t.nominal_thickness_mm and t.nominal_thickness_mm != self.thickness.value():
+            self.thickness.setValue(t.nominal_thickness_mm)
+        self._update_plan()
+        return True
+
+    def current_job(self) -> SpecimenJob:
+        return SpecimenJob(
+            project=self.project.text().strip(), template_id=self.template.currentData(),
+            thickness_mm=self.thickness.value(), layer_height_mm=self.layer_h.value(), levels=self._level_specs(),
+            count_per_level=self.count.value(), spare_per_level=self.spares.value(),
+            gap_between_mm=self.gap.value(), bed_margin_mm=self.margin.value(), randomise=self.randomise.isChecked(),
+            seed=self.seed.value(), mix_levels=self.mix.isChecked(), date=dt.date.today(),
+            fibre_tex=self.tex.value() or None, fibre_density_g_cm3=self.density.value() or None,
+            pad=self.pad.currentData())
+
+    def set_job(self, job: SpecimenJob):
+        if job.template_id in self._templates:
+            self.template.setCurrentIndex(list(self._templates).index(job.template_id))
+        self.project.setText(job.project)
+        self.thickness.setValue(job.thickness_mm)
+        self.layer_h.setValue(job.layer_height_mm)
+        self.levels.setRowCount(0)
+        for lv in job.levels:
+            self._add_level(lv.code, lv.track_gap_mm, ", ".join(f"{a:g}" for a in lv.layup) if lv.layup else "")
+        self.count.setValue(job.count_per_level)
+        self.spares.setValue(job.spare_per_level)
+        self.gap.setValue(job.gap_between_mm)
+        self.margin.setValue(job.bed_margin_mm)
+        self.randomise.setChecked(job.randomise)
+        self.seed.setValue(job.seed)
+        self.mix.setChecked(job.mix_levels)
+        self.pad.setCurrentIndex(max(0, self.pad.findData(job.pad)))
+        self.tex.setValue(job.fibre_tex or 0.0)
+        self.density.setValue(job.fibre_density_g_cm3 or 0.0)
+        self._update_plan()
+
+    def _update_plan(self, *_):
+        """What the job will print, before any slicing: sizes, pad, layers,
+        how many files, the template's warnings. Red, with Write off, when
+        the job cannot be printed."""
+        t = self._templates.get(self.template.currentData())
+        if t is None:
+            return
+        self.about.setText(f"{t.standard}; checked: {t.edition_checked}." + "".join(f"\n{n}" for n in t.notes))
+        machine = self._machine()
+        try:
+            job = self.current_job()
+            r_min = self._base().min_radius_mm
+            lines = []
+            for lv in job.levels:
+                p = plan_specimen(t, job, lv, r_min, machine)
+                lines.append(f"{lv.code}: {p.x_mm:g} x {p.y_mm:g} mm, {p.layers} layers, layup "
+                             f"{'/'.join(f'{a:g}' for a in p.layup)}, pad "
+                             f"{serpentine_pad(lv.track_gap_mm, r_min, job.pad):g} mm")
+                lines += [f"  ! {w}" for w in p.warnings if f"  ! {w}" not in lines]   # each warning once
+            self.pages = preview_job(job, self._base(), machine, self._root)   # the bed must lay out too
+            n = job.count_per_level + job.spare_per_level
+            one_bed = job.mix_levels and len(job.levels) > 1
+            files = 1 if one_bed else len(job.levels)
+            per_file = n * len(job.levels) if one_bed else n
+            lines.append(f"{files} file(s), {per_file} specimen(s) each, on a {machine.bed_x_mm:g} x "
+                         f"{machine.bed_y_mm:g} mm bed (Machine settings).")
+            self.plan_lbl.setStyleSheet("")
+            self.plan_lbl.setText("\n".join(lines))
+            warn = sum(line.startswith("  !") for line in lines)
+            self._set_summary(f"{files} file(s) x {per_file} specimen(s): ready"
+                              + (f"; {warn} warning(s), see the plan at the end of the form" if warn else ""),
+                              ok=True)
+            self.write_btn.setEnabled(self._worker is None)
+        except ValueError as exc:
+            self.pages, self.error = [], str(exc).split("\n")[0]
+            self.plan_lbl.setStyleSheet("color: #e06c5f;")
+            self.plan_lbl.setText("Cannot print this: " + self.error)
+            self._set_summary("Cannot print this: " + self.error, ok=False)
+            self.write_btn.setEnabled(False)
+        else:
+            self.error = ""
+        self.changed.emit()
+
+    def _set_summary(self, text: str, ok: bool):
+        """One line in the footer (the whole text as its tooltip); red when
+        the job cannot print."""
+        self.summary.setStyleSheet("" if ok else "color: #e06c5f;")
+        width = max(self.footer.width() - 8, 280)
+        self.summary.setText(self.summary.fontMetrics().elidedText(text, Qt.ElideRight, width))
+        self.summary.setToolTip(text)
+
+    # --- actions ------------------------------------------------------------------------
+    def write_to(self, folder, job: SpecimenJob | None = None) -> list[Path]:
+        """Slice the job (here, blocking) and write every file to `folder`."""
+        job = job or self.current_job()
+        files = make_specimen_job(job, self._base(), self._machine(), self._root)
+        written = write_files(files, folder)
+        self.files, self.job = files, job
+        return written
+
+    def _write(self):
+        try:
+            job = self.current_job()
+        except ValueError as exc:
+            QMessageBox.critical(self, "Specimens", str(exc))
+            return
+        folder = QFileDialog.getExistingDirectory(self, "Folder for the specimen files")
+        if not folder:
+            return
+        self._worker = _SliceJob(job, self._base(), self._machine(), self._root)
+        self._worker.done.connect(lambda files: self._written(job, files, folder))
+        self._worker.failed.connect(self._failed)
+        self.write_btn.setEnabled(False)
+        self.busy.setVisible(True)
+        self._worker.start()
+
+    def _finish_worker(self):
+        self.busy.setVisible(False)
+        if self._worker is not None:
+            self._worker.wait()
+        self._worker = None
+        self._update_plan()
+
+    def _failed(self, msg):
+        self._finish_worker()
+        QMessageBox.critical(self, "Specimens failed", msg)
+
+    def _written(self, job, files, folder):
+        self._finish_worker()
+        try:
+            written = write_files(files, folder)
+        except OSError as exc:
+            QMessageBox.critical(self, "Files not written", str(exc))
+            return
+        self.files, self.job = files, job
+        yarn = sum(r["yarn_m"] for f in files for r in f.rows)
+        bad = sum(r["gauge_violations"] for f in files for r in f.rows)
+        QMessageBox.information(
+            self, "Specimen files written",
+            f"Wrote to {folder}:\n  " + "\n  ".join(p.name for p in written)
+            + f"\n\n{sum(len(f.rows) for f in files)} specimens, {yarn:.1f} m of yarn in them, "
+              f"{bad} tight turn(s) in a gauge zone. Print the bed map at 100 % to label the parts.")
+        self.written.emit(files, folder)
+
+    def _save_template(self):
+        t = self._templates.get(self.template.currentData())
+        if t is None:
+            return
+        new_id, ok = QInputDialog.getText(self, "Save as template", "New template id (letters, digits, dashes):",
+                                          text=f"LAB-{t.id}")
+        if not ok or not new_id.strip():
+            return
+        title, ok = QInputDialog.getText(self, "Save as template", "Title:", text=t.title)
+        if not ok:
+            return
+        try:
+            path, mine = self.save_as_template(new_id.strip(), title.strip() or t.title)
+        except Exception as exc:
+            QMessageBox.critical(self, "Template not saved", str(exc))
+            return
+        QMessageBox.information(self, "Template saved", f"Saved {mine.id} to {path}.")
+
+    def save_as_template(self, new_id: str, title: str):
+        """The chosen template under a new id and title, with the first
+        level's layup (if typed) as its default; listed and selected."""
+        t = self._templates[self.template.currentData()]
+        levels = self._level_specs()
+        layup = levels[0].layup if levels and levels[0].layup else t.default_layup
+        mine = t.model_validate({**t.model_dump(), "id": new_id, "title": title, "default_layup": layup,
+                                 "edition_checked": f"{t.edition_checked}; copied as a lab template"})
+        path = save_template(mine, self._root)
+        self._refresh_templates(select=mine.id)
+        self._update_plan()
+        return path, mine
+
+
+class BedPreview(QWidget):
+    """The bed map of each file a job will write, drawn from the layout
+    (no slicing): a file chooser when there are several, the map kept at
+    the bed's proportions, or why the job cannot be laid out."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        lay = QVBoxLayout(self)
+        head = QHBoxLayout()
+        self.title = QLabel("Bed preview")
+        self.title.setStyleSheet("font-weight: bold; color: #e4e6ff;")
+        self.files = QComboBox()
+        self.files.setAccessibleName("File to preview")
+        self.files.currentIndexChanged.connect(self._show)
+        head.addWidget(self.title, 1)
+        head.addWidget(self.files)
+        lay.addLayout(head)
+        self.svg = QSvgWidget()
+        self.svg.setStyleSheet("background: #f4f4f0; border-radius: 4px;")
+        self.svg.setMinimumSize(320, 320)
+        self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)
+        lay.addWidget(self.svg, 1)
+        self.note = QLabel()
+        self.note.setObjectName("hint")
+        self.note.setWordWrap(True)
+        lay.addWidget(self.note)
+        self._pages: list[tuple[str, str, int]] = []
+
+    def show_pages(self, pages):
+        self._pages = list(pages)
+        self.files.blockSignals(True)
+        self.files.clear()
+        for name, _svg, n in self._pages:
+            self.files.addItem(f"{name.split('_')[3]}  ({n})", name)
+        self.files.blockSignals(False)
+        self.files.setVisible(len(self._pages) > 1)
+        self._show()
+
+    def show_error(self, message: str):
+        self._pages = []
+        self.files.blockSignals(True)
+        self.files.clear()
+        self.files.blockSignals(False)
+        self.files.setVisible(False)
+        self.svg.load(QByteArray())
+        self.title.setText("Bed preview")
+        self.note.setStyleSheet("color: #e06c5f;")
+        self.note.setText(message)
+
+    def _show(self, *_):
+        if not self._pages:
+            return
+        name, svg, n = self._pages[max(self.files.currentIndex(), 0)]
+        self.svg.load(QByteArray(svg.encode("utf-8")))
+        self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)      # load() resets it
+        self.title.setText(f"Bed preview: {n} specimen(s)")
+        self.note.setStyleSheet("")
+        self.note.setText(f"{name}\nSolid = specimen, dashed = slot with fibre pad; the front of the bed is at "
+                          "the bottom. Write files slices the bed and saves this map with it.")
+
+    def current_svg(self) -> str:
+        return self._pages[max(self.files.currentIndex(), 0)][1] if self._pages else ""
+
+
+class SpecimensPage(QWidget):
+    """The Test Specimens tab: the form, and the bed it will print, updated
+    as you type. `show_result(result)` after writing (to see the first bed
+    in the 3D viewer)."""
+
+    show_result = Signal(object)
+
+    def __init__(self, base, machine, root=None, parent=None):
+        super().__init__(parent)
+        self._base, self._machine, self._root = base, machine, root
+        split = QSplitter(Qt.Horizontal)
+        scroll = QScrollArea()
+        scroll.setWidgetResizable(True)
+        scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        self.form = SpecimenForm(base, machine, root=root)
+        scroll.setWidget(self.form)
+        scroll.setMinimumWidth(440)
+        self.preview = BedPreview()
+        left = QWidget()
+        left_lay = QVBoxLayout(left)
+        left_lay.setContentsMargins(0, 0, 6, 6)
+        left_lay.addWidget(scroll, 1)
+        self.form.layout().removeWidget(self.form.footer)      # always in view, under the form
+        left_lay.addWidget(self.form.footer)
+        split.addWidget(left)
+        split.addWidget(self.preview)
+        split.setStretchFactor(1, 1)
+        split.setSizes([480, 800])
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 0, 0, 0)
+        lay.addWidget(split)
+        self.form.changed.connect(self.refresh_preview)
+        self.form.written.connect(lambda files, _folder: self.show_result.emit(files[0].result) if files else None)
+        self.refresh_preview()
+
+    def refresh_preview(self):
+        """The form's latest layout (it lays the bed out on every change)."""
+        if self.form.error or not self.form.pages:
+            self.preview.show_error("Cannot lay out this bed: " + (self.form.error or "no fibre level."))
+        else:
+            self.preview.show_pages(self.form.pages)
+
+
+class SpecimensDialog(QDialog):
+    """The form in a dialog; closes after Write files. Attributes and
+    methods of the form are reachable on the dialog."""
+
+    def __init__(self, base, machine, job: SpecimenJob | None = None, root=None, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("Test Specimens")
+        self.form = SpecimenForm(base, machine, job=job, root=root)
+        lay = QVBoxLayout(self)
+        lay.addWidget(self.form)
+        close = QPushButton("Close")
+        close.clicked.connect(self.reject)
+        lay.addWidget(close, 0, Qt.AlignRight)
+        self.form.written.connect(lambda *_: self.accept())
+
+    def __getattr__(self, name):
+        form = self.__dict__.get("form") if "form" in self.__dict__ else None
+        if form is None:
+            raise AttributeError(name)
+        return getattr(form, name)
+
+
+__all__ = ["BedPreview", "SpecimenForm", "SpecimensDialog", "SpecimensPage", "write_files"]

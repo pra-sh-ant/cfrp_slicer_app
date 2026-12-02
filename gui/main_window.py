@@ -86,7 +86,19 @@ class MainWindow(QMainWindow):
 
         self._results = ResultsPanel(self._machine)
 
-        splitter.addWidget(self._controls)
+        # Left: the settings, and the library of parts to start from
+        from .library_panel import LibraryPanel
+        self._library = LibraryPanel(self._project_params)
+        self._library.load_part.connect(self._load_part)
+        self._library.add_specimen.connect(self._add_specimen)
+        self._library.write_coupon.connect(self._write_coupon)
+        self._left = QTabWidget()
+        self._left.setDocumentMode(True)
+        self._left.addTab(self._controls, "Settings")
+        self._left.addTab(self._library, "Library")
+        self._left.setMinimumWidth(370)
+        self._left.setMaximumWidth(520)
+        splitter.addWidget(self._left)
         splitter.addWidget(self._results)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
@@ -99,9 +111,14 @@ class MainWindow(QMainWindow):
         self._editor.design_changed.connect(self._board_changed)
         self._controls.open_editor_requested.connect(self._show_editor)
         self._board = None            # (BoardDesign, DiwConfig) while a PCB is being sliced
+        self._specimen_job = None     # last Test Specimens job (SpecimenJob), saved in the project
         self._modes = QTabWidget()
         self._modes.setDocumentMode(True)
+        from .specimens_dialog import SpecimensPage
+        self._specimens = SpecimensPage(self._specimen_base, self._controls.get_machine)
+        self._specimens.show_result.connect(self._show_specimen_result)
         self._modes.addTab(splitter, "Fibre Slicer")
+        self._modes.addTab(self._specimens, "Test Specimens")
         self._modes.addTab(self._editor, "Structural PCB (DIW)")
         self.setCentralWidget(self._modes)
 
@@ -157,6 +174,9 @@ class MainWindow(QMainWindow):
         act_calib.triggered.connect(self._generate_calibration)
         act_kit = tools_menu.addAction("Wind Turbine Kit…")
         act_kit.triggered.connect(self._write_turbine_kit)
+        act_spec = tools_menu.addAction("Test Specimens…")
+        act_spec.setToolTip("Standard test specimens (flexure, short-beam, tensile, ...) as a bed in one stroke")
+        act_spec.triggered.connect(self._test_specimens)
 
         help_menu = mb.addMenu("Help")
         act_about = help_menu.addAction("About CFRP Slicer Pro…")
@@ -181,6 +201,11 @@ class MainWindow(QMainWindow):
         tb.addAction("Export CSV…", lambda: self._results.gcode_tab.save_csv()).setToolTip(
             "Export the trajectory as CSV")
         tb.addSeparator()
+        tb.addAction("Library", lambda: (self._modes.setCurrentIndex(0), self._left.setCurrentWidget(self._library),
+                                         self._library.search.setFocus())).setToolTip(
+            "Start from a sample part, one of yours, a test specimen or a calibration coupon (Ctrl+L)")
+        tb.addAction("Specimens", self._test_specimens).setToolTip(
+            "Test specimens: standard bars and coupons as a bed in one stroke")
         tb.addAction("PCB Editor", self._show_editor).setToolTip(
             "Draw a structural PCB: board outline, holes, traces, pads (DIW electronics)")
         tb.addAction("Report…", self._save_report).setToolTip(
@@ -190,6 +215,9 @@ class MainWindow(QMainWindow):
         self._toolbar = tb
 
         # Escape cancels a running slice from anywhere in the window
+        lib = QShortcut(QKeySequence("Ctrl+L"), self)
+        lib.activated.connect(lambda: (self._modes.setCurrentIndex(0), self._left.setCurrentWidget(self._library),
+                                       self._library.search.setFocus()))
         esc = QShortcut(QKeySequence("Escape"), self)
         esc.activated.connect(self._cancel_slice)
 
@@ -430,6 +458,61 @@ class MainWindow(QMainWindow):
               "and drill, and how it goes together.",
         )
 
+    def _specimen_base(self):
+        """The current material, speed and G-code settings as a config."""
+        from cfrp_core import from_legacy_dict, resolve_process_constraints
+        cfg = from_legacy_dict(self._controls.get_params(), layup=self._controls.get_layup())
+        return resolve_process_constraints(cfg).config
+
+    def _test_specimens(self):
+        """Tools > Test Specimens: the Test Specimens tab."""
+        self._modes.setCurrentWidget(self._specimens)
+
+    def _show_specimen_result(self, result):
+        """A written specimen bed, in the 3D viewer."""
+        self._specimen_job = self._specimens.form.job
+        self._modes.setCurrentIndex(0)
+        self._on_finished(result)
+        files = self._specimens.form.files
+        self._status_lbl.setText(f"Specimens written: {files[0].stem} (shown)"
+                                 + (f" and {len(files) - 1} more" if len(files) > 1 else ""))
+
+    # ------------------------------------------------------------------
+    # Library
+    # ------------------------------------------------------------------
+    def _load_part(self, params: dict):
+        """A library part into the settings: its part settings over the
+        defaults; the machine and fibre / resin settings in use are kept."""
+        from cfrp_core.library import PROFILE_KEYS
+        base = {k: v for k, v in self._controls._defaults.items() if k not in PROFILE_KEYS}
+        base.update({k: v for k, v in params.items() if k not in PROFILE_KEYS})
+        self._controls.load_params(base)
+        self._modes.setCurrentIndex(0)
+        self._left.setCurrentWidget(self._controls)
+        self._status_lbl.setText(f"Loaded part: {params.get('shape', 'part')}. Machine and fibre settings kept.")
+
+    def _add_specimen(self, template_id: str):
+        """Library > Add to bed: the Test Specimens tab with that specimen."""
+        self._modes.setCurrentWidget(self._specimens)
+        if self._specimens.form.select_template(template_id):
+            self._status_lbl.setText(f"{template_id}: set the levels and count, then Write files.")
+
+    def _write_coupon(self, kind: str):
+        """Library > Write G-code: one calibration coupon for these settings."""
+        from cfrp_core.calibration import make_coupon
+        path, _ = QFileDialog.getSaveFileName(self, "Save calibration G-code", f"calibration_{kind}.gcode",
+                                              "G-code (*.gcode);;All files (*)")
+        if not path:
+            return
+        try:
+            _, gcode = make_coupon(kind, self._specimen_base(), self._machine)
+            pathlib.Path(path).write_text(gcode, encoding="utf-8")
+        except Exception as exc:
+            QMessageBox.critical(self, "Calibration failed", str(exc))
+            return
+        self._status_lbl.setText(f"Calibration coupon written: {pathlib.Path(path).name}. "
+                                 "Its header says how to read the print.")
+
     def _generate_calibration(self):
         """Write the fibre calibration coupons and the ink flow coupon."""
         from cfrp_core import from_legacy_dict, resolve_process_constraints
@@ -529,10 +612,20 @@ class MainWindow(QMainWindow):
         if not str(path).lower().endswith(SUFFIX):
             path = str(path) + SUFFIX
         save_project(path, self._project_params(), self._editor.design, self._editor.diw_config(),
-                     self._editor.print_mode(), app=self.windowTitle())
+                     self._editor.print_mode(), app=self.windowTitle(),
+                     specimen_job=self._current_specimen_job())
         self._push_recent(path)
         self._status_lbl.setText(f"Project saved: {pathlib.Path(path).name}")
         return path
+
+    def _current_specimen_job(self):
+        """The Test Specimens job to keep in the project: the tab's, if it
+        is valid, else the last one written."""
+        try:
+            job = self._specimens.form.current_job()
+        except ValueError:
+            job = self._specimen_job
+        return job.model_dump(mode="json") if job is not None else None
 
     def _save_project(self):
         path, _ = QFileDialog.getSaveFileName(self, "Save Project", "part.cfrpproj",
@@ -559,6 +652,14 @@ class MainWindow(QMainWindow):
         if proj["diw"] is not None:
             self._editor.load_diw_config(proj["diw"])
         self._editor.set_print_mode(proj["print_mode"])
+        self._specimen_job = None
+        if proj.get("specimen_job"):
+            from cfrp_core.specimens import SpecimenJob
+            try:
+                self._specimen_job = SpecimenJob.model_validate(proj["specimen_job"])
+                self._specimens.form.set_job(self._specimen_job)
+            except ValueError:
+                ignored.append("specimen_job")
         if proj["params"].get("shape") == "Custom Outline" and proj["board"] is not None:
             self._board = (proj["board"], self._editor.diw_config(), self._editor.print_mode())
         self._push_recent(path)

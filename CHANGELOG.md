@@ -5,6 +5,62 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Added (Library and Test Specimens tab)
+- **Library** tab beside Settings (Ctrl+L, or the toolbar's Library): every
+  part to start from in one searchable list: test specimens (Add to bed),
+  calibration coupons (Write G-code, one coupon), sample parts (Load: flat
+  bar, cross-ply and quasi-isotropic plates, disc, hexagon, tube, dome,
+  mushroom, blade, hub) and My parts (Load, Delete). *Save current as part*
+  keeps the part settings in use; loading a part keeps the machine and
+  fibre / resin settings. Double-click or Enter runs an item's action.
+  The list comes from `cfrp_core.library` (UI-free).
+- **Test Specimens** tab (was a dialog; the dialog stays under Tools): the
+  job form beside a live bed map of every file it will write, redrawn on
+  each change without slicing (`specimens.preview_job`, ~3 ms). The footer
+  always shows one line saying what will print or why not; Write files
+  slices in the background and shows the first bed in the 3D viewer.
+  Write files is off whenever the bed cannot be laid out (before, a bed
+  too big for the plate only failed after slicing).
+
+### Added (test specimen library: pad choice, discs)
+- Specimen jobs take `pad`: "nominal" (as before: fibre on the outline to
+  within half a gap, small specimens under-filled) or "fill" (grown by the
+  whole U-turn inset: worst layer 96 to 99 % covered, but the laid part is
+  larger, e.g. a 24 x 8 mm short-beam bar 30 x 9.3 mm). In the dialog as
+  *Outline pad*.
+- Disc specimens (a Circle part; cylinders on a bed; circles on the bed
+  map), and the bundled D570-WATER-DISC (50.8 mm).
+
+### Added (test specimen library, steps S3 to S5)
+- Mixed fibre levels on one bed (`mix_levels`): every specimen in one
+  stroke, each filled at its own level's track gap (new internal geometry
+  field `island_track_gaps`; no GUI setting), levels shuffled over the slots
+  by the seed. Levels on one bed must share a layup.
+- *Tools > Test Specimens…*: pick the specimen, thickness, layer height,
+  fibre levels (gap, layup), count, spares, spacing, seed, yarn tex and
+  density; the dialog shows what will print (sizes, layers, pad, warnings;
+  red when it does not fit) and writes the same files as
+  `tools/make_specimens.py`, then shows the first bed in the viewer.
+  *Save as template…* keeps a copy of a template under your own id. The
+  last job is saved in the project file (`specimen_job`; old files load
+  unchanged).
+- Each specimen row has `coverage_min`: the worst layer's share of the
+  nominal outline covered by fibre. Below 85 % the report says LOW: e.g. a
+  2 mm short-beam bar (12 x 4 mm) at r_min 3 mm reaches only 41 to 60 %,
+  the inset for the U-turns leaving no room.
+- `tools/validation_sweep.py` (and CI's quick sweep) slices a D7264 bed and
+  a mixed D2344 bed; a tight turn in a gauge zone or low coverage fails it.
+
+### Added (test specimen library, step S2: beds)
+- A specimen job with more than one specimen per level (or spares) prints
+  a bed of them in one stroke, one fibre level per file, laid out in a grid
+  inside the bed's margin (`specimens/layout.py`). Every specimen's start is
+  commented in the G-code (`; SPECIMEN ML01-H-B3 START`); the CSV has one
+  row per specimen (yarn length, nominal Vf, turns under r_min and in the
+  gauge zone; `role` test or spare); `_bedmap.svg` shows the bed 1:1 with
+  every ID for labelling; `_report.txt` accounts for all the yarn
+  (specimens, bridges, the rest) and lists the checks.
+
 ### Added (test specimen library, step S1; see docs/PLAN_SPECIMEN_LIBRARY.md)
 - `cfrp_core.specimens`: standard test specimens as templates (ASTM D7264
   flexure, D2344 short-beam, D3039 tensile 0 / 90 / balanced, D150
