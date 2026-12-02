@@ -73,6 +73,11 @@ EXAMPLES = int(os.environ.get("RECIPE_EXAMPLES", "10"))      # more for a longer
                       (39.14536019207296, 8.353900397928317, 4.353900397928314)), core=CORES[2],
          gap=1.3476922772779811, r_min=2.004380602649835, layers=3, edge=2, wrap=False, rings=1, bolt=False,
          drill=False)
+# The first layer's widely spaced zigzag (Strict: lines 2.6 mm apart)
+# chained round three holes into a stroke that crossed itself from one end
+# and not from the other; with no entry point only that end was tried.
+@example(shape=_plate(73.8125, 44.25, (14, 33.96875, 3), (23, 14, 6), (10, 9, 3)), core=CORES[0], gap=1.3125,
+         r_min=1.0, layers=2, edge=2, wrap=False, rings=1, bolt=False, drill=False)
 @settings(max_examples=EXAMPLES, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(shape=outline(), core=st.sampled_from(CORES), gap=st.floats(0.9, 1.6), r_min=st.floats(1.0, 3.0),
        layers=st.integers(1, 3), edge=st.integers(0, 2), wrap=st.booleans(), rings=st.integers(1, 3),

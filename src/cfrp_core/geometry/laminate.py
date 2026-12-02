@@ -367,7 +367,7 @@ def laminate_layer(base_poly, track_gap, min_radius, infill_type, tracks_per_lay
                     q = exit_to.interpolate(exit_to.project(Point(p[-1])))
                     hits += _crossing_count(LineString([p[-1], (q.x, q.y)]),
                                             LineString([tuple(entry_from)] + [tuple(c) for c in route] + list(p)))
-                return (hits, cost(p)), route
+                return (count_crossings(p), hits, cost(p)), route
             # On a part with holes: fewest lines crossed on the way in, then
             # the nearest corner. (A layer that ended by a hole, mid-part,
             # entered the nearest corner across the new layer's lines.)
@@ -377,9 +377,17 @@ def laminate_layer(base_poly, track_gap, min_radius, infill_type, tracks_per_lay
             if holed or exit_to is not None:
                 (_, route), infill_path = min(((entry(p), p) for p in candidates), key=lambda e: e[0][0])
             else:
-                infill_path = min(candidates, key=cost)
+                infill_path = min(candidates, key=lambda p: (count_crossings(p), cost(p)))
                 route = entry(infill_path)[1]
             infill_path = route + infill_path
+        elif infill_path and count_crossings(infill_path):
+            # No entry point (the first layer): the runs round holes can
+            # chain into a stroke that crosses itself from one end and not
+            # from the other (lines 2.6 mm apart on a plate with three holes:
+            # three crossings, against none) -- take the one that crosses least.
+            other = oriented_serpentine(infill_bounds, angle, gap, min_rad, start_from_end=not is_outward,
+                                        spacing=line_spacing, offset=line_offset)
+            infill_path = min((infill_path, other), key=count_crossings) if other else infill_path
 
     if not infill_path:
         return wall_coords if include_boundary else []
