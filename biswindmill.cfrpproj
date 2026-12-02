@@ -1,0 +1,421 @@
+{
+  "format": "cfrpproj",
+  "version": 1,
+  "app": "CFRP Slicer Pro",
+  "params": {
+    "shape": "Wind Turbine Blade (Z)",
+    "width": 135.0,
+    "height": 25.0,
+    "include_boundary": false,
+    "stl_path": null,
+    "stl_islands": "largest",
+    "stl_scale": 1.0,
+    "base_radius": 20.0,
+    "disc_radius": 15.0,
+    "stem_height": 100.0,
+    "blade_chord": 60.0,
+    "blade_tip_chord": 35.0,
+    "blade_thickness": 20.0,
+    "blade_twist": 15.0,
+    "blade_pitch": 4.0,
+    "blade_root_shape": "Rectangle",
+    "blade_root_length": 30.0,
+    "blade_root_width": 40.0,
+    "blade_root_thickness": 20.0,
+    "hub_blades": 3,
+    "hub_shaft": 8.0,
+    "hub_screw": 4,
+    "hub_thickness": 4.0,
+    "wall_thickness": 0.0,
+    "start_x": 80.0,
+    "start_y": 100.0,
+    "track_gap": 1.2,
+    "z_offset": 0.2,
+    "layers": 1,
+    "layup_seq": "0",
+    "load_angle": 0.0,
+    "height_ranges": "",
+    "hold_points": "",
+    "infill_type": "Archimedean (Concentric Spiral)",
+    "tracks_per_layer": 1,
+    "fill_solid": false,
+    "zigzag_respect_radius": false,
+    "fill_centre": false,
+    "strict_bend_radius": true,
+    "fill_pockets": false,
+    "edge_rings": 0,
+    "hole_rings": 2,
+    "wrap_holes": false,
+    "bolt_holes": "",
+    "drill_holes": "",
+    "first_layer_solid": false,
+    "first_layer_infill": null,
+    "first_layer_min_coverage": 0.0,
+    "solid_bottom_layers": 0,
+    "solid_top_layers": 0,
+    "stl_closing_radius": 0.049,
+    "stl_stitch": 5.0,
+    "overhang_span": 15.0,
+    "layer_height": 0.6,
+    "needle_dia": 0.8,
+    "e_mult": 1.6,
+    "density": 0.00115,
+    "weight": 0.004489,
+    "v_max": 10.0,
+    "v_min": 5.0,
+    "accel": 25.0,
+    "decel": 15.0,
+    "p_advance": 3.0,
+    "pump_stall_floor": 5.0,
+    "transition_angle": 30.0,
+    "seam_trim_length": 3.0,
+    "seam_stagger": 0.0,
+    "pa_table": "",
+    "uv_dose": 0.0,
+    "uv_irradiance": 0.0,
+    "uv_spot": 0.0,
+    "anchor_length": 15.0,
+    "min_radius": 3.0,
+    "v_z": 0.0,
+    "v_overhang": 0.0,
+    "dwell": 0.0,
+    "uv": 225,
+    "purge_e": 15.0,
+    "purge_f": 60.0,
+    "travel_f": 600.0,
+    "bed_x": 180.0,
+    "bed_y": 220.0,
+    "z_max": 200.0,
+    "bed_margin": 15.5
+  },
+  "board": {
+    "name": "example structural panel",
+    "outline": [
+      [
+        0.0,
+        0.0
+      ],
+      [
+        60.0,
+        0.0
+      ],
+      [
+        60.0,
+        40.0
+      ],
+      [
+        0.0,
+        40.0
+      ]
+    ],
+    "holes": [
+      {
+        "x": 5.0,
+        "y": 5.0,
+        "d_mm": 3.2,
+        "fibre": "steer",
+        "rings": 0
+      },
+      {
+        "x": 55.0,
+        "y": 5.0,
+        "d_mm": 3.2,
+        "fibre": "steer",
+        "rings": 0
+      },
+      {
+        "x": 55.0,
+        "y": 35.0,
+        "d_mm": 3.2,
+        "fibre": "steer",
+        "rings": 0
+      },
+      {
+        "x": 5.0,
+        "y": 35.0,
+        "d_mm": 3.2,
+        "fibre": "steer",
+        "rings": 0
+      }
+    ],
+    "traces": [
+      {
+        "points": [
+          [
+            12.0,
+            21.27
+          ],
+          [
+            12.0,
+            28.0
+          ],
+          [
+            28.5,
+            28.0
+          ]
+        ],
+        "width_mm": 1.0,
+        "net": "VCC",
+        "name": "VCC",
+        "level": 1,
+        "current_a": 0.0
+      },
+      {
+        "points": [
+          [
+            31.5,
+            28.0
+          ],
+          [
+            42.5,
+            28.0
+          ]
+        ],
+        "width_mm": 1.0,
+        "net": "LED_A",
+        "name": "LED",
+        "level": 1,
+        "current_a": 0.0
+      },
+      {
+        "points": [
+          [
+            45.5,
+            28.0
+          ],
+          [
+            50.0,
+            28.0
+          ],
+          [
+            50.0,
+            18.73
+          ],
+          [
+            12.0,
+            18.73
+          ]
+        ],
+        "width_mm": 1.0,
+        "net": "GND",
+        "name": "GND",
+        "level": 1,
+        "current_a": 0.0
+      },
+      {
+        "points": [
+          [
+            14.0,
+            9.0
+          ],
+          [
+            20.0,
+            9.0
+          ],
+          [
+            20.0,
+            11.0
+          ]
+        ],
+        "width_mm": 0.8,
+        "net": "SG",
+        "name": "gauge lead 1",
+        "level": 1,
+        "current_a": 0.0
+      },
+      {
+        "points": [
+          [
+            20.0,
+            11.0
+          ],
+          [
+            40.0,
+            11.0
+          ],
+          [
+            40.0,
+            12.6
+          ],
+          [
+            20.0,
+            12.6
+          ],
+          [
+            20.0,
+            14.2
+          ],
+          [
+            40.0,
+            14.2
+          ],
+          [
+            40.0,
+            15.8
+          ],
+          [
+            20.0,
+            15.8
+          ]
+        ],
+        "width_mm": 0.6,
+        "net": "SG",
+        "name": "strain gauge",
+        "level": 1,
+        "current_a": 0.0
+      },
+      {
+        "points": [
+          [
+            20.0,
+            15.8
+          ],
+          [
+            14.0,
+            15.8
+          ]
+        ],
+        "width_mm": 0.8,
+        "net": "SG",
+        "name": "gauge lead 2",
+        "level": 1,
+        "current_a": 0.0
+      }
+    ],
+    "pads": [
+      {
+        "x": 12.0,
+        "y": 18.73,
+        "w_mm": 1.8,
+        "h_mm": 1.8,
+        "shape": "circle",
+        "angle_deg": 90.0,
+        "net": "GND",
+        "name": "J1.1"
+      },
+      {
+        "x": 12.0,
+        "y": 21.27,
+        "w_mm": 1.8,
+        "h_mm": 1.8,
+        "shape": "circle",
+        "angle_deg": 90.0,
+        "net": "VCC",
+        "name": "J1.2"
+      },
+      {
+        "x": 28.5,
+        "y": 28.0,
+        "w_mm": 1.2,
+        "h_mm": 1.8,
+        "shape": "rect",
+        "angle_deg": 0.0,
+        "net": "VCC",
+        "name": "R1.1"
+      },
+      {
+        "x": 31.5,
+        "y": 28.0,
+        "w_mm": 1.2,
+        "h_mm": 1.8,
+        "shape": "rect",
+        "angle_deg": 0.0,
+        "net": "LED_A",
+        "name": "R1.2"
+      },
+      {
+        "x": 42.5,
+        "y": 28.0,
+        "w_mm": 1.2,
+        "h_mm": 1.8,
+        "shape": "rect",
+        "angle_deg": 0.0,
+        "net": "LED_A",
+        "name": "D1.1"
+      },
+      {
+        "x": 45.5,
+        "y": 28.0,
+        "w_mm": 1.2,
+        "h_mm": 1.8,
+        "shape": "rect",
+        "angle_deg": 0.0,
+        "net": "GND",
+        "name": "D1.2"
+      },
+      {
+        "x": 14.0,
+        "y": 9.0,
+        "w_mm": 2.0,
+        "h_mm": 2.0,
+        "shape": "circle",
+        "angle_deg": 0.0,
+        "net": "SG",
+        "name": "TP1.1"
+      },
+      {
+        "x": 14.0,
+        "y": 15.8,
+        "w_mm": 2.0,
+        "h_mm": 2.0,
+        "shape": "circle",
+        "angle_deg": 0.0,
+        "net": "SG",
+        "name": "TP2.1"
+      }
+    ],
+    "zones": [],
+    "version": 1
+  },
+  "diw": {
+    "nozzle_mm": 0.41,
+    "line_width_mm": 0.5,
+    "layer_height_mm": 0.25,
+    "conductor_layers": 1,
+    "dielectric": true,
+    "dielectric_layers": 2,
+    "dielectric_margin_mm": 1.0,
+    "encapsulate": false,
+    "encapsulation_layers": 1,
+    "speed_conductor_mm_s": 8.0,
+    "speed_dielectric_mm_s": 12.0,
+    "travel_speed_mm_s": 40.0,
+    "z_hop_mm": 1.0,
+    "dispense": "pneumatic",
+    "dispense_on": "M42 P4 S255",
+    "dispense_off": "M42 P4 S0",
+    "on_delay_ms": 120,
+    "off_delay_ms": 60,
+    "e_per_mm3": 1.0,
+    "tool_select": "T1",
+    "tool_offset": [
+      0.0,
+      0.0,
+      0.0
+    ],
+    "pause_before": true,
+    "clearance_mm": 0.5,
+    "edge_clearance_mm": 1.0,
+    "resistivity_ohm_mm": 4e-05,
+    "cured_thickness_ratio": 0.5,
+    "substrate_conductive": true,
+    "surface_z_mm": 0.0,
+    "stop_early_mm": 0.0,
+    "prime_e": 0.0,
+    "retract_e": 0.0,
+    "uv_cure_between_layers": false,
+    "uv_cure_on": "M1995 P47 S255",
+    "uv_cure_off": "M1995 P47 S0",
+    "uv_cure_s": 3.0,
+    "embed_after_layer": 0,
+    "spread_factor": 1.0,
+    "min_insulation_overlap_mm": 0.5,
+    "max_current_density_a_mm2": 20.0,
+    "layer_wait_s": 0.0,
+    "bridge_layers": 2,
+    "bridge_margin_mm": 0.6,
+    "insulation_coverage": "wires",
+    "stack": []
+  },
+  "print_mode": "structural"
+}
