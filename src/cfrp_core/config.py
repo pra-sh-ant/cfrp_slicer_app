@@ -132,6 +132,11 @@ class GeometryConfig(_Frozen):
     # Multiply the mesh by this on import: 25.4 for a model saved in inches,
     # 10 for cm, 1000 for metres.
     stl_scale: float = 1.0
+    # Print All Islands: (x, y, gap) -- the island containing (x, y) is
+    # filled at that track gap instead of the part's (a bed of test
+    # specimens at two fibre levels, docs/PLAN_SPECIMEN_LIBRARY.md S3).
+    # Set by the specimen library only; no GUI setting.
+    island_track_gaps: tuple[tuple[float, float, float], ...] = ()
     # "Custom Outline": the part outline and holes (mm, placed at start_x/y),
     # e.g. a structural PCB drawn in the editor.
     custom_outline: tuple[tuple[float, float], ...] = ()
@@ -241,6 +246,15 @@ class GeometryConfig(_Frozen):
     @classmethod
     def _closing_radius(cls, v: float) -> float:
         return _require(v, "STL Closing Radius", strict=False, unit=" mm")
+
+    @field_validator("island_track_gaps")
+    @classmethod
+    def _island_gaps(cls, v):
+        for x, y, gap in v:
+            if not (math.isfinite(x) and math.isfinite(y)):
+                raise ValueError("Island track gaps: each point needs finite x and y.")
+            _require(gap, "Island track gap", unit=" mm")
+        return v
 
     @property
     def is_specialty(self) -> bool:

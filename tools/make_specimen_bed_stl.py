@@ -25,7 +25,6 @@ between the padded boxes.
 from __future__ import annotations
 
 import argparse
-import math
 import sys
 from pathlib import Path
 
@@ -33,26 +32,7 @@ import trimesh
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
-from cfrp_core.specimens import serpentine_pad  # noqa: E402
-
-
-def grid(count, length, width, gap, bed_x, bed_y, margin):
-    """Centres of `count` bars in a grid centred on the bed, or raise
-    ValueError naming how many fit."""
-    usable_x, usable_y = bed_x - 2 * margin, bed_y - 2 * margin
-    cols = max(0, int((usable_x + gap) // (length + gap)))
-    rows = max(0, int((usable_y + gap) // (width + gap)))
-    if cols * rows < count:
-        raise ValueError(
-            f"{count} bars of {length:g} x {width:g} mm with {gap:g} mm gaps do not fit on a "
-            f"{bed_x:g} x {bed_y:g} mm bed with a {margin:g} mm margin: {cols * rows} fit "
-            f"({cols} across x {rows} down).")
-    rows = math.ceil(count / cols)
-    span_x = cols * length + (cols - 1) * gap
-    span_y = rows * width + (rows - 1) * gap
-    x0 = (bed_x - span_x) / 2 + length / 2
-    y0 = (bed_y - span_y) / 2 + width / 2
-    return [(x0 + (k % cols) * (length + gap), y0 + (k // cols) * (width + gap)) for k in range(count)]
+from cfrp_core.specimens import grid, serpentine_pad  # noqa: E402, F401  (grid: re-exported for callers)
 
 
 def default_pad(track_gap, min_radius):

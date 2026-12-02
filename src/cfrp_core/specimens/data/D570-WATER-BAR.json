@@ -7,6 +7,6 @@
   "length_mm": 76.2,
   "width_mm": 25.4,
   "default_layup": [0, 90],
-  "notes": ["A 50.8 mm disc is the standard's other shape (not bundled yet)."],
+  "notes": ["The 50.8 mm disc is bundled as D570-WATER-DISC."],
   "source_url": "https://www.intertek.com/polymers-plastics/testlopedia/water-absorption-astm-d570/"
 }

@@ -260,10 +260,48 @@ excluded). Fibre area = yarn tex / fibre density, both given on the job
 | Step | Content | Done when |
 |---|---|---|
 | S1 (done 2026-12-02) | Templates, naming, single specimen per job via `Square/Rectangle` (padded outline) | CLI writes G-code + CSV for one D7264 bar; tests 1, 2 pass (`tests/test_specimens.py`) |
-| S2 (connector fix and seam check done 2026-12-02; layout next) | Serpentine-island connector fix, layout, one level per job, multi-island stroke, report, bed map | 14 bars in one stroke on a 180 x 180 bed with no self-crossing; tests 3 to 6 pass |
-| S3 | Per-island spacing (mixed levels in one job) | L and H bars randomised in one job; golden unchanged |
-| S4 | GUI dialog, user templates, project key | Dialog writes the same files as the CLI |
-| S5 | CHANGELOG, ARCHITECTURE, SPEC entries; `edition_checked` reviewed against full standards | Docs updated |
+| S2 (done 2026-12-03) | Serpentine-island connector fix, layout, one level per job, multi-island stroke, report, bed map | 14 bars in one stroke on a 180 x 180 bed with no self-crossing; tests 3 to 6 pass |
+| S3 (done 2026-12-03) | Per-island spacing (mixed levels in one job) | L and H bars randomised in one job; golden unchanged |
+| S4 (done 2026-12-03) | GUI dialog, user templates, project key | Dialog writes the same files as the CLI |
+| S5 (docs done 2026-12-03; standards review open) | CHANGELOG, ARCHITECTURE, SPEC entries; `edition_checked` reviewed against full standards | Docs updated |
+
+S3: `geometry.island_track_gaps` ((x, y, gap) per island) is read only by
+`multi_island_layer`; the part's own gap is the widest level's. S4:
+`gui/specimens_dialog.py`, *Tools > Test Specimens…*, project key
+`specimen_job`. S5: the `edition_checked` of every bundled template still
+names the publisher preview or a summary; checking them against the full
+standards needs the purchased copies, which this work did not have. Do it
+before the paper is submitted and update each template's
+`edition_checked`.
+
+## 13a. Beds from the library (S2, 2026-12-03)
+
+A job with `count_per_level` above 1 (or spares) is now a bed, one fibre
+level per file:
+
+```
+python tools/make_specimens.py --job ml01_flex.json --params my_settings.json --out jobs
+```
+
+with `{"project": "ML01", "template_id": "D7264-FLEX-32", "thickness_mm": 1.6,
+"layer_height_mm": 0.32, "levels": [{"code": "L", "track_gap_mm": 1.2},
+{"code": "H", "track_gap_mm": 0.6}], "count_per_level": 12, "spare_per_level": 2,
+"fibre_tex": 158, "fibre_density_g_cm3": 1.44}`. `--params` is a GUI
+parameter file (material, speeds, G-code start); without it the defaults
+are used. Each level writes the G-code (every specimen's start commented
+`; SPECIMEN ML01-H-B3 START`), the CSV (one row per specimen, `role` test or
+spare), `_bedmap.svg` (the bed 1:1 with IDs; print at 100 %) and
+`_report.txt`.
+
+How: the padded outlines become the boxes of a temporary STL, sliced with
+Print All Islands, so the bed uses the same multi-island stroke as STL
+parts (with the fixes of finding 2). The slicer must not move the bed to
+fit it; if it would, the job is refused.
+
+First numbers (D7264 bar, 1.6 mm, 12 + 2): yarn per bar 3.15 to 3.23 m (L)
+and 6.51 to 6.59 m (H); Vf 0.27 and 0.56 at 158 tex / 1.44 g/cm3; 0 turns in
+a gauge zone; bridges 0.24 m (L) and 0.93 m (H); about 2 % of the stroke
+outside the specimens (start anchor, routes round the slots, climbs).
 
 ## 13. Fast path for this week (no core change)
 
@@ -305,6 +343,14 @@ S3. The paper should then state that each level was printed as its own job.
 3. Still open: which tests beyond flexure, short-beam and dielectric are
    needed in the next six months (tensile needs a longer bed or a
    non-standard short specimen).
+4. Answered by an option (2026-12-03): `pad` "nominal" (default) or
+   "fill" per job. Measured (worst layer coverage / laid size): D2344 4 mm
+   gap 1.2 84 % 24.1 x 8.1 vs 97 % 30.0 x 9.3; D7264 1.6 mm gap 1.2 91 %
+   61.5 x 13.1 vs 99 % 65.1 x 14.3. Still open: which to use for the paper
+   (print one bar of each and section it). Short-beam at 2 mm is poor with
+   either (41 to 83 %): use a smaller min bend radius or a thicker bar.
+5. Open: the width and thickness of the P2 165 mm bar (LAB-P2-165), to
+   save it as a template.
 
 ## 15. Findings from the first slices (2026-12-02)
 
@@ -347,7 +393,43 @@ Print All Islands.
    the H bed against 354 mm (about 14 mm a jump, trimmed after cure); tune
    the island order when S2 reports per-specimen yarn. Goldens unchanged.
    The property test above still fails: a different cause (recipe with
-   45 degree Diagonal Hatch), not this one.
+   45 degree Diagonal Hatch), not this one. Reproduced 2026-12-03: a 40 x 34
+   mm plate with one 6 mm hole at (12, 15), STL of 2 slices, 45 degree
+   Diagonal Hatch, gap 1.0, r_min 3, Strict Bend Radius on, one edge ring:
+   on layer 2 two long straight connectors cross near the hole, (10.0, 7.5)
+   to (17.6, 11.8) and (13.0, 6.5) to (5.6, 22.1). Neither is a hatch line,
+   so they come from the strict repair or the recipe's joins. Specimens never
+   take this path (Strict off). Fix as its own task. A second property test,
+   `test_property_recipe_phase44.py::test_layer_recipe_keeps_the_fibre_rules`,
+   found another recipe layer that crosses itself (Oriented Serpentine, gap
+   1.31, r_min 1, two edge rings) on 2026-12-03; it fails the same way on
+   f63d4f8, before any of this work. Both need Strict Bend Radius on,
+   which specimens never use.
+
+   **Partly fixed 2026-12-03 (`geometry/laminate.py`).** Cause of both: with
+   Strict on, zigzag lines are spaced k gaps apart so their turns keep the
+   bend radius, and round holes the blocks of such a zigzag can chain into a
+   stroke that crosses itself from one end and not from the other. The
+   zigzag's start is now chosen with its own crossings first (then the old
+   rules), and on a first layer with no entry point the other end is tried
+   too. That fixed the STL case (phase 45 property test passes) and the
+   73.8 x 44.3 mm phase 44 case (kept as an `@example`). Still open: a 73.75
+   x 38 mm plate, holes d 3 at (14, 30), d 4 at (47, 12), d 3 at (9, 17),
+   serpentine gap 1.28125, r_min 1, Strict on, layer 2 at 90 degrees: every
+   start crosses (8 from one end, 1 from the other), so the fix has to be in
+   how `serpentine._join_runs` chains widely spaced runs round holes. A task
+   of its own. A later random run of the phase 45 test found one more with a
+   Fermat core (gap 1.16, r_min 2.10, 6 slices, one edge ring, Strict on): the
+   strict recipe's crossings are a long tail across all three cores.
+8. **Small specimens are not solid** (S5, measured with `coverage_min`,
+   r_min 3 mm, worst layer): D2344 short-beam at t 2 mm (12 x 4 mm) 41 %
+   (gap 1.2) and 60 % (0.6); at 4 mm 84 / 87 %; at 6 mm 87 / 93 %; D7264 bar
+   1.6 mm 91 / 96 %; D150 and D570 93 to 98 %. Cause: after the r_min inset
+   a 4 mm wide bar has room for two 0 degree lines, and its 90 degree lines
+   are about as long as their own U-turns. The pad trades accuracy across
+   the lines (tow edge gap/2 inside) against along them (turns gap/2
+   outside); a pad of max(r_min, gap) instead would fill to the outline and
+   put the turns a gap outside it. Open decision for Prashant (section 14).
 7. **False "Disjointed Z-Seam" at narrow gaps.** The check compared the
    layer start with the point before it, which on a climb is a climb step
    (up to 0.75 mm in XY), so every H bed (gap 0.60) failed. Fixed in S2

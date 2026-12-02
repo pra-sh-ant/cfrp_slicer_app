@@ -18,12 +18,13 @@ from .diw.design import BoardDesign
 FORMAT = "cfrpproj"
 VERSION = 1
 SUFFIX = ".cfrpproj"
-_KEYS = {"format", "version", "params", "board", "diw", "print_mode", "app"}
+_KEYS = {"format", "version", "params", "board", "diw", "print_mode", "app", "specimen_job"}
 
 
 def save_project(path, params: dict, board: BoardDesign | None = None, diw: DiwConfig | dict | None = None,
-                 print_mode: str = "structural", app: str = "") -> Path:
-    """Write the project; returns the path written."""
+                 print_mode: str = "structural", app: str = "", specimen_job: dict | None = None) -> Path:
+    """Write the project; returns the path written. `specimen_job`: the last
+    Tools > Test Specimens job (a SpecimenJob as JSON), kept with the project."""
     path = Path(path)
     params = dict(params)
     stl = params.get("stl_path")
@@ -39,13 +40,16 @@ def save_project(path, params: dict, board: BoardDesign | None = None, diw: DiwC
     data = {"format": FORMAT, "version": VERSION, "app": app, "params": params,
             "board": board.model_dump(mode="json") if board is not None else None,
             "diw": diw, "print_mode": print_mode}
+    if specimen_job:
+        data["specimen_job"] = specimen_job
     path.write_text(json.dumps(data, indent=2), encoding="utf-8")
     return path
 
 
 def load_project(path) -> dict:
     """{params, board (BoardDesign | None), diw (DiwConfig | None),
-    print_mode, ignored: [keys this version does not know]}. Raises
+    print_mode, specimen_job (dict | None), ignored: [keys this version does
+    not know]}. Raises
     ValueError in plain words for a file that is not a project."""
     path = Path(path)
     try:
@@ -71,7 +75,7 @@ def load_project(path) -> dict:
             known["tool_offset"] = tuple(known["tool_offset"])
         diw = DiwConfig.model_validate(known)
     return {"params": params, "board": board, "diw": diw, "print_mode": data.get("print_mode", "structural"),
-            "ignored": ignored}
+            "specimen_job": data.get("specimen_job"), "ignored": ignored}
 
 
 __all__ = ["FORMAT", "SUFFIX", "VERSION", "load_project", "save_project"]

@@ -210,12 +210,21 @@ def _straight(p0, p1, step=_CONNECTOR_STEP_MM):
     return [(p0[0] + (p1[0] - p0[0]) * k / n, p0[1] + (p1[1] - p0[1]) * k / n) for k in range(1, n + 1)]
 
 
+def _island_config(island, config: ProcessConfig) -> ProcessConfig:
+    """`config`, or a copy at the track gap `geometry.island_track_gaps`
+    gives an island containing one of its points (the first that matches)."""
+    for x, y, gap in config.geometry.island_track_gaps:
+        if island.covers(Point(x, y)):
+            return config if gap == config.track_gap_mm else config.model_copy(update={"track_gap_mm": float(gap)})
+    return config
+
+
 def multi_island_layer(islands, config: ProcessConfig, angle, layer_idx, last_pt, fallbacks=None, spacing=None,
                        offset=0.0):
     """One stroke over every island: nearest island first, each filled from
     a port on its perimeter, joined by straight connectors (fibre bridges)
-    densified to the usual point spacing so bridges can be flagged."""
-    gap = config.track_gap_mm
+    densified to the usual point spacing so bridges can be flagged. An
+    island listed in `geometry.island_track_gaps` is filled at its own gap."""
     remaining = list(islands)
     if last_pt is not None:
         island = _nearest_island(remaining, last_pt)
@@ -231,7 +240,9 @@ def multi_island_layer(islands, config: ProcessConfig, angle, layer_idx, last_pt
     while True:
         remaining.remove(island)
         laid = LineString(path) if len(path) > 1 else None
-        sub = island_path(island, config, angle, layer_idx, cursor, fallbacks, spacing, offset, laid)
+        own = _island_config(island, config)
+        gap = own.track_gap_mm
+        sub = island_path(island, own, angle, layer_idx, cursor, fallbacks, spacing, offset, laid)
         if sub:
             if path:
                 path.extend(_straight(path[-1], sub[0]))

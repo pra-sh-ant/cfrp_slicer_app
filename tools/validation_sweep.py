@@ -102,6 +102,39 @@ def run(over, strict=False):
         return dict(case=over, status="EXC", msgs=[f"{type(e).__name__}: {e}"], notes=[], cov=None, t=time.time() - t)
 
 
+SPECIMEN_CASES = [  # docs/PLAN_SPECIMEN_LIBRARY.md test 8: two templates, a bed and a mixed bed
+    dict(project="SW01", template_id="D7264-FLEX-32", thickness_mm=1.6, layer_height_mm=0.32,
+         levels=[{"code": "L", "track_gap_mm": 1.2}], count_per_level=4),
+    dict(project="SW02", template_id="D2344-SBS", thickness_mm=6.0, layer_height_mm=0.5, mix_levels=True,
+         levels=[{"code": "L", "track_gap_mm": 1.2}, {"code": "H", "track_gap_mm": 0.6}], count_per_level=2),
+]
+
+
+def run_specimens(job, strict=False):
+    """A specimen job as a sweep case: its worst status; a tight turn inside
+    a gauge zone, or a specimen under LOW_COVERAGE, counts as Fail."""
+    from cfrp_core import ProcessConfig
+    from cfrp_core.specimens import SpecimenJob, make_specimen_job
+    case = {"shape": f"specimens {job['template_id']}", "infill_type": "Oriented Serpentine"}
+    t = time.time()
+    try:
+        files = make_specimen_job(SpecimenJob.model_validate(job), ProcessConfig(strict_bend_radius=strict))
+        msgs = [m for f in files for m in f.result.validation["messages"]]
+        from cfrp_core.specimens.build import LOW_COVERAGE
+        bad = sum(r["gauge_violations"] for f in files for r in f.rows)
+        if bad:
+            msgs.append(f"Specimens: {bad} tight turn(s) inside a gauge zone")
+        thin = sum(r["coverage_min"] < LOW_COVERAGE for f in files for r in f.rows)
+        if thin:
+            msgs.append(f"Specimens: {thin} specimen(s) under {LOW_COVERAGE:.0%} fibre coverage")
+            bad += thin
+        worst = ("Fail" if bad or any(f.result.validation["status"] == "Fail" for f in files)
+                 else "Warning" if msgs else "Pass")
+        return dict(case=case, status=worst, msgs=msgs, notes=[], cov=None, t=time.time() - t)
+    except Exception as e:
+        return dict(case=case, status="EXC", msgs=[f"{type(e).__name__}: {e}"], notes=[], cov=None, t=time.time() - t)
+
+
 if __name__ == "__main__":
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     cs = list(cases())
@@ -110,6 +143,8 @@ if __name__ == "__main__":
     strict = "--strict" in sys.argv
     with ProcessPoolExecutor(8) as ex:
         results = list(ex.map(run, cs, [strict] * len(cs), chunksize=4))
+        if not strict:                      # specimens are printed with Strict Bend Radius off (option A)
+            results += list(ex.map(run_specimens, SPECIMEN_CASES))
     out = args[0] if args else "validation_sweep.json"
     if "--quick" not in sys.argv:
         Path(out).write_text(json.dumps(results, default=str), encoding="utf-8")

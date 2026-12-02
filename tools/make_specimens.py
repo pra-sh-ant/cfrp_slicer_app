@@ -14,8 +14,10 @@ job.json holds a SpecimenJob, e.g.
 params.json is a file saved with the GUI's File > Save Parameters: its
 material, speeds and G-code settings are used (defaults if omitted); the
 part settings come from the job. The machine defaults to the 180 x 180 mm
-CFRP bed. Each level is written as <job name>.gcode and
-<job name>_specimens.csv in --out (default: the current folder).
+CFRP bed. Each level is written as <job name>.gcode,
+<job name>_specimens.csv and <job name>_report.txt in --out (default: the
+current folder); a bed ("count_per_level" above 1, or spares) also gets
+<job name>_bedmap.svg, the bed 1:1 with every specimen's ID for labelling.
 """
 import argparse
 import json
@@ -66,9 +68,16 @@ def main(argv=None):
         table = a.out / f"{f.stem}_specimens.csv"
         gcode.write_text(f.result.gcode, encoding="utf-8")
         table.write_text(rows_to_csv(f.rows), encoding="utf-8")
-        row = f.rows[0]
-        print(f"wrote {gcode.name} and {table.name}: {row['trace_id']}, {row['yarn_m']} m yarn, "
-              f"{row['tight_turns']} turns under r_min, {row['gauge_violations']} in the gauge zone, "
+        written = [gcode.name, table.name]
+        if f.svg:
+            (a.out / f"{f.stem}_bedmap.svg").write_text(f.svg, encoding="utf-8")
+            written.append(f"{f.stem}_bedmap.svg")
+        if f.report:
+            (a.out / f"{f.stem}_report.txt").write_text(f.report, encoding="utf-8")
+            written.append(f"{f.stem}_report.txt")
+        yarn = sum(r["yarn_m"] for r in f.rows)
+        print(f"wrote {', '.join(written)}: {len(f.rows)} specimen(s), {yarn:.2f} m yarn in them, "
+              f"{sum(r['gauge_violations'] for r in f.rows)} turns in a gauge zone, "
               f"check: {f.result.validation['status']}")
         for w in f.plan.warnings:
             print("  warning:", w)

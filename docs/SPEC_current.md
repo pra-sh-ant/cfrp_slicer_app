@@ -157,7 +157,7 @@ Cleaning pauses (`holds.place_clean_pauses`), any part: with Pause by Distance, 
 |---|---|---|
 | Bounds | outside bed volume | Fail |
 | Pump floor | any `pump_floored` point | Warning |
-| Seam jump | XY distance at `layer_start` > gap | Fail |
+| Seam jump | XY distance at `layer_start` > gap (> max(gap, 0.75 mm climb step) when the point before is a climb point) | Fail |
 | Ramp angle | steeper than `transition_angle + 2°` | Warning |
 | Self-crossing | not simple and > 3 repeated points (0.01 mm) | Warning |
 | Curvature | a bend under 0.98 × r_min, judged over 1.5 mm of path, climbs excluded | Warning |
@@ -172,4 +172,28 @@ PySide6 desktop app (`gui/`): settings panel with greyed-out settings, 3D viewer
 - Pump floor unmeasured (defaults to `v_min`).
 - Extrusion factor ∝ v/v_max.
 - Specialty shapes approximate.
-- Fermat multi-island connectors can cross.
+- Fermat multi-island connectors can cross. Serpentine islands: entered at whichever of four corners (or
+  along the outer track ring) crosses nothing, never reached across an island already filled, left round
+  the ring the way that crosses nothing (`layers/islands.py`).
+
+## 16. Test specimens (`cfrp_core.specimens`, docs/PLAN_SPECIMEN_LIBRARY.md)
+- A template is a standard's specimen as data: size (fixed, or rules in t and gap: numbers, `t`, `gap`,
+  `+ - * /`, brackets; never `eval`), default layup, fibre axis (0° along machine X), gauge zone (centred
+  rectangle with turn bands along the long edges, or a disc). Bundled in `specimens/data/`, the user's in
+  `~/.cfrp_slicer/specimens/` (`$CFRP_SPECIMEN_DIR`); a user id may not reuse a bundled one.
+- Every specimen is Oriented Serpentine, Strict Bend Radius off: U-turns of gap/2 at the specimen's edge
+  (option A), counted; one inside a gauge zone is reported.
+- Outline pad (`pad`): "nominal" grows the outline by `max(r_min, gap) - gap/2` per side, so the fibre lands
+  on the nominal outline to within ±gap/2 (the serpentine keeps its line ends `max(r_min, gap)` inside and
+  separate islands get no edge rings); "fill" grows it by `max(r_min, gap)`: filled, but the laid part is larger.
+- Outline: a rectangle (Square/Rectangle part, boxes on a bed) or a disc (Circle part, cylinders on a bed).
+- One specimen: a Square/Rectangle part. A bed (more than one per level, or spares): the padded outlines as
+  boxes of a temporary STL sliced with Print All Islands, one stroke; slots in a grid inside the bed margin,
+  numbered row by row from the front left. Mixed levels on one bed (`mix_levels`) share a layup; each
+  island is filled at its own gap (`geometry.island_track_gaps`), levels shuffled over the slots by the seed.
+- Names: specimen ID `H-B3`, trace ID `ML01-H-B3`, job file
+  `ML01_20261202_D7264-FLEX-32_L1.20-H0.60_t1.60_h0.32_0-90-0-90-0_n14` (parses back to every field).
+- Per specimen: yarn = segments whose midpoint lies in the nominal outline grown by one gap, bridges excluded;
+  nominal Vf = yarn × (tex / density) / outline volume; `coverage_min` = the worst layer's share of the
+  nominal outline covered by tows a gap wide. Below 0.85 the report says LOW (e.g. a 2 mm short-beam bar,
+  12 × 4 mm, at r_min 3: 41–60 %).
