@@ -66,6 +66,9 @@ def _strict_bend_message(trajectory, keep, pts, tight, min_rad):
             f"radius: {shown}.")
 
 
+_RAMP_STEP_MM = 0.75     # XY spacing of layer-climb points (layers/common.py)
+
+
 def validate_trajectory(trajectory, config: ProcessConfig, machine: MachineProfile = DEFAULT_MACHINE,
                         target_shapes=None) -> dict:
     """Check bed bounds, pump-floor engagement, seam jumps, ramp angle and
@@ -99,14 +102,18 @@ def validate_trajectory(trajectory, config: ProcessConfig, machine: MachineProfi
                 f"to stay above your measured shear-stall threshold."
             )
 
-    # 2. Z-transition jump: lateral XY move at each layer start (after the first) > gap
+    # 2. Z-transition jump: lateral XY move at each layer start (after the first) > gap.
+    #    A layer start reached by a climb is the climb's last step, sampled up
+    #    to _RAMP_STEP_MM apart in XY (layers/common.py): that step is no jump,
+    #    even where the gap is narrower (a 0.6 mm gap read every climb as one).
     layer_start_indices = [i for i, pt in enumerate(trajectory) if pt.get('layer_start')]
     for i in layer_start_indices[1:]:
         pt_curr = trajectory[i]
         pt_prev = trajectory[i - 1]
         dist_xy = math.hypot(pt_curr['x'] - pt_prev['x'], pt_curr['y'] - pt_prev['y'])
+        allowed = max(gap, _RAMP_STEP_MM + 1e-6) if pt_prev.get('is_transition') else gap
 
-        if dist_xy > gap:
+        if dist_xy > allowed:
             errors.append(f"Disjointed Z-Seam on Layer {pt_curr.get('layer', 'Unknown')}! Nozzle jumps {dist_xy:.2f}mm laterally during lift, risking fiber break.")
 
     # 3. Layer-transition ramp angle: atan(Δz/Δxy) > limit + 2° slack
