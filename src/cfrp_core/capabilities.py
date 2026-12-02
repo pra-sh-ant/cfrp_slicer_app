@@ -182,11 +182,12 @@ def field_states(p: dict) -> dict[str, OptionState]:
         s["stem_height"] = _off("The hub's thickness is Disc Thickness.")
     elif family == "revolve":
         s["stem_height"] = (_off("A sphere's height is twice its radius.") if shape == SPHERE else ON)
+    elif family == "mushroom":
+        s["stem_height"] = ON             # the stem's top (absolute Z)
     else:
-        s["stem_height"] = _off("Only for Z shells.")
+        s["stem_height"] = _off("Only for Z shells and the Mushroom.")
     mushroom_only = _off("Only for the 3D Overhang (Mushroom) test.")
-    for key in ("disc_radius", "stem_top"):
-        s[key] = ON if family == "mushroom" else mushroom_only
+    s["disc_radius"] = ON if family == "mushroom" else mushroom_only
     s["custom_outline"] = ON if shape == CUSTOM else _off("Only for the Custom Outline shape.")
     for key in ("blade_chord", "blade_tip_chord", "blade_thickness", "blade_twist", "blade_pitch"):
         s[key] = ON if shape == BLADE else _off("Only for the Wind Turbine Blade.")

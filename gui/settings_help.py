@@ -28,7 +28,8 @@ HELP = {
                   "for badly broken files; 0 turns the repair off.",
     "base_radius": "How wide the shell is: its outer radius (or the radius of the overhang test's base; "
                    "for a wind turbine blade or hub with a Round root, the root's radius).",
-    "stem_height": "How tall the shell is (for the wind turbine blade: its length above the root).",
+    "stem_height": "How tall the shell is (for the wind turbine blade: its length above the root; for the "
+                   "overhang test: the top of its stem, measured from the bed).",
     "blade_chord": "Wind turbine blade: the airfoil's chord (leading to trailing edge) where the blade is "
                    "widest, 30 % of the way up the blade; the root blends into it below that.",
     "blade_tip_chord": "Wind turbine blade: the chord at the tip. The chord narrows evenly from the widest "
@@ -59,7 +60,6 @@ HELP = {
                  "where.",
     "hub_thickness": "Wind turbine hub: how thick each of its two discs is. Thicker = stiffer, longer to print.",
     "disc_radius": "Radius of the overhang test's top disc (how far it sticks out).",
-    "stem_top": "Height of the overhang test's stem, measured from the bed.",
 
     # --- pattern & layers -------------------------------------------------------
     "infill_type": "How the fibre is laid in each layer. Spirals (Archimedean, Fermat, Corner-Step) "
@@ -115,15 +115,14 @@ HELP = {
     "drill_holes": "Custom Outline: hole numbers (1 = the first hole drawn) that are printed over and "
                    "drilled after curing, for small holes the fibre cannot bend round. Drilling cuts the "
                    "fibre at the hole, so use it for holes that carry no load.",
-    "first_layer_solid": "Make the very first layer completely filled, whatever the other layers do. "
-                         "Gives the part a closed, flat base that sticks well to the bed.",
     "first_layer_infill": "Pattern for the first layer and for the solid bottom/top layers. Spirals "
                           "fill closest to the edge (fullest base); zigzag line ends must stay a bend "
                           "radius away from the edge.",
     "solid_bottom_layers": "How many layers at the bottom are filled completely (skins), whatever the "
-                           "other layers do: a closed, stiff base. On an imported model, every place "
-                           "where the part has a bottom surface (an overhang) gets them too. Off = only "
-                           "First Layer Solid.",
+                           "other layers do. 1 = a closed, flat base that sticks well to the bed (what "
+                           "'First Layer Solid' used to do). On an imported model, every place where the "
+                           "part has a bottom surface (an overhang) gets them too. Off = the first layer "
+                           "is laid like the others.",
     "solid_top_layers": "How many layers at the top are filled completely: a closed, smooth top "
                         "surface. On an imported model, every place where the part has a top surface "
                         "(the top of a base under thinner walls) gets them too.",
@@ -149,8 +148,8 @@ HELP = {
     "start_y": "Where the part sits on the bed, front to back.",
     "track_gap": "Distance between neighbouring fibre lines (centre to centre), about the width of "
                  "the fibre tow. Smaller = denser and stronger but slower; larger = gaps between lines.",
-    "z_offset": "How high the nozzle is above the bed for the first layer. Too low scrapes, too high "
-                "and the fibre doesn't stick.",
+    "z_offset": "How high the nozzle is above the bed for the first layer (stand-off distance). Too low "
+                "scrapes, too high and the fibre doesn't stick.",
 
     # --- material ---------------------------------------------------------------------
     "needle_dia": "Inside diameter of the resin needle.",

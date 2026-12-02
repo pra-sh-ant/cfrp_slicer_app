@@ -46,7 +46,7 @@ def html_report(fibre=None, board=None, image_png: bytes | None = None, title="P
         rows = [("Shape", c.geometry.shape), ("Pattern", c.infill_type), ("Layers", c.layers),
                 ("Tracks per layer", "fill" if c.fill_solid else c.tracks_per_layer),
                 ("First layer", "solid" + (f" ({c.first_layer_infill})" if c.first_layer_infill else "")
-                 if c.first_layer_solid else "as the others"),
+                 if c.first_layer_solid or c.solid_bottom_layers >= 1 else "as the others"),
                 ("Track gap / bend radius", f"{c.track_gap_mm:g} mm / {c.min_radius_mm:g} mm"),
                 ("Height", f"{fibre.max_z:.2f} mm"), ("Print time", _t(st.get('print_time_s', 0))),
                 ("Fibre length", f"{st.get('fiber_length_mm', 0) / 1000:.2f} m"),

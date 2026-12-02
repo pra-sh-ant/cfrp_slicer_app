@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 BASE = {  # GUI defaults (controls_panel get_params)
     "shape": "Square/Rectangle", "width": 135.0, "height": 25.0, "include_boundary": False,
     "stl_path": None, "base_radius": 20.0, "disc_radius": 15.0, "stem_height": 25.0,
-    "wall_thickness": 0.0, "start_x": 26.0, "start_y": 40.0, "track_gap": 1.2, "z_offset": 0.2,
+    "start_x": 26.0, "start_y": 40.0, "track_gap": 1.2, "z_offset": 0.2,
     "layers": 1, "layup_seq": "0", "infill_type": "Archimedean (Concentric Spiral)",
     "tracks_per_layer": 7, "layer_height": 0.2, "needle_dia": 0.8, "e_mult": 1.6,
     "density": 0.00115, "weight": 0.55 / (3.141592653589793 * 39), "v_max": 10.0, "v_min": 5.0,

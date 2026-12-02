@@ -117,7 +117,6 @@ class GeometryConfig(_Frozen):
     base_radius_mm: float = 10.0         # revolve outer radius / mushroom base
     disc_radius_mm: float = 15.0         # mushroom top disc
     stem_height_mm: float = 25.0         # revolve height / mushroom stem top (absolute Z)
-    wall_thickness_mm: float = 2.5
     start_x_mm: float = 26.0
     start_y_mm: float = 40.0
     stl_path: str | None = None

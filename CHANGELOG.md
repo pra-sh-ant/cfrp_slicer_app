@@ -5,6 +5,26 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Changed (settings panel audit; see docs/AUDIT_SETTINGS_2026-11.md)
+- The settings panel has eight sections that follow the saved profiles:
+  Part, Fibre Path, Skins, Fibre & Resin, Speed, Layer Changes, Holds &
+  Pauses, Machine (Placement, Mushroom Test, G-code Start and Seams &
+  Transitions are folded in; Fibre & Resin + Speed are the material profile,
+  Machine the machine profile). Rows of other kinds of part are hidden, not
+  greyed; sub-settings of a switch that is off are hidden until it is on.
+- **First Layer Solid** is gone from the panel: Solid Bottom Layers = 1 does
+  the same (default 1). Old files with it load as one bottom skin. On STL
+  parts a bottom skin also covers overhang undersides.
+- **Stem Top** (Mushroom) is the same row as the shell's Height (Z); the
+  label follows the shape. **Zigzag turns at Min Bend Radius** is hidden
+  while Strict Bend Radius is on (it could not change anything then).
+- `wall_thickness` is removed from `GeometryConfig` and the legacy keys:
+  nothing read it. Saved files with it still load.
+- **Reset to Defaults** restores every setting (it skipped the blade, hub,
+  holds, adaptive-layer, PA-table and STL keys) and clears the STL file and
+  custom outline. The About dialog no longer lists "Phases 0-21".
+- Knowledge graph of the code and docs in `graphify-out/` (`graph.html`).
+
 ### Added (Wind turbine: blade, hub, kit; holds and pauses; brim; adaptive layer height)
 - **Wind Turbine Blade (Z)** shape: a blade standing on its root, laid as one
   helical stroke to the tip like the other Z shells. The root is printed first

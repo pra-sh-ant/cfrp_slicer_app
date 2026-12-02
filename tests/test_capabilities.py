@@ -164,8 +164,6 @@ def test_disabled_settings_do_not_change_the_path(name, tmp_path):
     disabled = [k for k, st in field_states(p).items() if not st.enabled and k in PERTURB]
     assert disabled, "every setup has something greyed out"
     for key in disabled:
-        if key == "stem_height" and p["shape"] == "3D Overhang (Mushroom)":
-            continue    # the GUI's Z-shell Height field; the Mushroom's stem top is "stem_top"
         q = dict(p)
         q[key] = PERTURB[key](p)
         got = _path(q)

@@ -27,6 +27,10 @@ def test_flat_rectangle_greys_out_shell_and_mushroom_settings(panel):
     assert _enabled(panel, "width") and _enabled(panel, "height")
     for key in ("base_radius", "disc_radius", "stl_scale", "v_z", "seam_stagger"):
         assert not _enabled(panel, key), key
+    # Other kinds of part: their rows are hidden, not just greyed.
+    for key in ("base_radius", "disc_radius", "stl_scale", "v_z", "blade_chord", "hub_blades"):
+        assert not panel.row_shown(key), key
+    assert panel.row_shown("seam_stagger")          # a flat Archimedean part can stagger its seams
     # Archimedean has no fibre angle; one layer has no transitions.
     assert not _enabled(panel, "layup_seq")
     assert not _enabled(panel, "transition_angle")
@@ -68,25 +72,65 @@ def test_fill_solid_greys_out_track_count(panel):
 
 def test_mushroom_keeps_only_its_own_speeds(panel):
     panel.shape_cb.setCurrentText("3D Overhang (Mushroom)")
-    for key in ("v_z", "v_overhang", "dwell", "disc_radius", "stem_top", "v_max"):
-        assert _enabled(panel, key), key
+    for key in ("v_z", "v_overhang", "dwell", "disc_radius", "stem_height", "v_max"):
+        assert _enabled(panel, key) and panel.row_shown(key), key
+    assert panel._rows["stem_height"][0].text() == "Stem Top (abs. Z)"
+    assert not panel.row_shown("width") and not panel.row_shown("layup_seq")
     for key in ("accel", "infill_type", "tracks_per_layer", "layers"):
         assert not _enabled(panel, key), key
     assert panel.get_params()["infill_type"] == "N/A"
 
 
 def test_section_headers_count_unused_settings(panel):
+    # Only rows that are listed count: the Archimedean default greys out Layup Angles.
     titles = {sec.title: sec._header.text() for sec in panel._sections}
-    assert "not used here" in titles["Part"]
+    assert "not used here" in titles["Fibre Path"]
+    assert "not used here" not in titles["Holds & Pauses"]
+
+
+def test_sections_follow_the_profiles(panel):
+    from cfrp_core.profiles import KINDS
+    by_section = {sec.title: {k for k, (_l, _w, s) in panel._rows.items() if s is sec} for sec in panel._sections}
+    assert by_section["Fibre & Resin"] | by_section["Speed"] == set(KINDS["material"])
+    assert by_section["Machine"] == set(KINDS["machine"])
 
 
 def test_search_filters_rows(panel):
     panel._search.setText("radius")
     form_rows = {key: sec.form.isRowVisible(lbl) for key, (lbl, _, sec) in panel._rows.items()}
-    assert form_rows["min_radius"] and form_rows["base_radius"]
+    assert form_rows["min_radius"]
+    assert not form_rows["base_radius"]            # matches, but belongs to Z shells
     assert not form_rows["purge_f"]
     panel._search.setText("")
-    assert all(sec.form.isRowVisible(lbl) for lbl, _, sec in panel._rows.values())
+    assert all(sec.form.isRowVisible(lbl) == panel.row_shown(key) for key, (lbl, _, sec) in panel._rows.items())
+    assert all(panel.row_shown(k) for k in ("width", "infill_type", "min_radius", "purge_f"))
+
+
+def test_sub_settings_hide_until_their_switch_is_on(panel):
+    assert not panel.row_shown("clean_every_m") and not panel.row_shown("clean_pause_s")
+    panel.clean_dist_chk.setChecked(True)
+    assert panel.row_shown("clean_every_m") and panel.row_shown("clean_pause_s")
+    assert not panel.row_shown("zigzag_respect_radius")      # Strict Bend Radius covers it
+    panel.strict_chk.setChecked(False)
+    assert panel.row_shown("zigzag_respect_radius")
+
+
+def test_first_layer_solid_loads_as_one_bottom_skin(panel):
+    assert panel.get_params()["solid_bottom_layers"] == 1 and "first_layer_solid" not in panel.get_params()
+    assert panel.load_params({"first_layer_solid": True, "solid_bottom_layers": 0}) == []
+    assert panel.get_params()["solid_bottom_layers"] == 1
+    panel.load_params({"first_layer_solid": False, "solid_bottom_layers": 0})
+    assert panel.get_params()["solid_bottom_layers"] == 0
+
+
+def test_reset_restores_every_default(panel):
+    panel.shape_cb.setCurrentText("Wind Turbine Hub")
+    panel.hub_blades_spin.setValue(5)
+    panel.clean_dist_chk.setChecked(True)
+    panel.reset()
+    p = panel.get_params()
+    assert p["shape"] == "Square/Rectangle" and p["hub_blades"] == 3 and p["clean_by_distance"] is False
+    assert p == {k: v for k, v in panel.defaults().items() if k in p}
 
 
 def test_params_round_trip(panel):

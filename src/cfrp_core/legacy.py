@@ -3,7 +3,8 @@ panel sends, the saved parameter files and the golden test cases) to
 `ProcessConfig`.
 
 Keys missing from the dict take the model defaults; keys the core does not
-use (e.g. `constraint_notes`, `is_3d`, `layup_sequence`) are ignored.
+use (e.g. `constraint_notes`, `is_3d`, `layup_sequence`, the old
+`wall_thickness`, which nothing ever read) are ignored.
 """
 from __future__ import annotations
 
@@ -21,7 +22,6 @@ _FIELD_MAP = {
     "base_radius": ("geometry", "base_radius_mm"),
     "disc_radius": ("geometry", "disc_radius_mm"),
     "stem_height": ("geometry", "stem_height_mm"),
-    "wall_thickness": ("geometry", "wall_thickness_mm"),
     "start_x": ("geometry", "start_x_mm"),
     "start_y": ("geometry", "start_y_mm"),
     "stl_path": ("geometry", "stl_path"),

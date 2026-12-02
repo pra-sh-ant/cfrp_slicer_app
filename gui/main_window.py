@@ -33,6 +33,8 @@ _MAX_RECENT = 8
 _ORG = "CFRPLab"
 _APP = "CFRPSlicerPro"
 
+# A complete default settings dict for scripts and tests (the panel itself
+# resets from its own starting values: ControlsPanel.defaults()).
 _DEFAULTS = {
     "shape": "Square/Rectangle",
     "width": 135.0, "height": 25.0,
@@ -47,15 +49,21 @@ _DEFAULTS = {
     "p_advance": 3.0, "pump_stall_floor": 5.0, "transition_angle": 30.0,
     "seam_trim_length": 3.0, "anchor_length": 15.0, "min_radius": 3.0,
     "v_z": 2.0, "v_overhang": 5.0, "dwell": 1.5, "fill_solid": False,
-    "first_layer_solid": True, "first_layer_infill": "Same as other layers", "first_layer_min_coverage": 0.0,
-    "solid_bottom_layers": 0, "solid_top_layers": 0, "zigzag_respect_radius": False, "fill_centre": False,
+    "first_layer_infill": "Same as other layers", "first_layer_min_coverage": 0.0,
+    "solid_bottom_layers": 1, "solid_top_layers": 0, "zigzag_respect_radius": False, "fill_centre": False,
     "strict_bend_radius": True, "fill_pockets": False,
     "edge_rings": 0, "hole_rings": 2, "wrap_holes": False, "bolt_holes": "", "drill_holes": "",
-    "stl_closing_radius": 0.049, "stl_stitch": 5.0,
+    "stl_path": None, "stl_scale": 1.0, "stl_islands": "largest", "stl_closing_radius": 0.049, "stl_stitch": 5.0,
     "bed_x": 180.0, "bed_y": 220.0, "z_max": 200.0, "bed_margin": 1.0,
     "uv": 225, "purge_e": 15.0, "purge_f": 60.0, "travel_f": 600.0,
-    "uv_dose": 0.0, "uv_irradiance": 0.0, "uv_spot": 0.0,
-    "load_angle": 0.0, "height_ranges": "", "overhang_span": 15.0,
+    "uv_dose": 0.0, "uv_irradiance": 0.0, "uv_spot": 0.0, "pa_table": "",
+    "load_angle": 0.0, "height_ranges": "", "overhang_span": 15.0, "seam_stagger": 0.0,
+    "blade_chord": 80.0, "blade_tip_chord": 40.0, "blade_thickness": 21.0, "blade_twist": 12.0,
+    "blade_pitch": 4.0, "blade_root_shape": "Rectangle", "blade_root_length": 30.0, "blade_root_width": 50.0,
+    "blade_root_thickness": 28.0, "hub_blades": 3, "hub_shaft": 8.0, "hub_screw": 4, "hub_thickness": 4.0,
+    "brim_rings": 0, "adaptive_layers": False, "layer_height_step": 1.0, "layer_height_limit": 0.3,
+    "hold_points": "", "clean_by_distance": False, "clean_every_m": 5.0, "clean_by_time": False,
+    "clean_every_min": 30.0, "clean_pause_s": 10.0,
 }
 
 
@@ -570,7 +578,8 @@ class MainWindow(QMainWindow):
             self._status_lbl.setText("Redid the settings change.")
 
     def _reset_params(self):
-        self._controls.load_params(dict(_DEFAULTS))
+        self._controls.reset()
+        self._status_lbl.setText("Settings reset to their defaults.")
 
     # ------------------------------------------------------------------
     # Recent files
@@ -625,11 +634,9 @@ class MainWindow(QMainWindow):
             f"Python {sys.version.split()[0]}",
             f"PySide6 {PySide6.__version__}",
             "",
-            "Phases completed: 0–21",
-            "(safety net · cfrp_core extraction · spiral Z · GUI · "
-            "save/load · packaging · Fermat seam fix · recent files · "
-            "print stats · cancel · shortcuts · About/CSV · Fermat islands fix · "
-            "perimeter+diagonal · seam anchoring · stepped concentric · rect spiral)",
+            "One continuous, UV-cured fibre stroke per part: flat laminates, Z shells, "
+            "STL models, structural PCBs and wind turbine parts.",
+            "See CHANGELOG.md for what each version added.",
         ]
         for line in lines:
             lbl = QLabel(line)

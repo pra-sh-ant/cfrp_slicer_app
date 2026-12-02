@@ -36,7 +36,7 @@ def base_2d_config(**overrides):
 def base_revolve_config(shape="Hollow Sphere (Z)", **overrides):
     cfg = {
         "shape": shape, "start_x": 90.0, "start_y": 110.0, "z_offset": 0.2,
-        "stem_height": 20.0, "wall_thickness": 2.5, "track_gap": 1.2,
+        "stem_height": 20.0, "track_gap": 1.2,
         "base_radius": 18.0, "v_max": 10.0, "v_min": 5.0, "v_z": 5.0, "v_overhang": 5.0,
         "dwell": 0.1, "min_radius": 2.0, "uv": 225, "e_const": 0.05,
         "purge_f": 100.0, "purge_e": 1.0, "travel_f": 1000.0,
