@@ -16,3 +16,8 @@ dist/
 prof.out
 *.prof
 validation_sweep.json
+
+# graphify: machine-local paths (the graph itself is committed)
+graphify-out/.graphify_python
+graphify-out/.graphify_root
+graphify-out/.graphify_uncached.txt
