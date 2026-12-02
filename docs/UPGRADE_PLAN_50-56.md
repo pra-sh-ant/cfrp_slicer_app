@@ -201,6 +201,11 @@ with no open net, and the embedded strain gauge (P10) reads.
 
 ### Phase 55: Research part library
 
+Standard test specimens (flexure, short-beam, tensile, dielectric, water),
+named and laid out a bed at a time, are planned in detail and brought
+forward in `PLAN_SPECIMEN_LIBRARY.md` (steps S1 to S5); that plan also
+covers Phase 56's coupon IDs.
+
 **Goal.** Parts that each answer one question with one measurement, printable
 on the fibre printer as it is, plus parts that make the method visible.
 Each is a project file in `samples/` with a one-page card: what it tests,

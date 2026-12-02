@@ -1,0 +1,14 @@
+{
+  "id": "D2344-SBS",
+  "standard": "ASTM D2344/D2344M",
+  "edition_checked": "Instron summary of D2344, checked 2026-12-02; full standard not checked",
+  "title": "Short-beam shear (ILSS)",
+  "test": "short_beam",
+  "length_rule": "6*t",
+  "width_rule": "2*t",
+  "thickness_range_mm": [2.0, 6.0],
+  "span_rule": "4*t",
+  "default_layup": [0, 90, 0, 90, 0],
+  "gauge_zone": {"kind": "rect", "length_rule": "4*t", "turn_band_rule": "gap"},
+  "source_url": "https://www.instron.com/en/testing-solutions/astm-standards/astm-d2344/"
+}

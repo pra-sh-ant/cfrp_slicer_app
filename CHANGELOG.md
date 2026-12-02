@@ -5,6 +5,36 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Added (test specimen library, step S1; see docs/PLAN_SPECIMEN_LIBRARY.md)
+- `cfrp_core.specimens`: standard test specimens as templates (ASTM D7264
+  flexure, D2344 short-beam, D3039 tensile 0 / 90 / balanced, D150
+  dielectric, D570 water), size rules in terms of thickness, gauge zones,
+  and user templates in `~/.cfrp_slicer/specimens/`.
+- Traceable names: specimen ID (`H-B3`), trace ID (`ML01-H-B3`) and job
+  file names that parse back into every setting.
+- `tools/make_specimens.py`: one specimen per fibre level, as G-code with a
+  specimen header plus a CSV row (yarn length, nominal Vf, turns under the
+  min bend radius, turns inside the gauge zone). The specimen outline is
+  grown by `max(r_min, gap) - gap/2` per side so Oriented Serpentine's fibre
+  reaches the nominal outline (without it a 13 mm bar came out about 7 mm).
+- `tools/make_specimen_bed_stl.py`: an STL of a bed of bars (padded the same
+  way) for slicing many bars in one stroke with STL Import and Print All
+  Islands, until beds come to the library (step S2).
+
+### Fixed (several pieces in one stroke; found slicing a bed of test bars)
+- Serpentine islands (Print All Islands, pieces split by holes): the stroke
+  enters each piece at whichever of its four corners it can reach without
+  crossing the piece or the track already laid, or along the outer track
+  ring when none is clear; it no longer drives over a piece already filled
+  to reach the next; and leaving a piece it goes round the ring the way that
+  crosses nothing. A bed of 14 bars at 0.6 mm gap had up to 105 crossings on
+  one layer; now none outside the layer-change ramps on layers 3 to 5. Jumps
+  between pieces can be longer (more bridge to trim). Single-piece parts
+  are unchanged (golden outputs identical).
+- "Disjointed Z-Seam" no longer fails a layer change whose climb steps are
+  wider than a narrow track gap (every part at 0.6 mm gap could fail); a
+  layer start without a climb is still checked against the gap.
+
 ### Changed (settings panel audit; see docs/AUDIT_SETTINGS_2026-11.md)
 - The settings panel has eight sections that follow the saved profiles:
   Part, Fibre Path, Skins, Fibre & Resin, Speed, Layer Changes, Holds &

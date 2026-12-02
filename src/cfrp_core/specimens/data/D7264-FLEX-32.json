@@ -1,0 +1,18 @@
+{
+  "id": "D7264-FLEX-32",
+  "standard": "ASTM D7264/D7264M",
+  "edition_checked": "D7264/D7264M-15, publisher preview, checked 2026-12-02",
+  "title": "Flexure bar, 3-point, span-to-thickness 32:1",
+  "test": "flexure",
+  "length_rule": "1.2*32*t",
+  "width_mm": 13.0,
+  "nominal_thickness_mm": 4.0,
+  "span_rule": "32*t",
+  "default_layup": [0, 90, 0, 90, 0],
+  "gauge_zone": {"kind": "rect", "length_rule": "32*t", "turn_band_rule": "gap"},
+  "notes": [
+    "Standard thickness is 4 mm; other thicknesses keep the 32:1 span and a 20 % overhang.",
+    "Scale the crosshead speed to keep the strain rate (1.0 mm/min at 4 mm thick)."
+  ],
+  "source_url": "https://cdn.standards.iteh.ai/samples/90947/c209a4f96419480598cc1d484b13662e/ASTM-D7264-D7264M-15.pdf"
+}

@@ -1,0 +1,15 @@
+{
+  "id": "D3039-T-90",
+  "standard": "ASTM D3039/D3039M",
+  "edition_checked": "D3039/D3039M-17 Table 2, publisher preview, checked 2026-12-02",
+  "title": "Tensile, 90 degree unidirectional",
+  "test": "tensile",
+  "length_mm": 175.0,
+  "width_mm": 25.0,
+  "nominal_thickness_mm": 2.0,
+  "tab_length_mm": 25.0,
+  "default_layup": [90],
+  "gauge_zone": {"kind": "rect", "length_mm": 125.0, "turn_band_rule": "gap"},
+  "notes": ["Tabs (25 mm) are bonded after printing; the gauge zone is the length between them."],
+  "source_url": "https://cdn.standards.iteh.ai/samples/98550/f0588f51192448929f16abe9c05f15f1/ASTM-D3039-D3039M-17.pdf"
+}

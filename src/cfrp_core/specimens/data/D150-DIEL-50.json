@@ -1,0 +1,13 @@
+{
+  "id": "D150-DIEL-50",
+  "standard": "ASTM D150",
+  "edition_checked": "D150-22, publisher preview, checked 2026-12-02",
+  "title": "Dielectric coupon, 50 mm square",
+  "test": "dielectric",
+  "length_mm": 50.0,
+  "width_mm": 50.0,
+  "default_layup": [0, 90],
+  "gauge_zone": {"kind": "disc", "diameter_rule": "30 + 4*t"},
+  "notes": ["Gauge zone: the 30 mm electrode plus a 2 t margin all round."],
+  "source_url": "https://cdn.standards.iteh.ai/samples/113504/54fedbdafc024ad0ab714a6b1869759a/ASTM-D150-22.pdf"
+}

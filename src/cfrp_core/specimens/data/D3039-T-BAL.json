@@ -1,0 +1,17 @@
+{
+  "id": "D3039-T-BAL",
+  "standard": "ASTM D3039/D3039M",
+  "edition_checked": "D3039/D3039M-17 Table 2, publisher preview, checked 2026-12-02",
+  "title": "Tensile, balanced and symmetric",
+  "test": "tensile",
+  "length_mm": 250.0,
+  "width_mm": 25.0,
+  "nominal_thickness_mm": 2.5,
+  "default_layup": [0, 90, 90, 0],
+  "gauge_zone": {"kind": "rect", "length_mm": 138.0, "turn_band_rule": "gap"},
+  "notes": [
+    "Gripped with emery cloth, no tabs.",
+    "Gauge zone assumes 56 mm grips at each end, as for the 0 degree specimen; set it from your grips."
+  ],
+  "source_url": "https://cdn.standards.iteh.ai/samples/98550/f0588f51192448929f16abe9c05f15f1/ASTM-D3039-D3039M-17.pdf"
+}

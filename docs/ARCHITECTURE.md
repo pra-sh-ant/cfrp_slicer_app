@@ -46,6 +46,10 @@ src/cfrp_core/            UI-free slicing library (no Qt or other UI imports)
   hints.py                fix_hint: plain-language fix for each check message
   project.py              .cfrpproj: settings + PCB design + ink settings + print mode
   profiles.py             named machine / fibre-resin / ink profiles (user folder)
+  specimens/              test specimen library (docs/PLAN_SPECIMEN_LIBRARY.md): templates.py
+                          (standards as data, bundled data/*.json + user folder), sizes.py (safe
+                          size rules), naming.py (specimen / trace IDs, job file names),
+                          build.py (padded Square/Rectangle per specimen -> slice_part, CSV row)
   specialty.py            Mushroom overhang test (lru-cached, copies returned)
   gcode/writer.py         compile_gcode (Marlin-style, M1995 UV)
   validation.py           validate_trajectory (spec §13)

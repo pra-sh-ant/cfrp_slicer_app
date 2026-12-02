@@ -2,7 +2,7 @@
 
 Continuous carbon-fiber / UV-cured thermoset slicer. Core library: `src/cfrp_core/` (UI-free). Entry point: `pipeline.slice_part(ProcessConfig)`. Desktop app: `gui/` (PySide6), started by `gui_app.py` / `run.bat`.
 
-Read first: `docs/DEEP_DIVE.md` (how slicing works), then `docs/ARCHITECTURE.md`, `docs/SPEC_current.md`. Next work: `docs/UPGRADE_PLAN_43-49.md`, then `docs/UPGRADE_PLAN_50-56.md` (expert review, research part library). Settings panel layout and open recommendations: `docs/AUDIT_SETTINGS_2026-11.md`. Knowledge graph: `graphify-out/graph.html` (`/graphify . --update` after larger changes).
+Read first: `docs/DEEP_DIVE.md` (how slicing works), then `docs/ARCHITECTURE.md`, `docs/SPEC_current.md`. Next work: `docs/UPGRADE_PLAN_43-49.md`, then `docs/UPGRADE_PLAN_50-56.md` (expert review, research part library). In progress now: `docs/PLAN_SPECIMEN_LIBRARY.md` (test specimens, steps S1-S5; package `cfrp_core/specimens/`). Settings panel layout and open recommendations: `docs/AUDIT_SETTINGS_2026-11.md`. Knowledge graph: `graphify-out/graph.html` (`/graphify . --update` after larger changes).
 
 ## Rules that must not be broken
 - One continuous stroke per part: no travel moves, no retraction, no cutting the fiber.

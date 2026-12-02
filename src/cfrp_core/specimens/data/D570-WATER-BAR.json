@@ -1,0 +1,12 @@
+{
+  "id": "D570-WATER-BAR",
+  "standard": "ASTM D570",
+  "edition_checked": "Intertek summary of D570, checked 2026-12-02; full standard not checked",
+  "title": "Water absorption bar",
+  "test": "water",
+  "length_mm": 76.2,
+  "width_mm": 25.4,
+  "default_layup": [0, 90],
+  "notes": ["A 50.8 mm disc is the standard's other shape (not bundled yet)."],
+  "source_url": "https://www.intertek.com/polymers-plastics/testlopedia/water-absorption-astm-d570/"
+}
