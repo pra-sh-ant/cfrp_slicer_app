@@ -191,7 +191,14 @@ class BoardInspector:
                   "No crossover wires (level 2) on this board."),
                  (self.d_bridge_m, any(t.level == 2 for t in self.design.traces),
                   "No crossover wires (level 2) on this board."))
+        heads = getattr(self, "_ink_heads", ())
+        per_head = (self.d_on, self.d_off, self.d_tool, self.d_ox, self.d_oy, self.d_oz, self.d_uv_on, self.d_uv_off,
+                    self.d_uv_s)
+        rules = (*rules, *((w, True, "") for w in (self.d_tool, self.d_ox, self.d_oy, self.d_oz)))
         for w, on, why in rules:
+            if heads and w in per_head:
+                on, why = False, (f"This ink process has {len(heads)} ink heads, each with its own tool, offset, "
+                                  f"valve and cure commands (set in its file).")
             w.setEnabled(on)
             tip = self._diw_tips.get(w, "")
             w.setToolTip(tip if on else f"<b>Not used here.</b> {why}<br><br>{tip}")
@@ -243,7 +250,8 @@ class BoardInspector:
             layer_wait_s=self.d_wait.value(), bridge_layers=self.d_bridge_n.value(),
             bridge_margin_mm=self.d_bridge_m.value(), insulation_coverage=self.d_covers.currentData(),
             stack=(self.layers_tab.stack() if getattr(self, "layers_tab", None) is not None
-                   and self.layers_tab.custom() else ()))
+                   and self.layers_tab.custom() else ()),
+            heads=getattr(self, "_ink_heads", ()))             # kept as loaded: no editor for them yet (task 5.3d)
 
     # ------------------------------------------------------------------
     # Properties of the selection
@@ -437,6 +445,7 @@ class BoardInspector:
                          (self.d_bridge_m, cfg.bridge_margin_mm)):
             put(w, value)
         self._carbon_choice = cfg.substrate_conductive
+        self._ink_heads = cfg.heads
         self.d_covers.blockSignals(True)
         self.d_covers.setCurrentIndex(max(self.d_covers.findData(cfg.insulation_coverage), 0))
         self.d_covers.blockSignals(False)

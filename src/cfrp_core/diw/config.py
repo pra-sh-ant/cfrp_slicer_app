@@ -7,7 +7,7 @@ from __future__ import annotations
 
 from typing import Literal
 
-from pydantic import BaseModel, ConfigDict, ValidationError, field_validator
+from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
 from ..config import ConfigError
 
@@ -42,6 +42,36 @@ class DiwLayerSpec(BaseModel):
     def _nonneg(cls, v, info):
         if v < 0:
             raise ValueError(f"A layer's {info.field_name.split('_')[0]} cannot be negative.")
+        return v
+
+
+INKS = ("dielectric", "conductor", "encapsulation")
+
+
+class InkHead(BaseModel):
+    """One dispensing head (DiwConfig.heads): the inks it prints, how the
+    printer selects it, where its needle sits from the fibre nozzle, its
+    valve codes and its UV cure. Crossover bridges are insulation: the
+    head that prints dielectric prints them. `pause`: stop before this
+    head starts, to mount it by hand."""
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: str = "Ink head"
+    inks: tuple[Literal["dielectric", "conductor", "encapsulation"], ...] = INKS
+    tool_select: str = "T1"
+    tool_offset: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    dispense_on: str = "M42 P4 S255"
+    dispense_off: str = "M42 P4 S0"
+    uv_cure_on: str = "M1995 P47 S255"
+    uv_cure_off: str = "M1995 P47 S0"
+    uv_cure_s: float = 3.0
+    pause: bool = True
+
+    @field_validator("uv_cure_s")
+    @classmethod
+    def _cure(cls, v):
+        if v < 0:
+            raise ValueError("An ink head's cure time cannot be negative.")
         return v
 
 
@@ -110,6 +140,11 @@ class DiwConfig(BaseModel):
     # The ink layers printed, bottom first, set one by one (empty = the
     # automatic stack from the layer counts above; see slicer.layer_stack).
     stack: tuple[DiwLayerSpec, ...] = ()
+    # Ink heads (remake plan task 5.3d), e.g. insulation from one dispenser and
+    # silver from another; the G-code changes heads between their layers.
+    # Empty = one head from the settings above (tool_select, tool_offset,
+    # dispense_on/off, uv_cure_*).
+    heads: tuple[InkHead, ...] = ()
 
     @field_validator("nozzle_mm", "line_width_mm", "layer_height_mm", "speed_conductor_mm_s",
                      "speed_dielectric_mm_s", "travel_speed_mm_s", "resistivity_ohm_mm",
@@ -149,6 +184,27 @@ class DiwConfig(BaseModel):
         if v < 1:
             raise ValueError("A crossover bridge needs at least one insulation layer.")
         return v
+
+    @model_validator(mode="after")
+    def _heads_print_every_ink(self):
+        for ink in INKS:
+            n = sum(ink in h.inks for h in self.heads)
+            if self.heads and n != 1:
+                raise ValueError(f"No ink head prints {ink}." if n == 0 else
+                                 f"Two ink heads print {ink}: give each ink one head.")
+        return self
+
+    @property
+    def own_head(self) -> InkHead:
+        """The one head the flat settings describe (used when `heads` is empty)."""
+        return InkHead(tool_select=self.tool_select, tool_offset=self.tool_offset, dispense_on=self.dispense_on,
+                       dispense_off=self.dispense_off, uv_cure_on=self.uv_cure_on, uv_cure_off=self.uv_cure_off,
+                       uv_cure_s=self.uv_cure_s, pause=self.pause_before)
+
+    def head_for(self, feature: str) -> InkHead:
+        """The head that prints a trajectory feature (crossover bridges: the insulation head)."""
+        ink = "dielectric" if feature == "crossover" else feature
+        return next((h for h in self.heads if ink in h.inks), None) or self.own_head
 
     @property
     def bead_mm(self) -> float:

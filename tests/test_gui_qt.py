@@ -311,6 +311,21 @@ def test_editor_greys_out_diw_settings_that_do_not_apply(editor):
     assert cfg.dispense == "volumetric" and cfg.tool_select == "T1"
 
 
+def test_ink_heads_stay_with_the_ink_settings(editor):
+    """Remake plan task 5.3d: a project's ink heads survive Board (which has no editor for them yet);
+    the one-head fields they replace are greyed with the reason."""
+    from cfrp_core.diw import DiwConfig, InkHead
+    heads = (InkHead(name="Insulation", inks=("dielectric", "encapsulation")),
+             InkHead(name="Silver", inks=("conductor",), tool_select="T2", tool_offset=(20.0, 0.0, 0.0)))
+    editor.load_diw_config(DiwConfig(heads=heads))
+    editor.d_vc.setValue(editor.d_vc.value() + 1.0)                       # an edit elsewhere in Ink settings
+    assert editor.diw_config().heads == heads
+    assert not editor.d_tool.isEnabled() and not editor.d_ox.isEnabled() and not editor.d_on.isEnabled()
+    assert "2 ink heads" in editor.d_tool.toolTip()
+    editor.load_diw_config(DiwConfig())
+    assert editor.diw_config().heads == () and editor.d_tool.isEnabled()
+
+
 def test_every_setting_has_plain_help(panel):
     from gui.settings_help import DIW_HELP, HELP
     for key in panel.setting_keys():

@@ -41,6 +41,15 @@ outputs identical are listed under "Internal".
   Slice in Board does. Fibre only, or a board without pads, wires or
   zones, slices the part alone as before; the box says so. Embedded on
   fewer than 2 fibre layers says to raise Total Layers.
+- Two ink heads: an ink process can print the insulation from one
+  dispenser and the silver from another (`heads` in the ink process or
+  project file: each head's inks, tool command, offset, valve commands and
+  UV cure). The G-code changes heads between their layers: the ink stops,
+  the layer just printed is cured by its own head, the gantry lifts 10 mm,
+  the printer pauses to mount the next head (unless that head's `pause` is
+  off) and selects it; its moves carry its own offset. Without `heads` the
+  ink G-code is the same as before. Board has no editor for heads yet: it
+  keeps them as loaded and greys out the one-head fields they replace.
 
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
@@ -215,6 +224,9 @@ outputs identical are listed under "Internal".
 - `cfrp_app.project.build_stages(mode, layers, board, diw)`: a build's
   stages, bottom first (`Project.stack` uses it). `gui/build_stack.py`
   (`BuildStackBox`) shows them; `PcbEditor.mode_changed` (task 5.3b).
+- `cfrp_core.diw.InkHead`; `DiwConfig.heads`, `head_for(feature)` and
+  `own_head` (the one head the flat settings describe). Each ink must have
+  exactly one head when heads are set (task 5.3d).
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none
