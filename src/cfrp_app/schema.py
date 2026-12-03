@@ -278,8 +278,9 @@ def defaults() -> dict:
 
 
 def default_params() -> dict:
-    """The starting value of every row as stored (parameter files), by key."""
-    return {s.key: to_param(s, s.default) for s in SETTINGS}
+    """The starting value of every row as stored (parameter files), by key.
+    No outline until one is drawn or loaded (as the panel sends it)."""
+    return {s.key: to_param(s, s.default) for s in SETTINGS if not (s.kind == "outline" and s.default is None)}
 
 
 def search(text: str) -> tuple[Setting, ...]:

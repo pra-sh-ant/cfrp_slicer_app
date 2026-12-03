@@ -23,6 +23,16 @@ outputs identical are listed under "Internal".
   conversions). The settings panel takes its shape groups and pattern lists
   from it; `tests/test_schema.py` checks it against the panel row by row.
   `cfrp_core.legacy.config_path(key)` names a setting's config field.
+- `cfrp_app/project.py` and `history.py` (no Qt): one Project document
+  (fibre settings, board design, ink settings, print mode, specimen job)
+  with undo and redo as commands, typing in one field merged into one step,
+  and a dirty flag from the save point. One outline: with a board, its
+  outline and holes are the part's, and `set_outline` changes both in one
+  step. `Project.stack()` gives the build as stages, bottom first, each
+  fibre or ink (fibre only, electronics, structural, embedded), checked
+  against what the core slices. Files stay `.cfrpproj`; `tests/test_project.py`
+  round-trips the sample project, a board file and every golden parameter
+  file. Not yet used by the GUI (phase 2).
 - `gui/design/`: `tokens.py` (colour roles of both themes, spacing, type and
   size scales, WCAG contrast check; no Qt), `style.py` (style sheet from the
   tokens), `runtime.py` (theme manager, `color(role)`, `set_tone`,
