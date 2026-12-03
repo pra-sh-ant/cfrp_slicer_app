@@ -8,6 +8,7 @@ Writes into OUT_DIR (one sub-folder per theme with --theme both):
     00_first_start.png        Prepare on first start: the Library's empty state
     01_prepare.png            Prepare, Settings, before slicing
     01b_layer_stack.png       Prepare with the Layer Stack open (two groups)
+    01c_tables.png            Hold Points and PA Table as tables (Expert)
     02_preview.png            Preview after the default part is sliced
     03_prepare_library.png    the Library with the D7264 bar selected
     04_specimens.png          the Specimens workspace
@@ -84,6 +85,19 @@ def main(argv=None) -> int:
     w._stack.set_open(False)
     c.set_setting("height_ranges", "")
     c.set_setting("layers", 1)
+    level = c.level()
+    c.set_level("expert")
+    c.set_setting("hold_points", "40: 20 s; 80: 30 s, cut")
+    c.set_setting("pa_table", "5:1.0, 10:3.0")
+    for sec in c._sections:
+        if sec.title == "Holds & Pauses":
+            sec.set_open(True)
+    app.processEvents()
+    c._scroll.ensureWidgetVisible(c._rows["hold_points"][1], 0, 200)
+    snap("01c_tables")
+    c.set_setting("hold_points", "")
+    c.set_setting("pa_table", "")
+    c.set_level(level)
     w.slice_now()
     end = time.time() + args.slice_wait
     while time.time() < end:

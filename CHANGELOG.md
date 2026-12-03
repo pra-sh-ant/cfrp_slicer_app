@@ -43,6 +43,13 @@ outputs identical are listed under "Internal".
   height-range text loads into groups and is written back in the same
   words, so saved projects slice the same. The stack folds to a
   "Layer stack" button (remembered).
+- Hold Points, PA Table, Bolt Holes and Drill After Curing are tables
+  instead of text boxes: one row per entry (Hold Points: height, hold time,
+  cut; PA Table: speed, advance; holes: the hole number), a × per row and
+  "+ Add". A row the slicer would refuse is not taken and the table says
+  why. Stored text is kept exactly until a row is edited; edited rows are
+  written in the form the help shows (`40: 20 s; 80: 30 s, cut`,
+  `5:1, 10:3`, `1, 3`), which the slicer reads to the same values.
 
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,
@@ -60,6 +67,9 @@ outputs identical are listed under "Internal".
   edits (add, split, merge up, remove, change), using the core's parser;
   `gui/fibre_stack.py` (`LayerStackPanel`). `ControlsPanel.commit_setting`
   writes one setting as its own undo step (used by reset and the stack).
+- `cfrp_app/text_tables.py` (no Qt): the four list settings as rows, read
+  with the core's parsers; `gui/text_table.py` (`TextTable`, which the
+  panel treats as a text field).
 - `cfrp_app/presets.py` (no Qt) with the built-in presets in
   `cfrp_app/preset_data/`; `gui/preset_picker.py`. Part / Fibre & resin /
   Machine split every single-value setting with no overlap (tested).

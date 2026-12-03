@@ -1097,3 +1097,45 @@ def test_clicking_a_gap_on_the_bar_adds_a_group_there(win):
                      QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
     st.bar.mousePressEvent(ev)
     assert c.setting("height_ranges") == "0-2:"
+
+
+def test_list_settings_are_tables_that_keep_stored_text(panel):
+    from gui.text_table import TextTable
+    for key in ("hold_points", "pa_table", "bolt_holes", "drill_holes"):
+        assert isinstance(panel.table(key), TextTable)
+    stored = {"hold_points": "40: 20; 80: 30s, cut", "pa_table": "5:1.0, 10:3", "bolt_holes": "1;3"}
+    panel.load_params(dict(panel.get_params(), **stored))
+    p = panel.get_params()
+    assert {k: p[k] for k in stored} == stored                      # not rewritten while not edited
+    holds = panel.table("hold_points")
+    assert holds.rows() == [(40.0, 20.0, False), (80.0, 30.0, True)]
+    holds.set_cell(0, 0, 45.0)
+    assert panel.get_params()["hold_points"] == "45: 20 s; 80: 30 s, cut"
+    holds.set_cell(1, 2, False)
+    assert panel.setting("hold_points") == "45: 20 s; 80: 30 s"
+    holds.set_cell(1, 1, 0.0)                                       # refused: neither a time nor a cut
+    assert "hold time" in holds.message_text() and panel.setting("hold_points") == "45: 20 s; 80: 30 s"
+    holds.remove_row(0)
+    assert panel.setting("hold_points") == "80: 30 s" and holds.message_text() == ""
+    pa = panel.table("pa_table")
+    pa.add_row()
+    assert panel.setting("pa_table") == "5:1, 10:3, 15:3"
+
+
+def test_list_table_edits_undo_and_reset(panel):
+    holds = panel.table("hold_points")
+    panel.start_history()
+    holds.add_row()
+    assert panel.setting("hold_points") == "10: 20 s" and panel.is_modified("hold_points")
+    panel.reset_setting("hold_points")
+    assert panel.setting("hold_points") == "" and holds.rows() == []
+    assert panel.undo_settings()
+    assert holds.rows() == [(10.0, 20.0, False)]
+
+
+def test_list_table_shows_text_it_cannot_read(panel):
+    drill = panel.table("drill_holes")
+    panel.load_params(dict(panel.get_params(), drill_holes="2, x"))
+    assert "Could not be read" in drill.message_text() and panel.setting("drill_holes") == "2, x"
+    drill.add_row()
+    assert panel.setting("drill_holes") == "1" and drill.message_text() == ""

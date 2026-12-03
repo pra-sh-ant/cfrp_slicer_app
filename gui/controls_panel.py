@@ -36,7 +36,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from cfrp_app import schema
+from cfrp_app import schema, text_tables
 from cfrp_app.schema import (
     MUSHROOM,
 )
@@ -46,6 +46,7 @@ from cfrp_core.config import BLADE, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
 from .settings_help import HELP
+from .text_table import TextTable
 
 _FLAT_SPECIALTY = SPECIALTY_SHAPES - REVOLVE_SHAPES  # just Mushroom now
 
@@ -84,6 +85,7 @@ _ATTR = {
     "purge_f": "purge_f_spin", "travel_f": "travel_f_spin",
 }
 _EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
+_TEXT = (QLineEdit, TextTable)                               # fields holding a text value
 _CLOSED = frozenset({"Holds & Pauses", "Machine"})            # sections that start folded
 # Settings edited in a view of their own instead of a row: the height ranges
 # are the Layer Stack beside the 3D view (gui/fibre_stack.py).
@@ -204,6 +206,7 @@ class ControlsPanel(QWidget):
         self._level = level
         self._rows: dict[str, tuple[QLabel, QWidget, _Section]] = {}
         self._extras: dict[str, tuple[QLabel, QToolButton]] = {}   # key -> (level badge, reset button)
+        self._below: dict[str, QWidget] = {}        # key -> its table, on a row of its own
         self._labels: list[QLabel] = []                            # the label column
         self._shown: dict[str, bool] = {}
         self._shapes: dict[str, frozenset | None] = {}        # key -> shapes the row is shown for
@@ -330,7 +333,7 @@ class ControlsPanel(QWidget):
                 snap[key] = w.isChecked()
             elif isinstance(w, QComboBox):
                 snap[key] = w.currentText()
-            elif isinstance(w, QLineEdit):
+            elif isinstance(w, _TEXT):
                 snap[key] = w.text()
             elif isinstance(w, (QSpinBox, QDoubleSpinBox)):
                 snap[key] = w.value()
@@ -347,7 +350,7 @@ class ControlsPanel(QWidget):
                     w.setChecked(bool(snap[key]))
                 elif isinstance(w, QComboBox):
                     w.setCurrentText(str(snap[key]))
-                elif isinstance(w, QLineEdit):
+                elif isinstance(w, _TEXT):
                     w.setText(str(snap[key]))
                 elif isinstance(w, (QSpinBox, QDoubleSpinBox)):
                     w.setValue(snap[key])
@@ -488,6 +491,8 @@ class ControlsPanel(QWidget):
             lbl.clicked.connect(lambda w=widget: w.isEnabled() and w.toggle())
             row.addWidget(widget)
             row.addStretch(1)
+        elif isinstance(widget, TextTable):          # the table gets the pane's width, under its label
+            row.addStretch(1)
         else:
             row.addWidget(widget, 1)
         badge = QLabel(_BADGE[s.level])
@@ -511,6 +516,9 @@ class ControlsPanel(QWidget):
         row.addWidget(badge)
         row.addWidget(reset)
         sec.form.addRow(lbl, cell)
+        if isinstance(widget, TextTable):
+            sec.form.addRow(widget)
+            self._below[s.key] = widget
         self._rows[s.key] = (lbl, widget, sec)
         self._extras[s.key] = (badge, reset)
         self._shapes[s.key] = frozenset(s.shapes) if s.shapes is not None else None
@@ -555,6 +563,10 @@ class ControlsPanel(QWidget):
             w.addItems(list(s.choices))
             w.setCurrentText(str(s.default))
             w.currentTextChanged.connect(self._on_shape_changed if s.key == "shape" else self._emit)
+        elif s.kind == "text" and s.key in text_tables.TABLES:
+            w = TextTable(s.key, s.short)
+            w.setText(str(s.default))
+            (w.editingFinished if s.key in _EDIT_ON_FINISH else w.textChanged).connect(self._emit)
         elif s.kind == "text":
             w = QLineEdit(str(s.default))
             w.setPlaceholderText(s.placeholder)
@@ -663,6 +675,14 @@ class ControlsPanel(QWidget):
         """The row's label shows the "changed from default" style."""
         return self._rows[key][0].property("modified") == "true"
 
+    def table(self, key: str) -> TextTable:
+        """The table of a list setting (Hold Points, PA Table, Bolt Holes,
+        Drill After Curing): its rows, add_row, remove_row, set_cell."""
+        w = self._widget(key)
+        if not isinstance(w, TextTable):
+            raise TypeError(f"{key!r} is not a table setting")
+        return w
+
     def click_label(self, key: str) -> None:
         """Click a row's label (a switch's label flips it)."""
         lbl = self._rows[key][0]
@@ -769,7 +789,7 @@ class ControlsPanel(QWidget):
             return w.isChecked()
         if isinstance(w, QComboBox):
             return w.currentText()
-        if isinstance(w, QLineEdit):
+        if isinstance(w, _TEXT):
             return w.text()
         raise TypeError(f"{key!r} is not a single field")
 
@@ -789,7 +809,7 @@ class ControlsPanel(QWidget):
             if i < 0:
                 raise ValueError(f"{key}: {value!r} is not one of the choices")
             w.setCurrentIndex(i)
-        elif isinstance(w, QLineEdit):
+        elif isinstance(w, _TEXT):
             w.setText(str(value))
             w.editingFinished.emit()
         else:
@@ -862,6 +882,8 @@ class ControlsPanel(QWidget):
             shown = listed_row and hit
             self._shown[key] = shown
             sec.form.setRowVisible(lbl, shown)
+            if key in self._below:
+                sec.form.setRowVisible(self._below[key], shown)
             st = f_states.get(key)
             enabled = listed and (st is None or st.enabled)
             lbl.setEnabled(enabled)
@@ -1137,7 +1159,7 @@ class ControlsPanel(QWidget):
                         widget.setValue(int(p[key]))
                     elif isinstance(widget, QComboBox):
                         widget.setCurrentText(str(p[key]))
-                    elif isinstance(widget, QLineEdit):
+                    elif isinstance(widget, _TEXT):
                         widget.setText(str(p[key]))
                     else:
                         widget.setValue(cast(p[key]))
