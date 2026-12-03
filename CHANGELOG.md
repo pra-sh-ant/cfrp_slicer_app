@@ -19,6 +19,12 @@ outputs identical are listed under "Internal".
   settings, Slicing, Building the 3D view. The worker stays started between
   slices; a slice that crashes it is reported and the next slice gets a new
   one.
+- The Preview header shows the slice's status once (Pass / Warning / Fail
+  pill; the status bar no longer repeats it). Each issue that names a layer
+  has a "Show on part" button that moves the layer slider there; the fix
+  hint sits under its issue. Issue icons are drawn (some fonts showed a box).
+- After a slice, changing a setting shows "Settings changed since this
+  slice" with a "Slice again" button, until the next slice comes back.
 
 ### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
 - The top tabs and the toolbar are replaced by one workspace bar: Prepare,
@@ -78,6 +84,10 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `ResultsPanel.update(result)` is now `show_result(result)`: it hid Qt's
+  own `QWidget.update()`, so a theme change failed on a top-level panel.
+  `IssuesPanel` keeps its issues as `Issue` rows (`issues()`,
+  `show_issue(i)`, `set_stale`).
 - `cfrp_app/jobs.py` (no Qt): `JobService` runs "module:function" jobs in
   a warm spawn worker process; progress, results and `JobError`s
   (config / input / internal / crashed) come back as `Message`s.

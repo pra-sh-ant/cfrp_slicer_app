@@ -286,6 +286,7 @@ class MainWindow(QMainWindow):
         self._timer.setSingleShot(True)
         self._timer.timeout.connect(self._slice)
         self._controls.params_changed.connect(self._schedule_slice)
+        self._results.banner.slice_requested.connect(self.slice_now)
 
         # Restore window geometry from last session
         geom = self._settings.value("windowGeometry")
@@ -302,6 +303,8 @@ class MainWindow(QMainWindow):
         super().closeEvent(event)
 
     def _schedule_slice(self):
+        if getattr(self, "_last_result", None) is not None:
+            self._results.banner.set_stale(True)     # the view shows the slice, not these settings
         if self._act_auto.isChecked():
             self._timer.start(_DEBOUNCE_MS)
         else:
@@ -388,15 +391,14 @@ class MainWindow(QMainWindow):
             result = self._show_board(result)
             top = max(top, result.max_z)
         else:
-            self._results.update(result, prepared=getattr(result, "prepared_view", None))
+            self._results.show_result(result, prepared=getattr(result, "prepared_view", None))
             top = result.max_z
         self._last_result = result
         if not hasattr(result, "diw") and result.config.geometry.shape != "Custom Outline":
             self._last_board = None
         n = len(result.trajectory)
-        v = result.validation["status"]
         parts = ([f"{n:,} fibre points"] if n else []) + ([f"{ink:,} ink points"] if ink else [])
-        self._status_lbl.setText(f"{' + '.join(parts) or 'nothing'} · {top:.2f} mm tall · {v}")
+        self._status_lbl.setText(f"{' + '.join(parts) or 'nothing'} · {top:.2f} mm tall")   # status: the pill
 
     def _show_board(self, board):
         """Show a structural PCB result (fibre and/or ink in one view, merged
@@ -448,7 +450,7 @@ class MainWindow(QMainWindow):
             extra = concat([extra, from_trajectory(upper.trajectory, bead, float(c.layer_height_mm))])
             rows += [("Upper laminate", f"{c.layers} layer(s), {(upper.stats or {}).get('print_time_s', 0) / 60:.1f} min")]
         self._last_board = board
-        self._results.update(merged, extra=extra, extra_rows=rows, extra_notes=tuple(getattr(board, "notes", ())))
+        self._results.show_result(merged, extra=extra, extra_rows=rows, extra_notes=tuple(getattr(board, "notes", ())))
         return merged
 
     def _on_failed(self, msg: str):

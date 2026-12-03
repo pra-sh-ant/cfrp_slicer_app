@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 in progress (3.1 done); phases 4 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 in progress (3.1 and 3.2 done); phases 4 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file

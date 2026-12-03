@@ -171,9 +171,10 @@ QLabel#presetStatus {{ color: {t.info}; font-size: {small}px; }}
 QGroupBox#step {{ border: 1px solid {t.border}; border-radius: 6px; margin-top: 14px; padding: 6px;
                   font-weight: bold; color: {t.text_strong}; }}
 QGroupBox#step::title {{ subcontrol-origin: margin; left: 8px; top: 2px; }}
-QListWidget#issues {{ background: {t.surface_alt}; border: 1px solid {t.border}; border-radius: {r0}px; }}
-QListWidget#issues::item {{ padding: 3px 4px; }}
-QListWidget#issues::item:hover {{ background: {t.hover}; }}
+QScrollArea#issues {{ background: {t.surface_alt}; border: 1px solid {t.border}; border-radius: {r0}px; }}
+QWidget#issueRows, QWidget#issueRow {{ background: {t.surface_alt}; }}
+QWidget#issueRow:hover {{ background: {t.hover}; }}
+QLabel#staleBadge {{ background: {t.warn_bg}; color: {t.warn}; border-radius: {r0}px; padding: 2px 8px; }}
 QTreeWidget, QListWidget {{ background: {t.surface_alt}; border: 1px solid {t.border}; }}
 QTreeWidget::item:selected, QListWidget::item:selected {{ background: {t.selected}; color: {t.text_strong}; }}
 QHeaderView::section {{ background: {t.surface}; color: {t.text}; border: none;

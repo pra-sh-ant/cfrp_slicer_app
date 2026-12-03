@@ -4,17 +4,17 @@ G-code.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
-    QListWidget,
-    QListWidgetItem,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QStyle,
     QTabWidget,
     QToolButton,
     QVBoxLayout,
@@ -24,11 +24,13 @@ from PySide6.QtWidgets import (
 from cfrp_core.hints import fix_hint
 from cfrp_core.machine import MachineProfile
 
-from .design.runtime import color as theme_color
 from .design.runtime import repolish, set_tone
 from .viewer_gl import ViewerGL
 
 _KIND_ROLE = {"error": "error", "warning": "warn", "info": "info", "ok": "ok"}
+# Drawn icons, not font glyphs: some fonts have no ⚠ ✖ ℹ and show a box.
+_ICON = {"error": QStyle.SP_MessageBoxCritical, "warning": QStyle.SP_MessageBoxWarning,
+         "info": QStyle.SP_MessageBoxInformation, "ok": QStyle.SP_DialogApplyButton}
 
 
 def layers_in(message: str) -> list[int]:
@@ -39,40 +41,100 @@ def layers_in(message: str) -> list[int]:
     return [int(x) for x in re.findall(r"[Ll]ayer\s+(\d+)", message)]
 
 
+@dataclass(frozen=True)
+class Issue:
+    kind: str                 # "error", "warning", "info" or "ok"
+    text: str
+    hint: str = ""            # how to fix it (errors and warnings)
+    layer: int | None = None  # the layer "Show on part" goes to
+
+
 class IssuesPanel(QWidget):
-    """Status pill + summary; expands into the list of warnings, errors and
-    notes. Clicking an issue that names a layer emits `layer_requested`."""
+    """The Preview header (remake plan task 3.2): the slice's one status
+    (Pass / Warning / Fail, or Error), a summary, and the issues below it,
+    each that names a layer with a "Show on part" button. While the
+    settings differ from the ones sliced, a badge says so, with "Slice
+    again"."""
 
     layer_requested = Signal(int)
+    slice_requested = Signal()
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self._issues: list[Issue] = []
+        self._buttons: dict[int, QPushButton] = {}
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
         head = QHBoxLayout()
         self._pill = QLabel("")
         self._pill.setObjectName("statusPill")
+        self._pill.setAccessibleName("Slice status")
         self._summary = QLabel("No slice yet.")
         self._summary.setWordWrap(True)
+        self._stale = QLabel("Settings changed since this slice")
+        self._stale.setObjectName("staleBadge")
+        self._stale.setToolTip("The view shows the last slice, not the settings as they are now.")
+        self._again = QPushButton("Slice again")
+        self._again.setToolTip("Slice with the settings as they are now (F5)")
+        self._again.clicked.connect(self.slice_again)
         self._toggle = QToolButton()
         self._toggle.setCheckable(True)
         self._toggle.setArrowType(Qt.DownArrow)
         self._toggle.setToolTip("Show / hide the issue list")
+        self._toggle.setAccessibleName("Issue list")
         self._toggle.toggled.connect(self._show_list)
         head.addWidget(self._pill)
         head.addWidget(self._summary, 1)
+        head.addWidget(self._stale)
+        head.addWidget(self._again)
         head.addWidget(self._toggle)
         lay.addLayout(head)
-        self._list = QListWidget()
-        self._list.setObjectName("issues")
-        self._list.setWordWrap(True)
-        self._list.setMaximumHeight(170)
-        self._list.itemClicked.connect(self._clicked)
-        self._list.setVisible(False)
-        lay.addWidget(self._list)
+        self._scroll = QScrollArea()
+        self._scroll.setObjectName("issues")
+        self._scroll.setWidgetResizable(True)
+        self._scroll.setMaximumHeight(170)
+        self._rows = QWidget()
+        self._rows.setObjectName("issueRows")
+        self._rows_lay = QVBoxLayout(self._rows)
+        self._rows_lay.setContentsMargins(4, 4, 4, 4)
+        self._rows_lay.setSpacing(2)
+        self._rows_lay.addStretch(1)
+        self._scroll.setWidget(self._rows)
+        self._scroll.setVisible(False)
+        lay.addWidget(self._scroll)
         self._set_pill("")
+        self.set_stale(False)
 
+    # --- what it shows ---------------------------------------------------------------
+    def issues(self) -> list[Issue]:
+        return list(self._issues)
+
+    def show_on_part_rows(self) -> list[int]:
+        """Rows with a "Show on part" button."""
+        return sorted(self._buttons)
+
+    def show_issue(self, i: int) -> None:
+        """"Show on part" for issue `i` (ValueError: it names no layer)."""
+        layer = self._issues[i].layer
+        if layer is None:
+            raise ValueError(f"Issue {i + 1} names no layer to show.")
+        self.layer_requested.emit(int(layer))
+
+    def is_stale(self) -> bool:
+        return not self._stale.isHidden()
+
+    def stale_text(self) -> str:
+        return self._stale.text() if self.is_stale() else ""
+
+    def set_stale(self, on: bool) -> None:
+        self._stale.setVisible(on)
+        self._again.setVisible(on)
+
+    def slice_again(self) -> None:
+        self.slice_requested.emit()
+
+    # --- filling it ------------------------------------------------------------------
     def _set_pill(self, status):
         self._pill.setText(status or "—")
         self._pill.setProperty("status", status)          # coloured by the style sheet
@@ -80,21 +142,56 @@ class IssuesPanel(QWidget):
 
     def _show_list(self, on):
         self._toggle.setArrowType(Qt.UpArrow if on else Qt.DownArrow)
-        self._list.setVisible(on)
+        self._scroll.setVisible(on)
+
+    def _clear(self):
+        self._issues, self._buttons = [], {}
+        while self._rows_lay.count() > 1:                 # the stretch at the end stays
+            w = self._rows_lay.takeAt(0).widget()
+            if w is not None:
+                w.deleteLater()
 
     def _add(self, kind, text):
-        icon = {"error": "✖", "warning": "⚠", "info": "ℹ", "ok": "✔"}[kind]
-        layers = layers_in(text)
-        suffix = "   → click to show layer" if layers else ""
+        layers = layers_in(text) if kind in ("error", "warning", "info") else []
         hint = fix_hint(text) if kind in ("error", "warning") else ""
-        item = QListWidgetItem(f"{icon}  {text}{suffix}" + (f"\n      How to fix: {hint}" if hint else ""))
-        item.setForeground(theme_color(_KIND_ROLE[kind]))
-        item.setData(Qt.UserRole, layers[0] if layers else None)
-        item.setToolTip(text + (f"\n\nHow to fix: {hint}" if hint else ""))
-        self._list.addItem(item)
+        issue = Issue(kind, text, hint, layers[0] if layers else None)
+        i = len(self._issues)
+        self._issues.append(issue)
+        row = QWidget()
+        row.setObjectName("issueRow")
+        h = QHBoxLayout(row)
+        h.setContentsMargins(2, 1, 2, 1)
+        h.setSpacing(6)
+        icon = QLabel()
+        icon.setPixmap(self.style().standardIcon(_ICON[kind]).pixmap(16, 16))
+        icon.setAccessibleName(kind)
+        h.addWidget(icon, 0, Qt.AlignTop)
+        texts = QVBoxLayout()
+        texts.setSpacing(0)
+        label = QLabel(text)
+        label.setWordWrap(True)
+        label.setTextInteractionFlags(Qt.TextSelectableByMouse)
+        set_tone(label, _KIND_ROLE[kind])
+        texts.addWidget(label)
+        if hint:
+            fix = QLabel(f"How to fix: {hint}")
+            fix.setWordWrap(True)
+            fix.setTextInteractionFlags(Qt.TextSelectableByMouse)
+            set_tone(fix, "muted")
+            texts.addWidget(fix)
+        h.addLayout(texts, 1)
+        if issue.layer is not None:
+            btn = QPushButton("Show on part")
+            btn.setToolTip(f"Show layer {issue.layer} in the 3D view")
+            btn.setAccessibleName(f"Show layer {issue.layer} on the part")
+            btn.clicked.connect(lambda _=False, k=i: self.show_issue(k))
+            h.addWidget(btn, 0, Qt.AlignTop)
+            self._buttons[i] = btn
+        self._rows_lay.insertWidget(self._rows_lay.count() - 1, row)
 
     def set_result(self, validation, notes=(), info=()):
-        self._list.clear()
+        self._clear()
+        self.set_stale(False)
         status = validation.get("status", "")
         msgs = list(validation.get("messages", []))
         kind = "error" if status == "Fail" else "warning"
@@ -115,21 +212,18 @@ class IssuesPanel(QWidget):
         self._toggle.setChecked(n > 0)
 
     def set_error(self, msg):
-        self._list.clear()
+        self._clear()
+        self.set_stale(False)
         self._add("error", msg)
         self._set_pill("Error")
         self._summary.setText(msg.splitlines()[0][:200] if msg else "Error")
         self._toggle.setChecked(True)
 
     def clear_status(self):
-        self._list.clear()
+        self._clear()
+        self.set_stale(False)
         self._set_pill("")
         self._summary.setText("No slice yet.")
-
-    def _clicked(self, item):
-        layer = item.data(Qt.UserRole)
-        if layer is not None:
-            self.layer_requested.emit(int(layer))
 
 
 class DashboardTab(QScrollArea):
@@ -400,7 +494,8 @@ class ResultsPanel(QWidget):
         self._tabs.setCurrentWidget(self._viewer_tab)
         self._viewer_tab.show_layer(layer)
 
-    def update(self, result, extra=None, extra_rows=(), extra_notes=(), prepared=None):
+    def show_result(self, result, extra=None, extra_rows=(), extra_notes=(), prepared=None):
+        """Show a slice (named so as not to hide QWidget.update, which Qt calls)."""
         self.banner.set_result(result.validation, result.constraint_notes,
                                tuple(result.info) + tuple(extra_notes))
         self._viewer_tab.update_view(result.trajectory, result.target_shapes, result.max_z,

@@ -148,15 +148,19 @@ def test_issue_messages_name_their_layers():
     assert layers_in("All good") == []
 
 
-def test_issue_click_requests_its_layer(app):
+def test_issues_that_name_a_layer_have_show_on_part(app):
     from gui.results_panel import IssuesPanel
     panel = IssuesPanel()
     got = []
     panel.layer_requested.connect(got.append)
-    panel.set_result({"status": "Warning", "messages": ["Layer 7 path crosses itself."]}, ("a note",))
-    panel._clicked(panel._list.item(0))
+    panel.set_result({"status": "Warning", "messages": ["Layer 7 path crosses itself.", "Speed limited."]},
+                     ("a note",))
+    assert [(i.kind, i.layer) for i in panel.issues()] == [("warning", 7), ("warning", None), ("info", None)]
+    assert panel.show_on_part_rows() == [0]                # a button only where there is a layer to show
+    panel.show_issue(0)
     assert got == [7]
-    assert panel._list.count() == 2
+    with pytest.raises(ValueError):
+        panel.show_issue(1)
 
 
 def test_viewer_builds_ranges_and_modes(app):
@@ -1217,3 +1221,54 @@ def test_slice_errors_arrive_as_the_messages_the_window_shows(app, target, messa
         assert failed == [message] and not runner.busy()
     finally:
         runner.close()
+
+
+# --- Preview header (remake plan task 3.2) ------------------------------------------
+def test_show_on_part_moves_the_layer_slider(app):
+    import dataclasses
+
+    from cfrp_core import ProcessConfig, slice_part
+    from cfrp_core.config import GeometryConfig
+    from cfrp_core.machine import DEFAULT_MACHINE
+    from gui.results_panel import ResultsPanel
+    r = slice_part(ProcessConfig(layers=3, geometry=GeometryConfig(width_mm=50, height_mm=25)))
+    r = dataclasses.replace(r, validation={"status": "Warning", "messages": ["Layer 2 path crosses itself."]})
+    panel = ResultsPanel(DEFAULT_MACHINE)
+    try:
+        panel.show_result(r)
+        assert panel.viewer.range.values() == (1, 3)
+        panel.banner.show_issue(0)
+        assert panel.viewer.range.values() == (2, 2)
+    finally:
+        panel.deleteLater()
+
+
+def _visible_texts(widget):
+    from PySide6.QtWidgets import QAbstractButton, QLabel
+    found = widget.findChildren(QLabel) + widget.findChildren(QAbstractButton)
+    return [w.text() for w in found if w.isVisibleTo(widget)]
+
+
+def test_the_status_is_shown_once(win, app):
+    win._last_result = None
+    win.slice_now()
+    assert _pump_until(app, lambda: win._last_result is not None, 120)
+    status = win._last_result.validation["status"]
+    words = [t for t in _visible_texts(win) if status in t.split()]
+    assert words == [status]                               # the pill, and nowhere else
+    assert status not in win._status_lbl.text().split()
+
+
+def test_stale_badge_when_settings_change_after_a_slice(win, app):
+    banner = win._results.banner
+    assert not banner.is_stale()                           # nothing sliced yet: nothing to be stale
+    win._last_result = None
+    win.slice_now()
+    assert _pump_until(app, lambda: win._last_result is not None, 120)
+    assert not banner.is_stale()
+    win.set_setting("track_gap", win.setting("track_gap") + 0.1)
+    assert banner.is_stale() and "Settings changed" in banner.stale_text()
+    win._last_result = None
+    banner.slice_again()                                   # the badge's button slices
+    assert _pump_until(app, lambda: win._last_result is not None, 120)
+    assert not banner.is_stale()

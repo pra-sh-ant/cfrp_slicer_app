@@ -10,6 +10,7 @@ Writes into OUT_DIR (one sub-folder per theme with --theme both):
     01b_layer_stack.png       Prepare with the Layer Stack open (two groups)
     01c_tables.png            Hold Points and PA Table as tables (Expert)
     02_preview.png            Preview after the default part is sliced
+    02b_preview_stale.png     Preview after a setting changed (the stale badge)
     03_prepare_library.png    the Library with the D7264 bar selected
     04_specimens.png          the Specimens workspace
     05_board.png              the Board (circuit) editor
@@ -104,6 +105,10 @@ def main(argv=None) -> int:
         app.processEvents()
         time.sleep(0.05)
     snap("02_preview")
+    gap = c.setting("track_gap")
+    c.set_setting("track_gap", gap + 0.1)
+    snap("02b_preview_stale")
+    c.set_setting("track_gap", gap)
     w.show_library()
     w._library.select("D7264-FLEX-32")
     snap("03_prepare_library")
