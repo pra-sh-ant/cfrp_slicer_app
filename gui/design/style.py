@@ -167,6 +167,7 @@ QToolButton#presetMenu:focus {{ border-color: {t.accent}; }}
 QToolButton#presetMenu::menu-indicator {{ image: none; width: 0; }}
 QLabel#presetStatus {{ color: {t.info}; font-size: {small}px; }}
 #presetBox {{ border-bottom: 1px solid {t.border}; }}
+#layerStack {{ background: {t.surface}; border-left: 1px solid {t.border}; }}
 QGroupBox#step {{ border: 1px solid {t.border}; border-radius: 6px; margin-top: 14px; padding: 6px;
                   font-weight: bold; color: {t.text_strong}; }}
 QGroupBox#step::title {{ subcontrol-origin: margin; left: 8px; top: 2px; }}

@@ -35,6 +35,14 @@ outputs identical are listed under "Internal".
   to start: pick a sample, specimen or coupon, open an STL file, or set up
   a plate in Settings. Its action button is no longer styled as a primary
   button (Slice is the one primary action).
+- The Height Ranges text box is replaced by the Layer Stack beside the 3D
+  view: the part's height ranges as groups on a vertical bar, bottom
+  first, with the part's own settings shown as gaps. Add (or click a gap),
+  Split, Merge up, Delete and Clear; per group set From / To, pattern,
+  layup, Edge Rings and Fill. Each edit is one undo step. Existing
+  height-range text loads into groups and is written back in the same
+  words, so saved projects slice the same. The stack folds to a
+  "Layer stack" button (remembered).
 
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,
@@ -48,6 +56,10 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_app/layer_stack.py` (no Qt): height-range text <-> groups and the
+  edits (add, split, merge up, remove, change), using the core's parser;
+  `gui/fibre_stack.py` (`LayerStackPanel`). `ControlsPanel.commit_setting`
+  writes one setting as its own undo step (used by reset and the stack).
 - `cfrp_app/presets.py` (no Qt) with the built-in presets in
   `cfrp_app/preset_data/`; `gui/preset_picker.py`. Part / Fibre & resin /
   Machine split every single-value setting with no overlap (tested).

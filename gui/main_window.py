@@ -115,9 +115,19 @@ class MainWindow(QMainWindow):
         self._left.setMaximumWidth(520)
         splitter.addWidget(self._left)
         splitter.addWidget(self._results)
+        from .fibre_stack import LayerStackPanel
+        self._stack = LayerStackPanel(self._controls)
+        stack_open = self._settings.value("view/layerStackOpen", None)
+        self._stack.set_open(bool(self._stack.groups()) if stack_open is None
+                             else str(stack_open).lower() in ("true", "1"))
+        self._stack.toggle.toggled.connect(lambda on: self._settings.setValue("view/layerStackOpen", on))
+        self._stack.folded.connect(self._fit_stack)
+        splitter.addWidget(self._stack)
         splitter.setStretchFactor(0, 0)
         splitter.setStretchFactor(1, 1)
-        splitter.setSizes([400, 1100])
+        splitter.setStretchFactor(2, 0)
+        splitter.setCollapsible(2, False)
+        splitter.setSizes([400, 1100, 240])
 
         # Top level: the fibre slicer and the structural PCB editor
         from .pcb_editor import PcbEditor
@@ -766,6 +776,18 @@ class MainWindow(QMainWindow):
             self._editor.set_min_radius(self._controls.setting("min_radius"))
         self._pages.setCurrentWidget(page)
         self._bar.set_current(key)
+
+    def _fit_stack(self, folded: bool) -> None:
+        """Give the 3D view the room the Layer Stack frees when folded (and
+        take some back when it opens)."""
+        split = self._prepare_split
+        sizes = split.sizes()
+        if len(sizes) != 3 or not any(sizes):
+            return
+        want = self._stack.minimumWidth() if folded else 260
+        sizes[1] = max(200, sizes[1] + sizes[2] - want)
+        sizes[2] = want
+        split.setSizes(sizes)
 
     def show_library(self) -> None:
         """Prepare, with the Library open and its search focused (Ctrl+L)."""

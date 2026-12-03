@@ -85,6 +85,9 @@ _ATTR = {
 }
 _EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
 _CLOSED = frozenset({"Holds & Pauses", "Machine"})            # sections that start folded
+# Settings edited in a view of their own instead of a row: the height ranges
+# are the Layer Stack beside the 3D view (gui/fibre_stack.py).
+EDITED_ELSEWHERE = frozenset({"height_ranges"})
 _BADGE = {"simple": "", "advanced": "A", "expert": "E"}
 _BADGE_TIP = {"simple": "", "advanced": "Advanced setting: listed in Advanced and Expert",
               "expert": "Expert setting: listed in Expert only"}
@@ -642,13 +645,19 @@ class ControlsPanel(QWidget):
             return abs(value - s.default) > 0.5 * 10 ** -(s.decimals or 0)
         return value != s.default
 
-    def reset_setting(self, key: str) -> None:
-        """One setting back to its default: its own undo step, even right
-        after typing into it."""
+    def commit_setting(self, key: str, value) -> None:
+        """Set a setting as one undo step of its own, even right after
+        typing (a click: reset, a Layer Stack edit). Typing is merged."""
         if self._hist_timer.isActive():
             self._hist_timer.stop()
             self._record()
-        self.set_setting(key, schema.BY_KEY[key].default)
+        self.set_setting(key, value)
+        self._hist_timer.stop()
+        self._record()
+
+    def reset_setting(self, key: str) -> None:
+        """One setting back to its default (its own undo step)."""
+        self.commit_setting(key, schema.BY_KEY[key].default)
 
     def modified_marked(self, key: str) -> bool:
         """The row's label shows the "changed from default" style."""
@@ -844,12 +853,13 @@ class ControlsPanel(QWidget):
             shapes = self._shapes.get(key)
             when = self._show_when.get(key)
             listed = (shapes is None or shape in shapes) and (when is None or bool(when(params)))
+            listed_row = listed and key not in EDITED_ELSEWHERE
             if text:            # a search finds a setting at any level
                 hit = (text in lbl.text().lower() or text in s.label.lower() or text in HELP.get(key, "").lower()
                        or text in key)
             else:
                 hit = s.level in levels
-            shown = listed and hit
+            shown = listed_row and hit
             self._shown[key] = shown
             sec.form.setRowVisible(lbl, shown)
             st = f_states.get(key)

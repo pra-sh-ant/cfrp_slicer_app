@@ -7,6 +7,7 @@ the UI before and after a change.
 Writes into OUT_DIR (one sub-folder per theme with --theme both):
     00_first_start.png        Prepare on first start: the Library's empty state
     01_prepare.png            Prepare, Settings, before slicing
+    01b_layer_stack.png       Prepare with the Layer Stack open (two groups)
     02_preview.png            Preview after the default part is sliced
     03_prepare_library.png    the Library with the D7264 bar selected
     04_specimens.png          the Specimens workspace
@@ -74,6 +75,15 @@ def main(argv=None) -> int:
     w.show_workspace("prepare")
     w._left.setCurrentWidget(w._controls)
     snap("01_prepare")
+    c = w._controls
+    c.set_setting("layers", 20)
+    c.set_setting("height_ranges", "0-1: solid, edge 2; 1-4: serpentine, layup 45/-45")
+    w._stack.set_open(True)
+    w._stack.select(1)
+    snap("01b_layer_stack")
+    w._stack.set_open(False)
+    c.set_setting("height_ranges", "")
+    c.set_setting("layers", 1)
     w.slice_now()
     end = time.time() + args.slice_wait
     while time.time() < end:

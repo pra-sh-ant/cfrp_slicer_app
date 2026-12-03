@@ -1036,3 +1036,64 @@ def test_library_loads_my_part_and_writes_a_coupon(win, tmp_path, monkeypatch):
     assert lib.select(COUPONS[0])
     lib.run_primary()                                               # Calibration coupons: Write G-code
     assert out.is_file() and "CALIBRATION COUPON" in out.read_text(encoding="utf-8")
+
+
+# --- the Layer Stack editor (remake plan task 2.5) ---------------------------------
+def test_the_height_range_text_box_is_gone(panel):
+    panel.set_level("expert")
+    assert not panel.row_shown("height_ranges")
+    panel.search_settings("height")
+    assert not panel.row_shown("height_ranges")
+    panel.search_settings("")
+
+
+def test_layer_stack_edits_the_height_ranges(win):
+    st, c = win._stack, win._controls
+    assert not st.isHidden() and st.groups() == []
+    c.set_setting("layers", 10)                       # 10 x 0.2 mm = 2 mm tall
+    st.add_group()
+    assert c.setting("height_ranges") == "0-2:" and st.selected() == 0
+    st.edit_group(infill_type="Oriented Serpentine", layup_deg=(45.0, -45.0))
+    st.split_group(at_mm=0.5)
+    st.edit_group(fill_solid=True, edge_rings=2)
+    assert c.setting("height_ranges") == "0-0.5: serpentine, solid, layup 45/-45, edge 2; " \
+                                         "0.5-2: serpentine, layup 45/-45"
+    assert win._controls.undo_settings()                 # each edit is one undo step
+    assert c.setting("height_ranges") == "0-0.5: serpentine, layup 45/-45; 0.5-2: serpentine, layup 45/-45"
+    st.select(0)
+    st.merge_group()
+    assert c.setting("height_ranges") == "0-2: serpentine, layup 45/-45"
+    st.edit_group(to_mm=0.0)                              # refused: the message says why
+    assert "upwards" in st.message_text() and c.setting("height_ranges") == "0-2: serpentine, layup 45/-45"
+    st.delete_group()
+    assert c.setting("height_ranges") == "" and st.groups() == []
+
+
+def test_layer_stack_reads_loaded_text_and_follows_the_shape(win):
+    st, c = win._stack, win._controls
+    c.load_params(dict(c.get_params(), height_ranges="0-1: solid, edge 2; 1-20: serpentine, layup 45/-45"))
+    assert [(g.from_mm, g.to_mm) for g in st.groups()] == [(0.0, 1.0), (1.0, 20.0)]
+    assert c.get_params()["height_ranges"] == "0-1: solid, edge 2; 1-20: serpentine, layup 45/-45"   # unchanged
+    c.load_params(dict(c.get_params(), height_ranges="0-1: shiny"))
+    assert "could not be read" in st.message_text()
+    st.clear()
+    assert c.setting("height_ranges") == "" and st.message_text() == ""
+    c.set_setting("shape", "Hollow Cylinder (Z)")
+    assert st.isHidden()                                  # shells have no height ranges
+    c.set_setting("shape", "Square/Rectangle")
+    assert not st.isHidden()
+
+
+def test_clicking_a_gap_on_the_bar_adds_a_group_there(win):
+    from PySide6.QtCore import QEvent, QPointF
+    from PySide6.QtGui import QMouseEvent
+    st, c = win._stack, win._controls
+    c.set_setting("layers", 10)
+    st.set_open(True)
+    st.bar.resize(160, 400)
+    rect, kind, _ref = st.bar.blocks()[0]
+    assert kind == "gap"
+    ev = QMouseEvent(QEvent.MouseButtonPress, QPointF(rect.center()), QPointF(rect.center()),
+                     QtCore.Qt.LeftButton, QtCore.Qt.LeftButton, QtCore.Qt.NoModifier)
+    st.bar.mousePressEvent(ev)
+    assert c.setting("height_ranges") == "0-2:"
