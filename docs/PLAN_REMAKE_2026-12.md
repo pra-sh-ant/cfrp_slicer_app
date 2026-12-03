@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 in progress (2.1 to 2.6 done; checkpoint 2 next); phases 3 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phases 3 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -363,6 +363,12 @@ fixed contrast; no behaviour change.
 **Checkpoint 2:** every saved project and parameter file in `tests/`
 loads, shows and slices identically (`get_params()` equal to before).
 Review with Prashant.
+
+Result 2026-12-03: 32 files (the 21 golden configs, `samples/biswindmill.cfrpproj`
+and the 10 Library samples) loaded into the settings panel before phase 2
+(`bb55097`) and after it (`b5d6c2d`): `get_params()`, the ProcessConfig, the
+G-code (comments aside) and the point count are equal for all 32, with no
+setting ignored and no slice error. Review with Prashant still to do.
 
 ### Phase 3: Preview workspace and slicing service
 
