@@ -178,6 +178,11 @@ QLabel#presetStatus {{ color: {t.info}; font-size: {small}px; }}
 QGroupBox#step {{ border: 1px solid {t.border}; border-radius: 6px; margin-top: 14px; padding: 6px;
                   font-weight: bold; color: {t.text_strong}; }}
 QGroupBox#step::title {{ subcontrol-origin: margin; left: 8px; top: 2px; }}
+QFrame#stepBox {{ border: 1px solid {t.border}; border-radius: 6px; }}
+QPushButton#stepHead {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
+                        text-align: left; padding: 3px 4px; font-weight: bold; color: {t.text_strong}; }}
+QPushButton#stepHead:hover {{ background: {t.hover}; }}
+QPushButton#stepHead:focus {{ border-color: {t.accent}; }}
 QScrollArea#issues {{ background: {t.surface_alt}; border: 1px solid {t.border}; border-radius: {r0}px; }}
 QWidget#issueRows, QWidget#issueRow {{ background: {t.surface_alt}; }}
 QWidget#issueRow:hover {{ background: {t.hover}; }}

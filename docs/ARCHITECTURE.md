@@ -67,7 +67,10 @@ gui/                      PySide6 app: controls_panel (greyed settings), results
                           (issues, dashboard, G-code), viewer_gl + toolpath_mesh +
                           range_slider (shaded tube viewer), board/ (structural PCB editor),
                           specimens_dialog (Test Specimens tab: SpecimenForm + BedPreview;
-                          the same form as a dialog), library_panel (Library tab)
+                          the same form as a dialog), library_panel (Library tab),
+                          fibre_stack + build_stack (Layer Stack: height ranges; the build's
+                          print mode and stages), design/ (theme tokens, style sheet, theme
+                          manager, SVG icons in the theme's colours)
 tests/                    pytest + hypothesis; tests/golden = characterization data
 ```
 

@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 in progress (5.1, 5.2, 5.3a to 5.3d done 2026-12-04); phase 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 done 2026-12-04 (5.1 to 5.4); phase 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -422,6 +422,9 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 5.3c done 2026-12-04. The issue list of a build marks each issue Fibre or Ink (a word on the row, from the validation's per-message `process`), and every one has Show on part: ink issues go to the first wires layer (the DRC names places, not layers), upper-laminate issues to their layer in the build's numbering. The viewer's Build box (shown when the result has more than one stage) chooses the whole build, one process (the other's point ranges are left out of the draw), or one stage (the layer range); Show on part clears a filter that would hide its layer. A plain fibre slice is unchanged: no marks, no Build box.
 
 | 5.4 | SVG icons for rotate and the other symbol buttons; steps collapse when done | No missing glyphs in snapshots | S |
+
+5.4 done 2026-12-04. `gui/design/icons.py` draws `gui/design/icons/*.svg` (painted with `currentColor`) in a theme role's colour and redraws a button's icon when the theme changes. Icons replace ↺ (reset), ⋯ (preset actions), ▲ ▼ (Earlier / Later) and mark Rotate 90°; "▾" left the menu buttons (Qt draws their arrow); "⚠" became "Caution:"; the Board Checks list's "ℹ" rows (a missing-glyph box in the snapshots) became bullets. Board's Easy steps are `StepBox`es: a step folds once when it is done and shows a check and a summary, opens again when it is no longer done, and stays open when the user opens it. A test scans every button, label, action, group title and list row of the window for symbol glyphs.
+
 
 ### Phase 6: finish and release
 

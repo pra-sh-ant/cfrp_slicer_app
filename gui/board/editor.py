@@ -119,7 +119,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
             b.setToolTip(tip)
             b.clicked.connect(cb)
             top.addWidget(b)
-        imp = QPushButton("Import / export ▾")
+        imp = QPushButton("Import / export")
         imp.setToolTip("Board files (.spcb.json), a board outline (DXF) or a netlist; export the design as DXF. "
                        "File > Save keeps the board in the project.")
         menu = QMenu(imp)

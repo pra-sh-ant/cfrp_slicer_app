@@ -66,6 +66,7 @@ class BoardCommands:
         self._preview = None
         self.redraw()
         self.show_board_size()
+        self.show_steps()
         self._diw_states()                          # e.g. crossover settings follow level-2 wires
         self.design_changed.emit(design)
 
@@ -84,6 +85,7 @@ class BoardCommands:
         self._preview = None
         self.redraw()
         self.show_board_size()
+        self.show_steps()
         self._show_props()
         self._diw_states()
         self.design_changed.emit(self.design)

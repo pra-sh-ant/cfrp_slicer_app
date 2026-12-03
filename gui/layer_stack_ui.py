@@ -22,6 +22,8 @@ from PySide6.QtWidgets import (
 
 from cfrp_core.diw import DiwLayerSpec
 
+from .design.icons import set_icon
+
 KINDS = (("Insulation", "dielectric"), ("Ink", "conductor"), ("Cover", "encapsulation"))
 COVERS = (("under the wires", "wires"), ("whole board", "board"))
 LEVELS = (("level 1", 1), ("level 2 (crossover)", 2))
@@ -101,9 +103,11 @@ class LayerStackTable(QWidget):
                 ("+ Ink", lambda: self.add_row("conductor"), "Add an ink (wire) layer after the selected one"),
                 ("+ Cover", lambda: self.add_row("encapsulation"), "Add a cover layer after the selected one"),
                 ("Remove", self.remove_row, "Remove the selected layer"),
-                ("▲ Earlier", lambda: self.move_row(-1), "Print the selected layer earlier"),
-                ("▼ Later", lambda: self.move_row(1), "Print the selected layer later"))):
+                ("Earlier", lambda: self.move_row(-1), "Print the selected layer earlier"),
+                ("Later", lambda: self.move_row(1), "Print the selected layer later"))):
             b = QPushButton(label)
+            if label in ("Earlier", "Later"):
+                set_icon(b, "arrow-up" if label == "Earlier" else "arrow-down")
             b.setToolTip(tip)
             b.clicked.connect(cb)
             grid.addWidget(b, k // 3, k % 3)

@@ -1,5 +1,6 @@
 """Qt front end, run offscreen: option greying, settings search, params."""
 import os
+import re
 
 import pytest
 
@@ -1578,3 +1579,53 @@ def test_prepare_and_preview_fit_a_1280_wide_screen(win):
     for key in ("prepare", "preview"):
         win.show_workspace(key)
         assert win._workspace_pages[key].minimumSizeHint().width() <= 1280, key
+
+
+# --- icons and steps (remake plan task 5.4) -------------------------------------------
+# Symbol glyphs that many fonts lack (arrows, technical, geometric shapes, dingbats, emoji):
+# drawn as SVG icons instead, so no button shows a missing-glyph box.
+_GLYPHS = re.compile("[\u2100-\u214f\u2190-\u21ff\u2300-\u23ff\u25a0-\u27bf\u2900-\u297f\u2b00-\u2bff\U0001f300-\U0001faff]")
+
+
+def test_no_symbol_glyphs_in_the_app(win):
+    from PySide6.QtGui import QAction
+    from PySide6.QtWidgets import QAbstractButton, QGroupBox, QLabel, QListWidget
+    win.set_setting("infill_type", "Corner-Step Spiral")     # a pattern caution, if it has one, is a label below
+    texts = [w.text() for w in win.findChildren(QAbstractButton) + win.findChildren(QLabel)]
+    texts += [a.text() for a in win.findChildren(QAction)] + [g.title() for g in win.findChildren(QGroupBox)]
+    win._editor.load_example()                                # the Checks list: notes and wire rows
+    win._editor.set_advanced(True)
+    texts += [w.text() for w in win._editor.findChildren(QAbstractButton)]
+    texts += [lw.item(i).text() for lw in win.findChildren(QListWidget) for i in range(lw.count())]
+    bad = sorted({t for t in texts if _GLYPHS.search(t or "")})
+    assert bad == []
+
+
+def test_symbol_buttons_are_icons_with_names(win):
+    from gui.layer_stack_ui import LayerStackTable
+    picker = win._controls.presets["material"]
+    buttons = [picker.reset_btn, picker.menu_btn]
+    table = LayerStackTable()
+    buttons += [b for b in table.buttons if b.text() in ("Earlier", "Later")]
+    assert len(buttons) >= 2
+    for b in buttons:
+        assert not b.icon().isNull() and (b.accessibleName() or b.text()) and b.toolTip()
+
+
+def test_board_steps_fold_when_done(editor):
+    from cfrp_core.diw import BoardDesign, example_board
+    editor.set_advanced(False)
+    editor.commit(BoardDesign())
+    steps = editor.easy_steps
+    assert [s.is_open() for s in steps[:4]] == [True, True, True, True]
+    editor.commit(example_board())                            # holes, parts and wires: steps 1-4 done
+    assert [s.is_open() for s in steps[:4]] == [False, False, False, False]
+    assert steps[1].summary() == f"{len(example_board().holes)} holes"
+    assert all(s.is_open() for s in steps[4:])                # Move and Check & print never fold
+    assert steps[4].head.text() == "5  Move && rotate"            # shown as "Move & rotate", no mnemonic
+    steps[1].set_open(True)                                   # the user opens a done step: it stays open
+    editor.commit(editor.design.model_copy(update=dict(name="renamed")))
+    assert steps[1].is_open()
+    editor.commit(editor.design.model_copy(update=dict(holes=())))   # no longer done: it opens
+    editor.commit(editor.design.model_copy(update=dict(holes=example_board().holes)))
+    assert not steps[1].is_open()                             # done again: it folds again

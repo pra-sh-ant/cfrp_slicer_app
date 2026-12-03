@@ -20,6 +20,7 @@ from cfrp_core.diw import (
 from cfrp_core.diw import edit as ed
 from cfrp_core.diw.presets import DIELECTRIC_PRESETS, INK_PRESETS, apply_preset
 
+from ..design.icons import set_icon
 from ..settings_help import DIW_HELP
 from .common import (
     _HOLE_ROLES,
@@ -299,6 +300,7 @@ class BoardInspector:
         self.prop_form.addRow("Position", QLabel(f"X {cx:.1f}  Y {cy:.1f} mm"))
         row = QHBoxLayout()
         b = QPushButton("Rotate 90°")
+        set_icon(b, "rotate")
         b.setToolTip("Rotate 90° (R; Shift+R back)")
         b.clicked.connect(lambda: self.rotate_selected(90))
         b.setEnabled(kind != "hole")

@@ -46,6 +46,7 @@ from cfrp_app.schema import (
 from cfrp_core.capabilities import field_states, first_enabled, infill_states
 from cfrp_core.config import BLADE, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 
+from .design.icons import set_icon
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
 from .settings_help import HELP
@@ -548,7 +549,7 @@ class ControlsPanel(QWidget):
         badge.setSizePolicy(keep)
         reset = QToolButton()
         reset.setObjectName("resetBtn")
-        reset.setText("↺")
+        set_icon(reset, "reset", role="info")
         reset.setFixedSize(22, 22)
         reset.setAccessibleName(f"Reset {s.short}")
         reset.setToolTip("Back to the default")
@@ -982,7 +983,7 @@ class ControlsPanel(QWidget):
             self.infill_cb.blockSignals(False)
         st = states.get(self.infill_cb.currentText())
         hint = st.reason if st is not None and st.caution else ""
-        self.infill_hint.setText(f"⚠ {hint}" if hint else "")
+        self.infill_hint.setText(f"Caution: {hint}" if hint else "")
         self.infill_hint.setVisible(bool(hint))
         self._rows["infill_type"][2].form.setRowVisible(self.infill_hint, bool(hint) and self._shown["infill_type"])
 

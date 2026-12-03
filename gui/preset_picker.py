@@ -24,6 +24,8 @@ from PySide6.QtWidgets import (
 from cfrp_app import presets as store
 from cfrp_app import schema
 
+from .design.icons import set_icon
+
 _SHOW = 3          # settings named in the "modified" line before "+ n more"
 
 
@@ -56,7 +58,7 @@ class PresetPicker(QWidget):
         self.combo.activated.connect(lambda i: self.select(self.combo.itemData(i)))
         self.reset_btn = QToolButton()
         self.reset_btn.setObjectName("resetBtn")
-        self.reset_btn.setText("↺")
+        set_icon(self.reset_btn, "reset", role="info")
         self.reset_btn.setFixedSize(22, 22)
         self.reset_btn.setAccessibleName(f"Back to the {store.LABELS[kind].lower()} preset")
         self.reset_btn.setToolTip("Back to the preset's values")
@@ -66,7 +68,7 @@ class PresetPicker(QWidget):
         self.reset_btn.setSizePolicy(keep)
         self.menu_btn = QToolButton()
         self.menu_btn.setObjectName("presetMenu")
-        self.menu_btn.setText("⋯")
+        set_icon(self.menu_btn, "more", role="text_muted")
         self.menu_btn.setFixedSize(22, 22)
         self.menu_btn.setAccessibleName(f"{store.LABELS[kind]} preset actions")
         self.menu_btn.setToolTip("Save as… / Delete")

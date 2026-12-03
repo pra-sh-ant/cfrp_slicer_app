@@ -190,11 +190,11 @@ class BoardRender:
             it.setForeground(QColor(color))
             self.drc_list.addItem(it)
         for n in res.get("notes", ()):
-            it = QListWidgetItem("ℹ " + n)
+            it = QListWidgetItem("• " + n)      # not ℹ: missing from some fonts
             it.setForeground(theme_color("info"))
             self.drc_list.addItem(it)
         for t in res["traces"]:
-            it = QListWidgetItem(f"ℹ {t['name']}: {t['length_mm']:.1f} mm long, about {_ohms(t['resistance_ohm'])}, "
+            it = QListWidgetItem(f"• {t['name']}: {t['length_mm']:.1f} mm long, about {_ohms(t['resistance_ohm'])}, "
                                  f"up to {t['capacity_a']:.2g} A" + (" (level 2)" if t.get("level") == 2 else ""))
             it.setForeground(theme_color("info"))
             self.drc_list.addItem(it)

@@ -21,15 +21,16 @@ from PySide6.QtWidgets import (
 from cfrp_core.diw import edit as ed
 from cfrp_core.diw.presets import INK_PRESETS
 
+from ..design.icons import set_icon
 from ..settings_help import DIW_HELP
 from .common import (
     _MIME,
     HINTS,
     MODES,
     WIDTHS,
+    StepBox,
     _slice_hint,
     _spin,
-    _step,
 )
 
 
@@ -67,7 +68,9 @@ class BoardPalette:
         w = QWidget()
         v = QVBoxLayout(w)
         v.setSpacing(6)
-        box, lay = _step(1, "Board")
+        steps = self.easy_steps = [StepBox(n, title) for n, title in (
+            (1, "Board"), (2, "Holes"), (3, "Parts"), (4, "Wires"), (5, "Move & rotate"), (6, "Check & print"))]
+        box, lay = steps[0], steps[0].lay
         form = QFormLayout()
         self.e_w = _spin(10, 1000, 60, 1, 0)
         self.e_h = _spin(10, 1000, 40, 1, 0)
@@ -86,7 +89,7 @@ class BoardPalette:
         lay.addWidget(b)
         v.addWidget(box)
 
-        box, lay = _step(2, "Holes")
+        box, lay = steps[1], steps[1].lay
         b = QPushButton("Add 4 corner holes (M3)")
         b.setToolTip("Screw holes 5 mm in from each corner")
         b.clicked.connect(lambda: self.commit(ed.corner_holes(self.design)))
@@ -97,7 +100,7 @@ class BoardPalette:
         lay.addWidget(b)
         v.addWidget(box)
 
-        box, lay = _step(3, "Parts")
+        box, lay = steps[2], steps[2].lay
         lbl = QLabel("Drag onto the board:")
         lbl.setObjectName("hint")
         lay.addWidget(lbl)
@@ -107,7 +110,7 @@ class BoardPalette:
         lay.addWidget(self.palette)
         v.addWidget(box)
 
-        box, lay = _step(4, "Wires")
+        box, lay = steps[3], steps[3].lay
         self.e_width = QComboBox()
         for label, val in WIDTHS:
             self.e_width.addItem(label, val)
@@ -125,7 +128,7 @@ class BoardPalette:
         lay.addWidget(b)
         v.addWidget(box)
 
-        box, lay = _step(5, "Move & rotate")
+        box, lay = steps[4], steps[4].lay
         row = QHBoxLayout()
         for label, cb, tip in (("Select", lambda: self.set_tool("select"), "Click things to select, drag to move"),
                                ("Rotate 90°", lambda: self.rotate_selected(90),
@@ -134,11 +137,13 @@ class BoardPalette:
             b = QPushButton(label)
             b.setToolTip(tip)
             b.clicked.connect(cb)
+            if label.startswith("Rotate"):
+                set_icon(b, "rotate")
             row.addWidget(b)
         lay.addLayout(row)
         v.addWidget(box)
 
-        box, lay = _step(6, "Check & print")
+        box, lay = steps[5], steps[5].lay
         self.e_check = QLabel("")
         self.e_check.setWordWrap(True)
         lay.addWidget(self.e_check)
@@ -166,6 +171,23 @@ class BoardPalette:
             spin.blockSignals(True)
             spin.setValue(round(size))
             spin.blockSignals(False)
+
+    def show_steps(self):
+        """Steps 1-4 fold when done (task 5.4): the board once anything is on it, then holes, parts, wires."""
+        steps = getattr(self, "easy_steps", None)
+        if not steps:
+            return
+        d = self.design
+        xs, ys = [p[0] for p in d.outline], [p[1] for p in d.outline]
+        size = f"{max(xs) - min(xs):g} × {max(ys) - min(ys):g} mm" if xs else ""
+        parts = len({(p.name or "").partition(".")[0] or i for i, p in enumerate(d.pads)})
+
+        def n(k, word):
+            return f"{k} {word}{'' if k == 1 else 's'}"
+        steps[0].set_done(bool(d.holes or d.pads or d.traces), size)
+        steps[1].set_done(bool(d.holes), n(len(d.holes), "hole"))
+        steps[2].set_done(bool(d.pads), n(parts, "part"))
+        steps[3].set_done(bool(d.traces), n(len(d.traces), "wire"))
 
     def make_board(self):
         r = 2.0 * self._min_radius if self.e_round.isChecked() else 0.0

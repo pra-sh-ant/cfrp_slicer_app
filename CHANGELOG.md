@@ -57,6 +57,14 @@ outputs identical are listed under "Internal".
   view's Show row shows the whole build, the fibre only, the ink only, or
   one stage ("Ink · Wires · layer 5"); Show on part brings back what a
   filter hid.
+- Icons instead of symbol characters that some fonts lack (they showed as
+  a box): the reset and preset-menu buttons, Earlier / Later in the ink
+  Layers table and Rotate 90° are drawn icons in the theme's colours; the
+  Checks list in Board starts its rows with a bullet instead of ℹ, and a
+  fibre pattern's caution reads "Caution:". Board's Easy steps fold when
+  done: Board once anything is on it, then Holes, Parts and Wires, each
+  showing a check and what was done ("2  Holes · 4 holes"); click a step
+  to open it again; a step that is no longer done opens.
 
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
@@ -240,6 +248,11 @@ outputs identical are listed under "Internal".
   validation dict may carry `process` and `layer` per message
   (`IssuesPanel.set_result`, `Issue.process`). `cfrp_app.project.INK_NAMES`
   (was private) (task 5.3c).
+- `gui/design/icons.py`: `icon(name, role)` and `set_icon(button, name,
+  role)` (redrawn on a theme change); SVGs with `currentColor` in
+  `gui/design/icons/`. `gui.board.common.StepBox`; `PcbEditor.easy_steps`
+  and `show_steps`. A test keeps symbol glyphs out of buttons, labels,
+  actions, group titles and lists (task 5.4).
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none

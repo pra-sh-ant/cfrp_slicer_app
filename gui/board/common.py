@@ -6,11 +6,15 @@ from PySide6.QtGui import (
 )
 from PySide6.QtWidgets import (
     QDoubleSpinBox,
+    QFrame,
     QGroupBox,
     QLabel,
+    QPushButton,
     QVBoxLayout,
+    QWidget,
 )
 
+from ..design.icons import set_icon
 from ..design.runtime import color as theme_color
 
 MODES = (("Structural: fibre + electronics", "structural"), ("Fibre board only", "fibre"),
@@ -92,6 +96,61 @@ def _step(n, title):
     lay = QVBoxLayout(box)
     lay.setSpacing(4)
     return box, lay
+
+
+class StepBox(QFrame):
+    """A numbered step of Easy mode (remake plan task 5.4). Its header opens
+    and folds it; a step that gets done folds once and says what was done
+    (a step the user opens again stays open); undone, it opens."""
+
+    def __init__(self, n, title):
+        super().__init__()
+        self.setObjectName("stepBox")
+        self._title = f"{n}  {title}"
+        self._done, self._open, self._summary = False, True, ""
+        v = QVBoxLayout(self)
+        v.setContentsMargins(6, 4, 6, 6)
+        v.setSpacing(4)
+        self.head = QPushButton()
+        self.head.setObjectName("stepHead")
+        self.head.setToolTip("Show or hide this step")
+        self.head.clicked.connect(lambda: self.set_open(not self._open))
+        v.addWidget(self.head)
+        self.body = QWidget()
+        self.lay = QVBoxLayout(self.body)
+        self.lay.setContentsMargins(0, 0, 0, 0)
+        self.lay.setSpacing(4)
+        v.addWidget(self.body)
+        self._show()
+
+    def is_open(self) -> bool:
+        return self._open
+
+    def set_open(self, on: bool) -> None:
+        self._open = bool(on)
+        self._show()
+
+    def is_done(self) -> bool:
+        return self._done
+
+    def summary(self) -> str:
+        return self._summary
+
+    def set_done(self, done: bool, summary: str = "") -> None:
+        done = bool(done)
+        self._summary = summary if done else ""
+        if done != self._done:
+            self._done, self._open = done, not done
+        self._show()
+
+    def _show(self):
+        self.body.setVisible(self._open)
+        tail = f"  ·  {self._summary}" if self._done and self._summary else ""
+        self.head.setText((self._title + tail).replace("&", "&&"))      # "&" is not a mnemonic here
+        state = "done" if self._done else "not done"
+        self.head.setAccessibleName(f"Step {self._title.strip()}, {state}, {'open' if self._open else 'folded'}")
+        set_icon(self.head, "done" if self._done else ("fold-up" if self._open else "fold-down"),
+                 role="ok" if self._done else "text_muted")
 
 
 def _slice_hint() -> QLabel:
