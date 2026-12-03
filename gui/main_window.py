@@ -6,7 +6,7 @@ import math
 import pathlib
 
 from PySide6.QtCore import QByteArray, QSettings, Qt, QTimer
-from PySide6.QtGui import QActionGroup, QKeySequence, QShortcut
+from PySide6.QtGui import QAction, QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
@@ -16,9 +16,11 @@ from PySide6.QtWidgets import (
     QProgressBar,
     QPushButton,
     QSplitter,
+    QStackedWidget,
     QStatusBar,
     QTabWidget,
-    QToolBar,
+    QVBoxLayout,
+    QWidget,
 )
 
 from cfrp_core.machine import DEFAULT_MACHINE
@@ -113,15 +115,43 @@ class MainWindow(QMainWindow):
         self._controls.open_editor_requested.connect(self._show_editor)
         self._board = None            # (BoardDesign, DiwConfig) while a PCB is being sliced
         self._specimen_job = None     # last Test Specimens job (SpecimenJob), saved in the project
-        self._modes = QTabWidget()
-        self._modes.setDocumentMode(True)
         from .specimens_dialog import SpecimensPage
         self._specimens = SpecimensPage(self._specimen_base, self._controls.get_machine)
         self._specimens.show_result.connect(self._show_specimen_result)
-        self._modes.addTab(splitter, "Fibre Slicer")
-        self._modes.addTab(self._specimens, "Test Specimens")
-        self._modes.addTab(self._editor, "Structural PCB (DIW)")
-        self.setCentralWidget(self._modes)
+        from .calibrate_page import CalibratePage
+        self._calibrate = CalibratePage()
+        self._calibrate.write_all.connect(self._generate_calibration)
+        self._calibrate.write_one.connect(self._write_coupon)
+
+        # Workspaces: one page each, chosen on the workspace bar. Prepare and
+        # Preview share the one 3D view (moved to the page that is shown).
+        self._prepare_split = splitter
+        self._preview_page = QWidget()
+        QVBoxLayout(self._preview_page).setContentsMargins(0, 0, 0, 0)
+        self._pages = QStackedWidget()
+        self._workspace_pages = {"prepare": splitter, "preview": self._preview_page,
+                                 "specimens": self._specimens, "board": self._editor, "calibrate": self._calibrate}
+        for page in self._workspace_pages.values():
+            self._pages.addWidget(page)
+        self._act_slice = QAction("Slice", self)
+        self._act_slice.setShortcut(QKeySequence("F5"))
+        self._act_slice.setToolTip("Slice the part and show it in Preview (F5)")
+        self._act_slice.triggered.connect(self.slice_now)
+        self._act_auto = QAction("Auto-slice", self)
+        self._act_auto.setCheckable(True)
+        self._act_auto.setChecked(self._settings.value("autoSlice", True, type=bool))
+        self._act_auto.setToolTip("Re-slice automatically whenever a setting changes (you stay in Prepare)")
+        self._act_auto.toggled.connect(lambda on: self._settings.setValue("autoSlice", on))
+        from .shell.workspace_bar import WORKSPACES, WorkspaceBar
+        self._bar = WorkspaceBar(self._act_slice, self._act_auto)
+        self._bar.changed.connect(self.show_workspace)
+        central = QWidget()
+        col = QVBoxLayout(central)
+        col.setContentsMargins(0, 0, 0, 0)
+        col.setSpacing(0)
+        col.addWidget(self._bar)
+        col.addWidget(self._pages, 1)
+        self.setCentralWidget(central)
 
         # --- menu bar -------------------------------------------------------
         mb = self.menuBar()
@@ -143,8 +173,15 @@ class MainWindow(QMainWindow):
         act_reset = file_menu.addAction("Reset to Defaults")
         act_reset.setShortcut(QKeySequence("Ctrl+Shift+R"))
         file_menu.addSeparator()
-        act_slice = file_menu.addAction("Slice Now")
-        act_slice.setShortcut(QKeySequence("F5"))
+        file_menu.addAction("Open STL…", self._controls._browse_stl).setToolTip("Import an STL / OBJ model")
+        file_menu.addSeparator()
+        file_menu.addAction(self._act_slice)
+        file_menu.addAction("Save G-code…", lambda: self._results.gcode_tab.save_gcode())
+        file_menu.addAction("Export Trajectory CSV…", lambda: self._results.gcode_tab.save_csv())
+        file_menu.addAction("Save Report…", self._save_report).setToolTip(
+            "Save a print report (HTML): time, materials, checks, coverage, wire resistances")
+        file_menu.addAction("Wind Turbine Kit…", self._write_turbine_kit).setToolTip(
+            "Matching blade, hub and nose projects with the assembly notes")
         file_menu.addSeparator()
         act_quit = file_menu.addAction("Quit")
         act_quit.setShortcut(QKeySequence("Ctrl+Q"))
@@ -167,19 +204,15 @@ class MainWindow(QMainWindow):
             sc.setContext(Qt.WidgetWithChildrenShortcut)
             sc.activated.connect(slot)
         act_reset.triggered.connect(self._reset_params)
-        act_slice.triggered.connect(self._slice)
         act_quit.triggered.connect(self.close)
 
-        tools_menu = mb.addMenu("Tools")
-        act_calib = tools_menu.addAction("Generate Calibration G-code…")
-        act_calib.triggered.connect(self._generate_calibration)
-        act_kit = tools_menu.addAction("Wind Turbine Kit…")
-        act_kit.triggered.connect(self._write_turbine_kit)
-        act_spec = tools_menu.addAction("Test Specimens…")
-        act_spec.setToolTip("Standard test specimens (flexure, short-beam, tensile, ...) as a bed in one stroke")
-        act_spec.triggered.connect(self._test_specimens)
-
         view_menu = mb.addMenu("View")
+        for n, (key, label, tip) in enumerate(WORKSPACES, 1):
+            act = view_menu.addAction(label, lambda k=key: self.show_workspace(k))
+            act.setShortcut(QKeySequence(f"Ctrl+{n}"))
+            act.setToolTip(tip)
+        view_menu.addAction("Library", self.show_library).setShortcut(QKeySequence("Ctrl+L"))
+        view_menu.addSeparator()
         theme_menu = view_menu.addMenu("Theme")
         self._theme_group = QActionGroup(self)
         self._theme_actions = {}
@@ -195,42 +228,7 @@ class MainWindow(QMainWindow):
         act_about = help_menu.addAction("About CFRP Slicer Pro…")
         act_about.triggered.connect(self._show_about)
 
-        # --- toolbar ----------------------------------------------------------
-        tb = QToolBar("Main")
-        tb.setMovable(False)
-        tb.setToolButtonStyle(Qt.ToolButtonTextOnly)
-        self.addToolBar(tb)
-        self._act_slice = tb.addAction("▶  Slice", self._slice)
-        self._act_slice.setToolTip("Slice now (F5)")
-        self._act_auto = tb.addAction("Auto-slice")
-        self._act_auto.setCheckable(True)
-        self._act_auto.setChecked(self._settings.value("autoSlice", True, type=bool))
-        self._act_auto.setToolTip("Re-slice automatically whenever a setting changes")
-        self._act_auto.toggled.connect(lambda on: self._settings.setValue("autoSlice", on))
-        tb.addSeparator()
-        tb.addAction("Open STL…", self._controls._browse_stl).setToolTip("Import an STL / OBJ model")
-        tb.addAction("Save G-code…", lambda: self._results.gcode_tab.save_gcode()).setToolTip(
-            "Save the sliced G-code")
-        tb.addAction("Export CSV…", lambda: self._results.gcode_tab.save_csv()).setToolTip(
-            "Export the trajectory as CSV")
-        tb.addSeparator()
-        tb.addAction("Library", lambda: (self._modes.setCurrentIndex(0), self._left.setCurrentWidget(self._library),
-                                         self._library.search.setFocus())).setToolTip(
-            "Start from a sample part, one of yours, a test specimen or a calibration coupon (Ctrl+L)")
-        tb.addAction("Specimens", self._test_specimens).setToolTip(
-            "Test specimens: standard bars and coupons as a bed in one stroke")
-        tb.addAction("PCB Editor", self._show_editor).setToolTip(
-            "Draw a structural PCB: board outline, holes, traces, pads (DIW electronics)")
-        tb.addAction("Report…", self._save_report).setToolTip(
-            "Save a print report (HTML): time, materials, checks, coverage, wire resistances")
-        tb.addAction("Calibration…", self._generate_calibration).setToolTip(
-            "Write the calibration coupons for these settings")
-        self._toolbar = tb
-
         # Escape cancels a running slice from anywhere in the window
-        lib = QShortcut(QKeySequence("Ctrl+L"), self)
-        lib.activated.connect(lambda: (self._modes.setCurrentIndex(0), self._left.setCurrentWidget(self._library),
-                                       self._library.search.setFocus()))
         esc = QShortcut(QKeySequence("Escape"), self)
         esc.activated.connect(self._cancel_slice)
 
@@ -254,6 +252,7 @@ class MainWindow(QMainWindow):
 
         # --- theme: on the application, so dialogs and pop-ups match --------
         self.set_theme(theme_manager().load(self._settings), save=False)
+        self.show_workspace("prepare")
 
         # --- debounce timer -------------------------------------------------
         self._timer = QTimer()
@@ -326,8 +325,7 @@ class MainWindow(QMainWindow):
         self._status_lbl.setText("Cancelled.")
 
     def _show_editor(self):
-        self._editor.set_min_radius(self._controls.min_r_spin.value())
-        self._modes.setCurrentWidget(self._editor)
+        self.show_workspace("board")
 
     def _board_changed(self, design):
         if self._board is not None:
@@ -340,7 +338,7 @@ class MainWindow(QMainWindow):
         self._board = (design, diw_cfg, mode)
         self._controls.set_custom_outline(design.outline, hole_outlines(design), design.name)
         self._controls.set_hole_marks(**hole_marks(design))
-        self._modes.setCurrentIndex(0)
+        self.show_workspace("preview")
         self._slice()
 
     def _save_report(self):
@@ -478,13 +476,13 @@ class MainWindow(QMainWindow):
         return resolve_process_constraints(cfg).config
 
     def _test_specimens(self):
-        """Tools > Test Specimens: the Test Specimens tab."""
-        self._modes.setCurrentWidget(self._specimens)
+        """The Specimens workspace."""
+        self.show_workspace("specimens")
 
     def _show_specimen_result(self, result):
         """A written specimen bed, in the 3D viewer."""
         self._specimen_job = self._specimens.form.job
-        self._modes.setCurrentIndex(0)
+        self.show_workspace("preview")
         self._on_finished(result)
         files = self._specimens.form.files
         self._status_lbl.setText(f"Specimens written: {files[0].stem} (shown)"
@@ -500,13 +498,13 @@ class MainWindow(QMainWindow):
         base = {k: v for k, v in self._controls._defaults.items() if k not in PROFILE_KEYS}
         base.update({k: v for k, v in params.items() if k not in PROFILE_KEYS})
         self._controls.load_params(base)
-        self._modes.setCurrentIndex(0)
+        self.show_workspace("prepare")
         self._left.setCurrentWidget(self._controls)
         self._status_lbl.setText(f"Loaded part: {params.get('shape', 'part')}. Machine and fibre settings kept.")
 
     def _add_specimen(self, template_id: str):
-        """Library > Add to bed: the Test Specimens tab with that specimen."""
-        self._modes.setCurrentWidget(self._specimens)
+        """Library > Add to bed: the Specimens workspace with that specimen."""
+        self.show_workspace("specimens")
         if self._specimens.form.select_template(template_id):
             self._status_lbl.setText(f"{template_id}: set the levels and count, then Write files.")
 
@@ -680,13 +678,13 @@ class MainWindow(QMainWindow):
         self._report_ignored(ignored, path)
 
     def _undo(self):
-        if self._modes.currentWidget() is self._editor:
+        if self.workspace() == "board":
             self._editor.undo()
         elif self._controls.undo_settings():
             self._status_lbl.setText("Undid the last settings change.")
 
     def _redo(self):
-        if self._modes.currentWidget() is self._editor:
+        if self.workspace() == "board":
             self._editor.redo()
         elif self._controls.redo_settings():
             self._status_lbl.setText("Redid the settings change.")
@@ -731,6 +729,40 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # About dialog
     # ------------------------------------------------------------------
+    # --- workspaces ------------------------------------------------------------
+    def workspace(self) -> str:
+        """The workspace shown: prepare, preview, specimens, board or calibrate."""
+        return next(k for k, w in self._workspace_pages.items() if w is self._pages.currentWidget())
+
+    def show_workspace(self, key: str) -> None:
+        """Show a workspace. Prepare and Preview share the 3D view: it moves
+        to the one shown (Prepare without the Dashboard and G-code tabs)."""
+        page = self._workspace_pages[key]
+        if key == "prepare" and self._results.parent() is not self._prepare_split:
+            sizes = self._prepare_split.sizes()
+            self._prepare_split.insertWidget(1, self._results)
+            if len(sizes) == 2 and all(sizes):
+                self._prepare_split.setSizes(sizes)
+        elif key == "preview" and self._results.parent() is not self._preview_page:
+            self._preview_page.layout().addWidget(self._results)
+        if key in ("prepare", "preview"):
+            self._results.set_preview_mode(key == "preview")
+        if key == "board":
+            self._editor.set_min_radius(self._controls.setting("min_radius"))
+        self._pages.setCurrentWidget(page)
+        self._bar.set_current(key)
+
+    def show_library(self) -> None:
+        """Prepare, with the Library open and its search focused (Ctrl+L)."""
+        self.show_workspace("prepare")
+        self._left.setCurrentWidget(self._library)
+        self._library.search.setFocus()
+
+    def slice_now(self) -> None:
+        """The Slice button: slice and show the result in Preview."""
+        self.show_workspace("preview")
+        self._slice()
+
     # --- settings by key (the test API; see ControlsPanel.set_setting) ------
     def setting(self, key: str):
         """A fibre setting as its field shows it."""

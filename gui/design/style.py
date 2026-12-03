@@ -129,6 +129,17 @@ QTabBar::tab:selected {{ background: {t.surface_raised}; color: {t.text_strong};
                          border-bottom: 2px solid {t.accent}; }}
 
 QToolButton {{ min-height: {_INNER_H}px; }}
+#workspaceBar {{ background: {t.surface}; border-bottom: 1px solid {t.border}; }}
+QToolButton#workspaceTab {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
+                            color: {t.text_muted}; padding: 4px 14px; }}
+QToolButton#workspaceTab:hover {{ background: {t.hover}; color: {t.text}; }}
+QToolButton#workspaceTab:focus {{ border-color: {t.accent}; }}
+QToolButton#workspaceTab:checked {{ background: {t.selected}; color: {t.text_strong}; font-weight: bold;
+                                    border-bottom: 2px solid {t.accent}; }}
+QToolButton#quietToggle {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
+                           color: {t.text}; padding: 4px 10px; }}
+QToolButton#quietToggle:hover {{ background: {t.hover}; border-color: {t.border}; }}
+QToolButton#quietToggle:checked {{ color: {t.text_strong}; border-color: {t.border_control}; }}
 QToolButton#tool {{ background: {t.surface}; border: 1px solid {t.border_control}; border-radius: 5px;
                     color: {t.text}; padding: 4px 6px; }}
 QToolButton#tool:hover {{ background: {t.hover}; }}
@@ -174,4 +185,5 @@ QProgressBar {{ background: {t.surface_input}; border: 1px solid {t.border_contr
 QProgressBar::chunk {{ background: {t.accent}; border-radius: {r0}px; }}
 QDialog {{ background: {t.bg}; }}
 QFrame#card {{ background: {t.surface_alt}; border: 1px solid {t.border}; border-radius: {r1}px; }}
+QFrame#card QLabel {{ background: transparent; }}
 """

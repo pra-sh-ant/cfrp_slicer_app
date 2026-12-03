@@ -61,7 +61,9 @@ class ThemeManager(QObject):
         app = QApplication.instance()
         if app is not None:
             app.setPalette(palette(self.theme))
-            app.setStyleSheet(stylesheet(self.theme))
+            sheet = stylesheet(self.theme)
+            if app.styleSheet() != sheet:            # re-polishing every widget is slow
+                app.setStyleSheet(sheet)
             for w in app.topLevelWidgets():
                 w.update()
         self.changed.emit(self.theme)

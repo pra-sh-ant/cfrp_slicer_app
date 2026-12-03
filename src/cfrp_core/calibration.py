@@ -242,6 +242,11 @@ _BUILDERS = {
 }
 
 
+def coupon_instructions(kind: str) -> tuple[str, ...]:
+    """How to print and read a coupon (the lines its G-code header carries)."""
+    return _INSTRUCTIONS[kind]
+
+
 def make_coupon(kind: str, cfg: ProcessConfig, machine: MachineProfile = DEFAULT_MACHINE):
     """(trajectory, gcode) for one coupon, fitted to the bed, with a header
     explaining how to read it."""

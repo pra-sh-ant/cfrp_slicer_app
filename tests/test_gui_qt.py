@@ -5,6 +5,7 @@ import pytest
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+QtCore = pytest.importorskip("PySide6.QtCore")
 
 
 @pytest.fixture(scope="module")
@@ -458,6 +459,9 @@ def win(app, tmp_path, monkeypatch):
     w._retire_worker()
     for r in w._retired:
         r.wait(5000)
+    w.close()
+    w.deleteLater()                  # live windows make every style-sheet change slower
+    QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
 
 
 def test_settings_undo_and_redo(panel):
@@ -531,7 +535,7 @@ def test_undo_from_the_window_follows_the_tab(win):
     c.set_setting("track_gap", gap0 + 0.2)
     win._undo()
     assert c.setting("track_gap") == pytest.approx(gap0)
-    win._modes.setCurrentWidget(win._editor)
+    win.show_workspace("board")
     n = len(win._editor.design.traces)
     win._editor.new_design()
     win._undo()                                          # the editor's own undo
@@ -774,7 +778,7 @@ def test_main_window_library_loads_parts_and_adds_specimens(win):
     assert p["width"] > 50.0 and p["v_max"] == 17.0                     # padded outline; speed kept
     win._library.select("D150-DIEL-50")
     win._library.run_primary()
-    assert win._modes.currentWidget() is win._specimens
+    assert win.workspace() == "specimens"
     assert win._specimens.form.template.currentData() == "D150-DIEL-50"
 
 
@@ -812,3 +816,58 @@ def test_gui_tests_use_setting_keys_not_panel_widget_names():
     widget = re.compile(r"\b(?:panel|c|_controls)\.\w+_(?:spin|chk|cb|edit|hint)\b|\._rows\b")
     found = [ln.strip() for ln in src.splitlines() if widget.search(ln) and "re.compile" not in ln]
     assert found == []
+
+
+# --- workspaces (remake plan task 2.1) -------------------------------------------
+def test_workspace_bar_switches_pages_and_has_one_slice_button(win):
+    from gui.shell.workspace_bar import WORKSPACES
+    assert win.workspace() == "prepare"
+    for key, _label, _tip in WORKSPACES:
+        win._bar.button(key).click()
+        assert win.workspace() == key and win._bar.current() == key
+    assert win._bar.slice_button.objectName() == "primary"
+    assert win.findChildren(QtWidgets.QToolBar) == []            # the old toolbar is gone
+
+
+def test_each_workspace_has_at_most_one_level_of_tabs(win):
+    from gui.shell.workspace_bar import WORKSPACES
+    for key, _label, _tip in WORKSPACES:
+        win.show_workspace(key)
+        page = win._pages.currentWidget()
+        shown = [t for t in page.findChildren(QtWidgets.QTabWidget) if t.tabBar().isVisibleTo(page)]
+        nested = [t for t in shown if any(o.isAncestorOf(t) for o in shown if o is not t)]
+        assert nested == [], key
+
+
+def test_prepare_and_preview_share_one_3d_view(win):
+    win.show_workspace("prepare")
+    bar = win._results._tabs.tabBar()
+    assert win._prepare_split.isAncestorOf(win._results) and not bar.isVisibleTo(win._results)
+    win.show_workspace("preview")
+    assert win._preview_page.isAncestorOf(win._results) and bar.isVisibleTo(win._results)
+    win.show_workspace("prepare")
+    assert win._prepare_split.isAncestorOf(win._results)
+
+
+def test_slice_now_shows_preview_and_library_shortcut_opens_prepare(win, monkeypatch):
+    called = []
+    monkeypatch.setattr(win, "_slice", lambda: called.append(1))
+    win.slice_now()
+    assert win.workspace() == "preview" and called == [1]
+    win.show_library()
+    assert win.workspace() == "prepare" and win._left.currentWidget() is win._library
+
+
+def test_calibrate_page_lists_every_coupon_with_how_to_read_it(win, monkeypatch):
+    from cfrp_core.calibration import COUPONS, coupon_instructions
+    win.show_workspace("calibrate")
+    page = win._calibrate
+    assert set(page.buttons) == set(COUPONS)
+    for kind in COUPONS:
+        assert coupon_instructions(kind)
+    asked = []
+    monkeypatch.setattr(win, "_write_coupon", lambda k: asked.append(k))
+    page.write_one.disconnect()
+    page.write_one.connect(win._write_coupon)
+    page.buttons[COUPONS[0]].click()
+    assert asked == [COUPONS[0]]

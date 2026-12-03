@@ -5,6 +5,16 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
+- The top tabs and the toolbar are replaced by one workspace bar: Prepare,
+  Preview, Specimens, Board and Calibrate (Ctrl+1 to Ctrl+5), with Slice
+  (F5) as the one primary button and Auto-slice next to it.
+- Prepare is the settings (and Library, Ctrl+L) beside the 3D view; Preview
+  is the 3D view, Dashboard and G-code after a slice. Slice opens Preview.
+- Calibrate is a page of its own: each coupon with how to print and read it,
+  a button per coupon and one to write them all. The Tools menu is gone;
+  its entries are workspaces or in View and File.
+
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,
   applied at once and remembered. System follows the Windows setting.
@@ -17,6 +27,12 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `gui/shell/workspace_bar.py`, `gui/calibrate_page.py`;
+  `cfrp_core.calibration.coupon_instructions(kind)` (the header text of a
+  coupon). `MainWindow.show_workspace`, `workspace`, `show_library`,
+  `slice_now`. The theme manager skips re-applying an unchanged style
+  sheet, and the GUI test window is disposed after each test (the suite
+  had slowed to minutes as windows piled up).
 - `src/cfrp_app/` (new, no Qt): `schema.py` holds every fibre setting as
   data (key, label, section, kind, range, default, unit, config path,
   Simple / Advanced / Expert level, shapes and show-when rules, value

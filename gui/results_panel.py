@@ -381,6 +381,13 @@ class ResultsPanel(QWidget):
         layout.addWidget(self._tabs, stretch=1)
         self.banner.layer_requested.connect(self._show_layer)
 
+    def set_preview_mode(self, on: bool) -> None:
+        """Preview shows the views as tabs (3D, Dashboard, G-code); Prepare
+        shows only the 3D view, with no tab bar (one tab level per workspace)."""
+        self._tabs.tabBar().setVisible(on)
+        if not on:
+            self._tabs.setCurrentWidget(self._viewer_tab)
+
     @property
     def viewer(self):
         return self._viewer_tab.viewer
