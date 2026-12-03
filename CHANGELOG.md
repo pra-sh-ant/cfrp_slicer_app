@@ -12,6 +12,52 @@ outputs identical are listed under "Internal".
   plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
   in crosses nothing, then the nearest; other parts slice as before.
 
+### Changed (controls audit, docs/AUDIT_CONTROLS_2026-12.md: tasks C1 to C9)
+- Ctrl+S saves the project (part settings, board, specimen job), not only
+  the settings: before, a user who pressed Ctrl+S and reopened the file
+  had lost the board. The File menu reads Open… (Ctrl+O, opens projects
+  and settings files), Open Recent, Save, Save As… (Ctrl+Shift+S),
+  Import STL / OBJ…, Slice, Export ▸ and Quit. Reset to Defaults is in the
+  Edit menu and can be undone.
+- One place per output: File > Export lists G-code… (Ctrl+E), Report…,
+  Trajectory CSV…, Image of the view… and Settings only (.json)…. The
+  G-code page's Save and CSV buttons, the 3D view's Save image… and the
+  status bar's Cancel are gone.
+- The bar's primary button does the next step: Slice in Prepare and Board,
+  Export G-code… in Preview once the slice is current (with More for the
+  other exports), Cancel while slicing (Esc too). Test prints show neither
+  it nor Auto-slice.
+- Specimens and Calibrate are one workspace, Test prints (Ctrl+4), with a
+  Specimens / Calibrate switch. The bar reads Prepare, Preview, Board,
+  Test prints.
+- One list of saved parts: a part saved in the Library appears in the Part
+  preset list, and a Part preset saved there appears under My parts (both
+  keep the outline and STL file). Part presets saved as JSON by earlier
+  versions move to the Library's parts folder the first time the list is
+  read. The Library's Load reads Use part; the wind turbine kit is a Kits
+  entry in the Library (was File > Wind Turbine Kit…).
+- Preview: Travel shows only when the result has ink travel (a fibre part
+  is one stroke); Resin only in Feature colours; Measure sits with the
+  camera buttons. The issue count is the issue-list button ("1 issue,
+  2 notes"); the summary no longer repeats it.
+- Board: Simple / Advanced (was Easy / Advanced) at the top of the left
+  panel; Open and Save of board files are in Import / export (the project
+  holds the board); Undo and Redo are Ctrl+Z / Ctrl+Y and the Edit menu;
+  one Rotate 90° button (R, Shift+R the other way); Copy and Paste are on
+  the right-click menu, Duplicate stays a button; How to… is a popover
+  instead of a side tab; both auto-route buttons read Auto-route
+  connections. The bar's Slice slices the board in this workspace (the two
+  Slice board buttons are gone). The Board fits a 1280 px wide screen (was
+  1611 px).
+- "Board is carbon fibre" follows the print mode: ticked and greyed for
+  Structural, Fibre only and Embedded; only Electronics only asks, and the
+  answer comes back when you switch back to it.
+- Specimens: Seed shows only with Shuffle levels; the file list only when
+  there is more than one file.
+- Every button has a tooltip, and a name where it shows only a glyph; the
+  preset ↺ and each setting's ↺ say what they do even before a change; the
+  Theme choices have their own tooltips.
+
 ### Changed (phase 3 of docs/PLAN_REMAKE_2026-12.md: Preview and slicing)
 - Slicing runs in a separate worker process. Cancel (or Esc) stops a slice
   at once, also a long STL or blade slice (before, the window waited for it
@@ -98,6 +144,13 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_app.presets` stores the user's Part presets as the Library's saved
+  parts (`cfrp_core.library.my_parts`, `save_part`); `PresetPicker` takes
+  `save_values` and emits `list_changed`. `gui/print_tests_page.py` is the
+  Test prints page. `PcbEditor.request_slice()` is public (the bar calls
+  it); `context_actions()`, `import_export_actions()`, `side_tab_names()`
+  and `guide_text()` are for tests. `tests/test_gui_controls.py` covers
+  C1 to C9, including a walk over every button for a name and a tooltip.
 - `cfrp_core.pipeline.fibre_per_layer(trajectory)`: mm of fibre per
   layer, by the rule the Fiber length total uses (a layer change counts as
   none). `gui/fibre_chart.py` (`FibreChart`) draws it. `ResultsPanel` has

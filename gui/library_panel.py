@@ -42,7 +42,11 @@ from cfrp_core.library import (
 
 from .design.runtime import color as theme_color
 
-_ACTIONS = {"specimen": "Add to bed", "calibration": "Write G-code…", "sample": "Load", "mine": "Load"}
+_ACTIONS = {"specimen": "Add to bed", "calibration": "Write G-code…", "sample": "Use part", "kit": "Write kit…",
+            "mine": "Use part"}
+_TIPS = {"specimen": "Put this specimen on the specimen bed (Test prints)",
+         "calibration": "Write this coupon's G-code to a file", "sample": "Load this part into the settings",
+         "kit": "Write the kit's projects and notes into a folder", "mine": "Load this part into the settings"}
 _EMPTY_MINE = "No saved parts yet: set up a part, then Save current as part…"
 _ROLE = Qt.UserRole
 
@@ -54,6 +58,8 @@ class LibraryPanel(QWidget):
     load_part = Signal(dict)          # part settings (no machine / material keys)
     add_specimen = Signal(str)        # template id
     write_coupon = Signal(str)        # coupon kind
+    write_kit = Signal(str)           # kit id
+    parts_changed = Signal()          # a part of mine was saved or deleted
     open_stl = Signal()               # empty state: "Open an STL file…"
     show_settings = Signal()          # empty state: "Set up a plate in Settings"
 
@@ -92,11 +98,12 @@ class LibraryPanel(QWidget):
         lay.addWidget(self._empty_state())
 
         row = QHBoxLayout()
-        self.primary = QPushButton("Load")          # secondary style: Slice is the one primary action
+        self.primary = QPushButton("Use part")          # secondary style: Slice is the one primary action
+        self.primary.setToolTip("Use the selected part's settings")
         self.primary.clicked.connect(self.run_primary)
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setToolTip("Delete this saved part")
-        self.delete_btn.clicked.connect(self._delete)
+        self.delete_btn.clicked.connect(lambda: self.delete_current())
         self.load_btn = QPushButton("Load as part")
         self.load_btn.setToolTip("Load this specimen as a single part (padded outline, serpentine at the "
                                  "template's layup) and slice it with the usual Slice button")
@@ -127,8 +134,10 @@ class LibraryPanel(QWidget):
         text.setObjectName("hint")
         text.setWordWrap(True)
         self.stl_btn = QPushButton("Open an STL file…")
+        self.stl_btn.setToolTip("A model to slice: Shape becomes STL Import")
         self.stl_btn.clicked.connect(self.open_stl)
         self.plate_btn = QPushButton("Set up a plate in Settings")
+        self.plate_btn.setToolTip("Go to Settings and set the plate's shape and size")
         self.plate_btn.clicked.connect(self.show_settings)
         col.addWidget(head)
         col.addWidget(text)
@@ -206,7 +215,7 @@ class LibraryPanel(QWidget):
         self.delete_btn.setVisible(not nothing and it.kind == "mine")
         self.load_btn.setVisible(not nothing and it.kind == "specimen")
         if nothing:
-            self.primary.setText("Load")
+            self.primary.setText("Use part")
             return
         self.title.setText(it.title)
         text = f"{it.category}. {it.detail}"
@@ -217,6 +226,7 @@ class LibraryPanel(QWidget):
                 text += f"\n\nCannot load as a part: {exc}"
         self.detail.setText(text)
         self.primary.setText(_ACTIONS[it.kind])
+        self.primary.setToolTip(_TIPS[it.kind])
 
     # --- actions --------------------------------------------------------------
     def load_specimen_part(self):
@@ -239,6 +249,8 @@ class LibraryPanel(QWidget):
             self.add_specimen.emit(it.id)
         elif it.kind == "calibration":
             self.write_coupon.emit(it.id)
+        elif it.kind == "kit":
+            self.write_kit.emit(it.id)
         else:
             self.load_part.emit(dict(it.params))
 
@@ -246,6 +258,7 @@ class LibraryPanel(QWidget):
         """Save the settings in use as part `name`; returns its path."""
         path = save_part(name, self._current(), self._proot)
         self.refresh(select=f"mine:{path.stem}")
+        self.parts_changed.emit()
         return path
 
     def _save_current(self):
@@ -257,14 +270,17 @@ class LibraryPanel(QWidget):
         except (OSError, ValueError) as exc:
             QMessageBox.critical(self, "Part not saved", str(exc))
 
-    def _delete(self):
+    def delete_current(self, confirm: bool = True):
+        """Delete the selected part of mine (also gone from the Part presets)."""
         it = self.current()
         if it is None or it.kind != "mine":
             return
-        if QMessageBox.question(self, "Delete part", f"Delete the saved part “{it.title}”?") != QMessageBox.Yes:
+        if confirm and QMessageBox.question(self, "Delete part",
+                                            f"Delete the saved part “{it.title}”?") != QMessageBox.Yes:
             return
         delete_part(it)
         self.refresh()
+        self.parts_changed.emit()
 
 
 __all__ = ["LibraryPanel"]

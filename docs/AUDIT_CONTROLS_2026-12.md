@@ -218,7 +218,26 @@ loss), then C3 and C4 (small), then the rest with their phase.
 | C6 | Specimens: Seed only with Shuffle; bed preview combo hidden until files exist | No empty combo on first open | XS | Into 4.1 / 4.2 |
 | C7 | Board tool row: Open/Save into Import/export, one Rotate button, Copy/Paste to a right-click menu, How to as a "?" popover | Board minimum width ≤ 1280 px | M | Into 5.1 and 5.4 |
 | C8 | Board into the project: remove Slice board ▶ and the Undo/Redo buttons; Ink settings and the layer table become stages; ink profiles and ink fill-in combos become an Ink preset picker; carbon board derived (D5) | One Slice and one Undo in the app; the Ink picker looks like the other three | L (split) | Into 5.2 and 5.3b |
-| C9 | D1: Specimens and Calibrate as one "Test prints" workspace | Four tabs on the bar; Ctrl+3 opens Test prints | S | New, phase 4 |
+| C9 | D1: Specimens and Calibrate as one "Test prints" workspace | Four tabs on the bar; Ctrl+4 opens Test prints (the bar's order is Prepare, Preview, Board, Test prints) | S | New, phase 4 |
 
 Checkpoint after C1 to C3: snapshots in both themes, the full suite, and
 a keyboard-only run Prepare → Slice → Export.
+
+## 12. Status
+
+2026-12-03, tests in `tests/test_gui_controls.py`.
+
+| # | Status | Notes |
+|---|---|---|
+| C1 | Done | Replaces task 3.4 |
+| C2 | Done | Edit > Undo / Redo read plain "Undo" / "Redo": in the Board workspace they already undo the board |
+| C3 | Done | |
+| C4 | Done | The test walks every button in the window |
+| C5 | Done | One store: the Library's parts folder (`.cfrpproj`). Old JSON part presets move there when first listed |
+| C6 | Done | |
+| C7 | Done | Board minimum width 1167 px (was 1611). Simple / Advanced moved to the top of the left panel, the panel it changes |
+| C8 | Part | Done: both Slice board buttons and the Undo / Redo buttons removed (the bar's Slice slices the board), carbon board derived (D5). Open: Ink settings and the layer table as stages, and the Ink preset picker (task 5.3b); one undo stack for board and part (task 5.2) |
+| C9 | Done | |
+
+Not yet done from the checkpoint: the keyboard-only run Prepare → Slice →
+Export on a real screen (snapshots and the suite are done).

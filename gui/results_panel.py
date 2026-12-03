@@ -80,9 +80,10 @@ class IssuesPanel(QWidget):
         self._again = QPushButton("Slice again")
         self._again.setToolTip("Slice with the settings as they are now (F5)")
         self._again.clicked.connect(self.slice_again)
-        self._toggle = QToolButton()
+        self._toggle = QToolButton()                  # reads "1 issue, 2 notes": the count is the button
         self._toggle.setCheckable(True)
         self._toggle.setArrowType(Qt.DownArrow)
+        self._toggle.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self._toggle.setToolTip("Show / hide the issue list")
         self._toggle.setAccessibleName("Issue list")
         self._toggle.toggled.connect(self._show_list)
@@ -122,6 +123,12 @@ class IssuesPanel(QWidget):
         if layer is None:
             raise ValueError(f"Issue {i + 1} names no layer to show.")
         self.layer_requested.emit(int(layer))
+
+    def toggle_text(self) -> str:
+        return self._toggle.text()
+
+    def summary_text(self) -> str:
+        return self._summary.text()
 
     def is_stale(self) -> bool:
         return not self._stale.isHidden()
@@ -208,9 +215,8 @@ class IssuesPanel(QWidget):
         n = len(problems)
         first = problems[0] if problems else (msgs[0].lstrip("✅ ") if msgs else "All checks passed.")
         more = f"  (+{n - 1} more)" if n > 1 else ""
-        notes_n = len(notes) + len(info)
-        self._summary.setText((first[:160] + ("…" if len(first) > 160 else "")) + more
-                              + (f"   ·  {notes_n} note(s)" if notes_n else ""))
+        self._summary.setText((first[:160] + ("…" if len(first) > 160 else "")) + more)
+        self._toggle.setText(_count(n, len(notes) + len(info)))
         self._toggle.setChecked(n > 0)
 
     def set_error(self, msg):
@@ -219,6 +225,7 @@ class IssuesPanel(QWidget):
         self._add("error", msg)
         self._set_pill("Error")
         self._summary.setText(msg.splitlines()[0][:200] if msg else "Error")
+        self._toggle.setText(_count(1, 0))
         self._toggle.setChecked(True)
 
     def clear_status(self):
@@ -226,6 +233,13 @@ class IssuesPanel(QWidget):
         self.set_stale(False)
         self._set_pill("")
         self._summary.setText("No slice yet.")
+        self._toggle.setText("")
+
+
+def _count(issues: int, notes: int) -> str:
+    """ "1 issue, 2 notes" (empty for none)."""
+    parts = [f"{n} {word}{'' if n == 1 else 's'}" for n, word in ((issues, "issue"), (notes, "note")) if n]
+    return ", ".join(parts)
 
 
 class DashboardTab(QScrollArea):
@@ -381,17 +395,8 @@ class GcodeTab(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         layout = QVBoxLayout(self)
-
-        btn_row = QHBoxLayout()
-        self._save_btn = QPushButton("Save G-code…")
-        self._save_btn.setEnabled(False)
-        self._csv_btn = QPushButton("Export CSV…")
-        self._csv_btn.setEnabled(False)
-        btn_row.addWidget(self._save_btn)
-        btn_row.addWidget(self._csv_btn)
-        btn_row.addStretch()
-        layout.addLayout(btn_row)
-
+        # Shows the text only: File > Export and the bar's Export button write the files
+        # (controls audit C1, one place per output).
         self._editor = QPlainTextEdit()
         self._editor.setReadOnly(True)
         self._editor.setFont(QFont("Consolas", 9))
@@ -400,16 +405,11 @@ class GcodeTab(QWidget):
 
         self._gcode = ""
         self._trajectory: list[dict] = []
-        self._save_btn.clicked.connect(self.save_gcode)
-        self._csv_btn.clicked.connect(self.save_csv)
 
     def set_gcode(self, gcode: str, layers: int, trajectory: list[dict] | None = None):
         self._gcode = gcode
         self._trajectory = trajectory or []
         self._editor.setPlainText(gcode)
-        self._save_btn.setEnabled(bool(gcode))
-        self._save_btn.setText(f"Save G-code  ({layers}L)…")
-        self._csv_btn.setEnabled(bool(self._trajectory))
 
     def has_gcode(self):
         return bool(self._gcode)
@@ -501,10 +501,12 @@ class ResultsPanel(QWidget):
         seg.setSpacing(0)
         self._side_stack = QStackedWidget()
         self._side_buttons: dict[str, QToolButton] = {}
-        pages = (("summary", "Summary", self._dash_tab), ("fibre", "Fibre per layer", self.fibre_chart),
-                 ("gcode", "G-code", self._gcode_tab))
-        for i, (key, label, page) in enumerate(pages):
+        pages = (("summary", "Summary", self._dash_tab, "The numbers of this slice: length, time, checks"),
+                 ("fibre", "Fibre per layer", self.fibre_chart, "How much fibre each layer lays, as a chart"),
+                 ("gcode", "G-code", self._gcode_tab, "The G-code text (File > Export writes it)"))
+        for i, (key, label, page, tip) in enumerate(pages):
             btn = _Segment(label)
+            btn.setToolTip(tip)
             btn.setCheckable(True)
             btn.setAutoExclusive(True)
             btn.setObjectName("segLeft" if i == 0 else "segRight" if i == len(pages) - 1 else "segMid")
@@ -515,7 +517,7 @@ class ResultsPanel(QWidget):
         seg.addStretch(1)
         side.addLayout(seg)
         side.addWidget(self._side_stack, 1)
-        self._side_keys = [k for k, _l, _p in pages]
+        self._side_keys = [k for k, _l, _p, _t in pages]
 
         self._split = QSplitter(Qt.Horizontal)
         self._split.setChildrenCollapsible(False)

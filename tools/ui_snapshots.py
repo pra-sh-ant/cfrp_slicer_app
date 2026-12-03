@@ -13,9 +13,9 @@ Writes into OUT_DIR (one sub-folder per theme with --theme both):
     02b_preview_stale.png     Preview after a setting changed (the stale badge)
     02c_fibre_per_layer.png   Preview's Fibre per layer chart (an 8-layer part)
     03_prepare_library.png    the Library with the D7264 bar selected
-    04_specimens.png          the Specimens workspace
+    04_specimens.png          Test prints: Specimens
     05_board.png              the Board (circuit) editor
-    06_calibrate.png          the Calibrate workspace
+    06_calibrate.png          Test prints: Calibrate
     07_small_1280x720.png     Prepare in a small window
 
 Settings and profiles go to a temporary folder, so the user's own are not

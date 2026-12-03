@@ -294,7 +294,7 @@ def test_editor_save_load_and_slice_request(editor, tmp_path):
     assert editor.design == design
     got = []
     editor.slice_requested.connect(lambda d, c, m: got.append((d, c, m)))
-    editor._request_slice()
+    editor.request_slice()
     assert got and got[0][0] == design and got[0][1].line_width_mm == editor.d_lw.value()
     assert got[0][2] == "structural"
 
@@ -320,7 +320,7 @@ def test_every_setting_has_plain_help(panel):
 
 def test_easy_mode_drop_rotate_move_and_wire(editor):
     from PySide6.QtCore import Qt
-    assert not editor.advanced and not editor.side_tabs.isTabVisible(2) and editor.side_tabs.isTabVisible(1)
+    assert not editor.advanced and editor.side_tab_names() == ["Checks", "Layers"]
     editor.new_design()
     editor.e_w.setValue(70)
     editor.e_h.setValue(45)
@@ -344,7 +344,7 @@ def test_easy_mode_drop_rotate_move_and_wire(editor):
     editor._finish()
     assert editor.design.traces[-1].net == "N1" and editor.design.traces[-1].width_mm == 1.0
     editor.set_advanced(True)
-    assert editor.side_tabs.isTabVisible(2)
+    assert "Ink settings" in editor.side_tab_names()
     assert sum(b.isChecked() for b in editor._tool_btns.buttons()) == 1
 
 
@@ -454,6 +454,7 @@ def win(app, tmp_path, monkeypatch):
     import gui.main_window as mw
     monkeypatch.setattr(mw, "QSettings", lambda *a: QSettings(str(tmp_path / "settings.ini"), QSettings.IniFormat))
     monkeypatch.setenv("CFRP_PROFILE_DIR", str(tmp_path / "profiles"))
+    monkeypatch.setenv("CFRP_PARTS_DIR", str(tmp_path / "parts"))    # never the user's own parts
     w = mw.MainWindow()
     w._quiet = True
     w._act_auto.setChecked(False)
@@ -724,7 +725,8 @@ def test_library_lists_every_kind_and_searches(app, tmp_path):
     from gui.library_panel import LibraryPanel
     lib = LibraryPanel(lambda: {"shape": "Circle", "width": 40.0, "v_max": 99.0}, parts_root=tmp_path)
     heads = [lib.tree.topLevelItem(i).text(0) for i in range(lib.tree.topLevelItemCount())]
-    assert [h.split("  (")[0] for h in heads] == ["Test specimens", "Calibration coupons", "Sample parts", "My parts"]
+    assert [h.split("  (")[0] for h in heads] == ["Test specimens", "Calibration coupons", "Sample parts", "Kits",
+                                                  "My parts"]
     lib.search.setText("D7264")
     assert lib.tree.topLevelItemCount() == 1 and lib.tree.topLevelItem(0).child(0).text(0) == "D7264-FLEX-32"
     lib.search.setText("zzzz")
@@ -740,7 +742,7 @@ def test_library_actions_emit_and_save_parts(app, tmp_path):
     lib.write_coupon.connect(lambda k: got.append(("coupon", k)))
     assert lib.select("D2344-SBS") and lib.primary.text() == "Add to bed"
     lib.run_primary()
-    assert lib.select("plate-60-cross") and lib.primary.text() == "Load"
+    assert lib.select("plate-60-cross") and lib.primary.text() == "Use part"
     lib.run_primary()
     assert lib.select("track_gap") and lib.primary.text() == "Write G-code…"
     lib.run_primary()
@@ -783,7 +785,7 @@ def test_main_window_library_loads_parts_and_adds_specimens(win):
     assert p["width"] > 50.0 and p["v_max"] == 17.0                     # padded outline; speed kept
     win._library.select("D150-DIEL-50")
     win._library.run_primary()
-    assert win.workspace() == "specimens"
+    assert win.workspace() == "tests" and win._tests.section() == "specimens"
     assert win._specimens.form.template.currentData() == "D150-DIEL-50"
 
 

@@ -14,7 +14,6 @@ from PySide6.QtWidgets import (
     QMenu,
     QMessageBox,
     QProgressBar,
-    QPushButton,
     QSplitter,
     QStackedWidget,
     QStatusBar,
@@ -70,6 +69,10 @@ _DEFAULTS = {
 }
 
 
+_THEME_TIPS = {"system": "Follow the light or dark setting of Windows",
+               "dark": "Light text on dark panels", "light": "Dark text on light panels"}
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -109,6 +112,11 @@ class MainWindow(QMainWindow):
         self._library.write_coupon.connect(self._write_coupon)
         self._library.open_stl.connect(self._controls._browse_stl)
         self._library.show_settings.connect(lambda: self._left.setCurrentWidget(self._controls))
+        self._library.write_kit.connect(lambda _id: self._write_turbine_kit())
+        # one list of saved parts (controls audit D2): the Library and the Part preset combo
+        part_picker = self._controls.presets["part"]
+        self._library.parts_changed.connect(part_picker.refresh)
+        part_picker.list_changed.connect(self._library.refresh)
         self._left = QTabWidget()
         self._left.setDocumentMode(True)
         self._left.addTab(self._controls, "Settings")
@@ -147,6 +155,8 @@ class MainWindow(QMainWindow):
         self._calibrate = CalibratePage()
         self._calibrate.write_all.connect(self._generate_calibration)
         self._calibrate.write_one.connect(self._write_coupon)
+        from .print_tests_page import PrintTestsPage
+        self._tests = PrintTestsPage(self._specimens, self._calibrate)   # one workspace (audit C9)
 
         # Workspaces: one page each, chosen on the workspace bar. Prepare and
         # Preview share the one 3D view (moved to the page that is shown).
@@ -154,21 +164,50 @@ class MainWindow(QMainWindow):
         QVBoxLayout(self._preview_page).setContentsMargins(0, 0, 0, 0)
         self._pages = QStackedWidget()
         self._workspace_pages = {"prepare": splitter, "preview": self._preview_page,
-                                 "specimens": self._specimens, "board": self._editor, "calibrate": self._calibrate}
+                                 "board": self._editor, "tests": self._tests}
         for page in self._workspace_pages.values():
             self._pages.addWidget(page)
+        self._project_path = None      # the .cfrpproj that Save writes to (None: Save asks)
+        self._slicing = False
+        self._export_ready = False     # a slice is shown that can be exported
         self._act_slice = QAction("Slice", self)
         self._act_slice.setShortcut(QKeySequence("F5"))
         self._act_slice.setToolTip("Slice the part and show it in Preview (F5)")
         self._act_slice.triggered.connect(self.slice_now)
+        # Every export in one menu (audit C1): File > Export and the bar's More
+        self._export_menu = QMenu("Export", self)
+        self._act_export_gcode = self._export_menu.addAction("G-code…", self.export_gcode)
+        self._act_export_gcode.setShortcut(QKeySequence("Ctrl+E"))
+        self._act_export_gcode.setToolTip("Save the G-code of this slice (Ctrl+E)")
+        self._act_export_report = self._export_menu.addAction("Report…", self._save_report)
+        self._act_export_report.setToolTip("A print report (HTML): time, materials, checks, coverage, wire "
+                                           "resistances")
+        self._act_export_csv = self._export_menu.addAction("Trajectory CSV…",
+                                                           lambda: self._results.gcode_tab.save_csv())
+        self._act_export_csv.setToolTip("Every point of the path (x, y, z, speed, layer) as a table")
+        self._act_export_image = self._export_menu.addAction(
+            "Image of the view…", lambda: self._results.viewer.save_screenshot())
+        self._act_export_image.setToolTip("The 3D view as a PNG picture")
+        self._export_menu.addSeparator()
+        self._act_export_settings = self._export_menu.addAction("Settings only (.json)…", self._save_params)
+        self._act_export_settings.setToolTip("The settings without the board, as an older-style .json file")
+        self._export_menu.setToolTipsVisible(True)
+        self._slice_exports = (self._act_export_gcode, self._act_export_report, self._act_export_csv,
+                               self._act_export_image)
         self._act_auto = QAction("Auto-slice", self)
         self._act_auto.setCheckable(True)
         self._act_auto.setChecked(self._settings.value("autoSlice", True, type=bool))
         self._act_auto.setToolTip("Re-slice automatically whenever a setting changes (you stay in Prepare)")
         self._act_auto.toggled.connect(lambda on: self._settings.setValue("autoSlice", on))
         from .shell.workspace_bar import WORKSPACES, WorkspaceBar
-        self._bar = WorkspaceBar(self._act_slice, self._act_auto)
+        self._bar = WorkspaceBar(self._act_auto)
         self._bar.changed.connect(self.show_workspace)
+        self._bar.primary.connect(self._primary)
+        more = QMenu(self)
+        for act in self._slice_exports[1:]:
+            more.addAction(act)
+        more.setToolTipsVisible(True)
+        self._bar.set_export_menu(more)
         central = QWidget()
         col = QVBoxLayout(central)
         col.setContentsMargins(0, 0, 0, 0)
@@ -177,48 +216,36 @@ class MainWindow(QMainWindow):
         col.addWidget(self._pages, 1)
         self.setCentralWidget(central)
 
-        # --- menu bar -------------------------------------------------------
+        # --- menu bar (audit C2: open, save, import, export) ------------------
         mb = self.menuBar()
-        file_menu = mb.addMenu("File")
-        act_open_proj = file_menu.addAction("Open Project…")
-        act_open_proj.setShortcut(QKeySequence("Ctrl+Shift+O"))
-        act_open_proj.setToolTip("Settings, PCB design, ink settings and print mode in one .cfrpproj file")
-        act_save_proj = file_menu.addAction("Save Project…")
-        act_save_proj.setShortcut(QKeySequence("Ctrl+Shift+S"))
-        file_menu.addSeparator()
-        act_save = file_menu.addAction("Save Parameters…")
-        act_save.setShortcut(QKeySequence("Ctrl+S"))
-        act_load = file_menu.addAction("Load Parameters…")
-        act_load.setShortcut(QKeySequence("Ctrl+O"))
-        file_menu.addSeparator()
+        file_menu = self._file_menu = mb.addMenu("File")
+        file_menu.setToolTipsVisible(True)
+        act_open = file_menu.addAction("Open…", self._open_dialog)
+        act_open.setShortcut(QKeySequence("Ctrl+O"))
+        act_open.setToolTip("A project (.cfrpproj) or a settings file (.json)")
         self._recent_menu = QMenu("Open Recent", self)
         file_menu.addMenu(self._recent_menu)
         file_menu.addSeparator()
-        act_reset = file_menu.addAction("Reset to Defaults")
-        act_reset.setShortcut(QKeySequence("Ctrl+Shift+R"))
+        act_save = file_menu.addAction("Save", self.save)
+        act_save.setShortcut(QKeySequence("Ctrl+S"))
+        act_save.setToolTip("Save the project: settings, board, ink settings, print mode and specimen job")
+        act_save_as = file_menu.addAction("Save As…", self.save_as)
+        act_save_as.setShortcut(QKeySequence("Ctrl+Shift+S"))
         file_menu.addSeparator()
-        file_menu.addAction("Open STL…", self._controls._browse_stl).setToolTip("Import an STL / OBJ model")
+        file_menu.addAction("Import STL / OBJ…", self._controls._browse_stl).setToolTip(
+            "A model to slice (Shape becomes STL Import)")
         file_menu.addSeparator()
         file_menu.addAction(self._act_slice)
-        file_menu.addAction("Save G-code…", lambda: self._results.gcode_tab.save_gcode())
-        file_menu.addAction("Export Trajectory CSV…", lambda: self._results.gcode_tab.save_csv())
-        file_menu.addAction("Save Report…", self._save_report).setToolTip(
-            "Save a print report (HTML): time, materials, checks, coverage, wire resistances")
-        file_menu.addAction("Wind Turbine Kit…", self._write_turbine_kit).setToolTip(
-            "Matching blade, hub and nose projects with the assembly notes")
+        file_menu.addMenu(self._export_menu)
         file_menu.addSeparator()
         act_quit = file_menu.addAction("Quit")
         act_quit.setShortcut(QKeySequence("Ctrl+Q"))
+        act_quit.triggered.connect(self.close)
 
-        act_save.triggered.connect(self._save_params)
-        act_load.triggered.connect(self._load_params)
-        act_open_proj.triggered.connect(self._open_project)
-        act_save_proj.triggered.connect(self._save_project)
-
-        edit_menu = mb.addMenu("Edit")
-        self._act_undo = edit_menu.addAction("Undo Settings Change\tCtrl+Z")
+        edit_menu = self._edit_menu = mb.addMenu("Edit")
+        self._act_undo = edit_menu.addAction("Undo\tCtrl+Z")
         self._act_undo.triggered.connect(self._undo)
-        self._act_redo = edit_menu.addAction("Redo Settings Change\tCtrl+Y")
+        self._act_redo = edit_menu.addAction("Redo\tCtrl+Y")
         self._act_redo.triggered.connect(self._redo)
         # On the fibre tab only (the PCB editor has its own Ctrl+Z / Ctrl+Y;
         # text boxes keep their own undo while they have the focus).
@@ -227,8 +254,10 @@ class MainWindow(QMainWindow):
             sc = QShortcut(keys, splitter)
             sc.setContext(Qt.WidgetWithChildrenShortcut)
             sc.activated.connect(slot)
+        edit_menu.addSeparator()
+        act_reset = edit_menu.addAction("Reset to Defaults")
+        act_reset.setShortcut(QKeySequence("Ctrl+Shift+R"))
         act_reset.triggered.connect(self._reset_params)
-        act_quit.triggered.connect(self.close)
 
         view_menu = mb.addMenu("View")
         for n, (key, label, tip) in enumerate(WORKSPACES, 1):
@@ -243,7 +272,7 @@ class MainWindow(QMainWindow):
         for choice in THEME_CHOICES:
             act = theme_menu.addAction(choice.capitalize())
             act.setCheckable(True)
-            act.setToolTip("System follows the light or dark setting of Windows")
+            act.setToolTip(_THEME_TIPS[choice])
             act.triggered.connect(lambda _=False, c=choice: self.set_theme(c))
             self._theme_group.addAction(act)
             self._theme_actions[choice] = act
@@ -262,16 +291,11 @@ class MainWindow(QMainWindow):
         sb = QStatusBar()
         self._status_lbl = QLabel("Ready.")
         sb.addWidget(self._status_lbl)
-        self._cancel_btn = QPushButton("Cancel")
-        self._cancel_btn.setFixedWidth(70)
-        self._cancel_btn.setVisible(False)
-        self._cancel_btn.clicked.connect(self._cancel_slice)
         self._busy = QProgressBar()
         self._busy.setRange(0, 0)
         self._busy.setFixedWidth(120)
         self._busy.setVisible(False)
-        sb.addPermanentWidget(self._busy)
-        sb.addPermanentWidget(self._cancel_btn)
+        sb.addPermanentWidget(self._busy)       # Cancel is the bar's primary button while slicing
         self.setStatusBar(sb)
 
         # --- theme: on the application, so dialogs and pop-ups match --------
@@ -305,6 +329,7 @@ class MainWindow(QMainWindow):
     def _schedule_slice(self):
         if getattr(self, "_last_result", None) is not None:
             self._results.banner.set_stale(True)     # the view shows the slice, not these settings
+            self._update_primary()
         if self._act_auto.isChecked():
             self._timer.start(_DEBOUNCE_MS)
         else:
@@ -318,8 +343,7 @@ class MainWindow(QMainWindow):
         params = self._controls.get_params()
         layup = self._controls.get_layup()
         self._status_lbl.setText("Slicing…")
-        self._cancel_btn.setVisible(True)
-        self._busy.setVisible(True)
+        self._set_slicing(True)
 
         board = self._board if params.get("shape") == "Custom Outline" else None
         machine = self._controls.get_machine()
@@ -331,10 +355,40 @@ class MainWindow(QMainWindow):
         view = (MAX_DRAW_POINTS, viewer.wants_core()) if hasattr(viewer, "wants_core") else None
         self._runner.start(params, layup, self._machine, board=board, view=view)   # replaces a running slice
 
+    def _set_slicing(self, on: bool) -> None:
+        self._slicing = bool(on)
+        self._busy.setVisible(self._slicing)
+        self._update_primary()
+
+    def _update_primary(self) -> None:
+        """The bar's primary button: the next step (audit C1)."""
+        ws = self.workspace()
+        if self._slicing:
+            mode = "cancel"
+        elif ws == "preview" and self._export_ready and not self._results.banner.is_stale():
+            mode = "export"
+        elif ws in ("prepare", "preview", "board"):
+            mode = "slice"
+        else:
+            mode = "none"
+        self._bar.set_primary(mode)
+        for act in self._slice_exports:
+            act.setEnabled(self._export_ready)
+
+    def _primary(self, mode: str) -> None:
+        if mode == "cancel":
+            self._cancel_slice()
+        elif mode == "export":
+            self.export_gcode()
+        elif mode == "slice":
+            self.slice_now()
+
+    def export_gcode(self) -> None:
+        self._results.gcode_tab.save_gcode()
+
     def _cancel_slice(self):
         self._retire_worker()
-        self._busy.setVisible(False)
-        self._cancel_btn.setVisible(False)
+        self._set_slicing(False)
         self._status_lbl.setText("Cancelled.")
 
     def _show_editor(self):
@@ -381,8 +435,8 @@ class MainWindow(QMainWindow):
         self._status_lbl.setText(f"Report saved: {pathlib.Path(path).name}")
 
     def _on_finished(self, result):
-        self._busy.setVisible(False)
-        self._cancel_btn.setVisible(False)
+        self._export_ready = True
+        self._set_slicing(False)
         self._controls.clear_problems()
         ink = 0
         if hasattr(result, "diw"):
@@ -454,8 +508,8 @@ class MainWindow(QMainWindow):
         return merged
 
     def _on_failed(self, msg: str):
-        self._busy.setVisible(False)
-        self._cancel_btn.setVisible(False)
+        self._export_ready = False
+        self._set_slicing(False)
         self._results.set_error(msg)
         marked = self._controls.mark_problems(msg)
         hint = f" (see the red setting{'s' if len(marked) > 1 else ''})" if marked else ""
@@ -584,15 +638,6 @@ class MainWindow(QMainWindow):
         self._push_recent(path)
         self._status_lbl.setText(f"Saved: {pathlib.Path(path).name}")
 
-    def _load_params(self):
-        path, _ = QFileDialog.getOpenFileName(
-            self, "Load Parameters", "",
-            "JSON files (*.json);;All files (*)"
-        )
-        if not path:
-            return
-        self._load_from_path(path)
-
     def _load_from_path(self, path: str):
         if str(path).lower().endswith(".cfrpproj"):
             self._open_project(path)
@@ -603,6 +648,7 @@ class MainWindow(QMainWindow):
             QMessageBox.critical(self, "Load failed", str(exc))
             return
         ignored = self._controls.load_params(params)
+        self._project_path = None            # a settings file: Save asks where the project goes
         self._push_recent(path)
         self._status_lbl.setText(f"Loaded: {pathlib.Path(path).name}")
         self._report_ignored(ignored, path)
@@ -637,6 +683,7 @@ class MainWindow(QMainWindow):
         save_project(path, self._project_params(), self._editor.design, self._editor.diw_config(),
                      self._editor.print_mode(), app=self.windowTitle(),
                      specimen_job=self._current_specimen_job())
+        self._project_path = str(path)
         self._push_recent(path)
         self._status_lbl.setText(f"Project saved: {pathlib.Path(path).name}")
         return path
@@ -650,11 +697,24 @@ class MainWindow(QMainWindow):
             job = self._specimen_job
         return job.model_dump(mode="json") if job is not None else None
 
-    def _save_project(self):
-        path, _ = QFileDialog.getSaveFileName(self, "Save Project", "part.cfrpproj",
+    def save(self):
+        """File > Save (Ctrl+S): the project, where it was opened or last saved."""
+        if self._project_path:
+            return self.save_project(self._project_path)
+        return self.save_as()
+
+    def save_as(self):
+        path, _ = QFileDialog.getSaveFileName(self, "Save Project", self._project_path or "part.cfrpproj",
                                               "CFRP projects (*.cfrpproj);;All files (*)")
         if path:
-            self.save_project(path)
+            return self.save_project(path)
+        return None
+
+    def _open_dialog(self):
+        path, _ = QFileDialog.getOpenFileName(self, "Open", "", "Projects and settings (*.cfrpproj *.json);;"
+                                              "CFRP projects (*.cfrpproj);;Settings (*.json);;All files (*)")
+        if path:
+            self._load_from_path(path)
 
     def _open_project(self, path=None):
         from cfrp_core.project import load_project
@@ -685,6 +745,7 @@ class MainWindow(QMainWindow):
                 ignored.append("specimen_job")
         if proj["params"].get("shape") == "Custom Outline" and proj["board"] is not None:
             self._board = (proj["board"], self._editor.diw_config(), self._editor.print_mode())
+        self._project_path = str(path)
         self._push_recent(path)
         self._status_lbl.setText(f"Project opened: {pathlib.Path(path).name}")
         self._report_ignored(ignored, path)
@@ -743,12 +804,16 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # --- workspaces ------------------------------------------------------------
     def workspace(self) -> str:
-        """The workspace shown: prepare, preview, specimens, board or calibrate."""
+        """The workspace shown: prepare, preview, board or tests."""
         return next(k for k, w in self._workspace_pages.items() if w is self._pages.currentWidget())
 
     def show_workspace(self, key: str) -> None:
         """Show a workspace. Prepare and Preview share the 3D view: it moves
-        to the one shown (Prepare without the Dashboard and G-code tabs)."""
+        to the one shown (Prepare without the details panel). "specimens"
+        and "calibrate" open that section of Test prints."""
+        if key in ("specimens", "calibrate"):
+            self._tests.show_section(key)
+            key = "tests"
         page = self._workspace_pages[key]
         if key == "prepare" and self._results.parent() is not self._prepare_split:
             sizes = self._prepare_split.sizes()
@@ -763,6 +828,7 @@ class MainWindow(QMainWindow):
             self._editor.set_min_radius(self._controls.setting("min_radius"))
         self._pages.setCurrentWidget(page)
         self._bar.set_current(key)
+        self._update_primary()
 
     def _fit_stack(self, folded: bool) -> None:
         """Give the 3D view the room the Layer Stack frees when folded (and
@@ -783,7 +849,11 @@ class MainWindow(QMainWindow):
         self._library.search.setFocus()
 
     def slice_now(self) -> None:
-        """The Slice button: slice and show the result in Preview."""
+        """Slice (F5): slice and show the result in Preview. In Board it
+        slices the board, fibre and ink (audit C8: one Slice in the app)."""
+        if self.workspace() == "board":
+            self._editor.request_slice()
+            return
         self.show_workspace("preview")
         self._slice()
 

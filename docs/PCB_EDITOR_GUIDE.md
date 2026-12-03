@@ -2,10 +2,11 @@
 
 A *structural PCB* is a carbon-fibre board that is also a circuit board: the
 fibre makes it strong, and conductive ink printed on top makes the wires.
-You draw it in the **Structural PCB (DIW)** tab. Start in **Easy** mode (top
-left); switch to **Advanced** only when you need a tool or setting Easy hides.
+You draw it in the **Board** workspace (Ctrl+3). Start in **Simple** (top of
+the left panel); switch to **Advanced** only when you need a tool or setting
+Simple hides. **How to…** above the board repeats these steps.
 
-## The 6 steps (Easy mode)
+## The 6 steps (Simple)
 
 1. **Board.** Type the width and height, keep *Rounded corners* ticked (the
    fibre can't follow sharp corners), press **Make board**.
@@ -19,16 +20,18 @@ left); switch to **Advanced** only when you need a tool or setting Easy hides.
    starts on, so the checker knows which wires belong together.
 5. **Move & rotate.** Click anything to select it (it turns blue). Drag to
    move it, press **R** to turn it 90° (Shift+R the other way), **Delete** to
-   remove it, **Ctrl+Z** to undo. A part's pads always move together.
+   remove it, **Ctrl+Z** to undo (or Edit > Undo). Right-click for Copy,
+   Paste, Duplicate, Rotate 90° and Delete. A part's pads always move together.
 6. **Check & print.** The *Checks* panel says in plain words whether anything
    touches or is too close to an edge or hole. Fix anything red. Choose what
-   to print and press **Slice board**:
+   to print and press **Slice** in the bar (F5):
    - *Structural*: the fibre board and the electronics on top.
    - *Fibre board only*: just the board (add the electronics later).
    - *Electronics only*: just the ink, on a part you already have.
 
 The 3D view then shows the fibre (grey core in amber resin) and the ink
-(insulation green, conductive ink silver). Save the G-code from the toolbar.
+(insulation green, conductive ink silver) in Preview; **Export G-code…** in
+the bar saves it.
 
 ## Faster ways
 
@@ -54,20 +57,25 @@ The 3D view then shows the fibre (grey core in amber resin) and the ink
   fibre, then the electronics (insulated below and above), then the rest of
   the fibre on top, leaving a window over every pad. The printer pauses twice:
   to cut the fibre and mount the ink head, and to re-thread the fibre.
-- **Report.** The main toolbar's *Report…* saves a page with the print time,
+- **Report.** File > Export > *Report…* saves a page with the print time,
   materials, every check, coverage per layer and each wire's resistance.
 
 ## Good to know
 
 - **Carbon fibre conducts electricity.** The slicer prints an insulating layer
   under every wire for you; keep it on (Advanced > *Insulate under the ink*).
+  *Board is carbon fibre* is ticked for you in every print mode that prints the
+  fibre board; only *Electronics only* asks, since the part under the ink may
+  be anything.
 - **Keep wires apart.** About 0.5 mm between different wires, 1 mm from the
   board edge and from holes; the checker warns you otherwise.
 - **Resistance.** Each wire's length and approximate resistance are listed
   under *Checks*. Wider or more ink layers = lower resistance.
 - **Sensors are just wires.** The strain gauge, heater, touch electrodes and
   coil in the parts list are wire patterns; drag them on like any part.
-- **Save your design** with *Save…* (`.spcb.json`) and open it again later.
+- **Save your design** with File > Save: the project keeps the board with the
+  part. *Import / export* > *Save board file…* / *Open board file…* moves a
+  board on its own (`.spcb.json`) between projects.
 
 ## Advanced mode
 
@@ -81,11 +89,12 @@ The left panel is grouped:
   ink), which part and at what angle, and its name.
 - **Sensors**: strain gauge, interdigitated electrodes and coil with your own
   dimensions.
-- **Selection**: rotate 90° either way, delete.
-- **Print**: what to print, and Slice board.
+- **Selection**: Rotate 90° (R; Shift+R the other way), Duplicate, Delete;
+  Copy and Paste are on the right-click menu.
+- **Print**: what to print; Slice in the bar slices it.
 
 On the right, *Checks* lists problems and each wire's resistance and how much
-current it can carry, *How to* repeats these steps, and *Ink settings* holds
+current it can carry, and *Ink settings* (Advanced) holds
 the full ink process (needle, line width and how much it spreads, layer counts,
 speeds, valve commands and delays or syringe E-steps, drying wait between
 layers, tool command and head offset, resistivity, current limit, surface

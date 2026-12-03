@@ -64,6 +64,7 @@ class TextTable(QWidget):
         foot.setSpacing(6)
         self.add_btn = QPushButton("+ Add")
         self.add_btn.setAccessibleName(f"Add a row to {self._label}")
+        self.add_btn.setToolTip(f"Add a row to {self._label}")
         self.add_btn.clicked.connect(lambda: self.add_row())
         self.empty_lbl = QLabel(f"Empty: {self.spec.empty}")
         self.empty_lbl.setObjectName("hint")

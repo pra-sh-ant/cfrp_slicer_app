@@ -196,6 +196,7 @@ class LayerStackTable(QWidget):
                 self.table.insertRow(r)
                 on = QCheckBox()
                 on.setChecked(spec.enabled)
+                on.setAccessibleName(f"Print layer {r + 1}")
                 kind = _combo(KINDS, spec.kind)
                 second = QComboBox()
                 for c, w in enumerate((on, kind, second)):

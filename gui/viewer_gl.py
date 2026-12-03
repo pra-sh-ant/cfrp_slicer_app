@@ -369,6 +369,10 @@ class ViewerGL(QWidget):
         self.ortho_chk.setToolTip("Orthographic projection (no perspective)")
         self.ortho_chk.toggled.connect(self._set_ortho)
         bar.addWidget(self.ortho_chk)
+        self.measure_chk = _chip("Measure")             # a tool, so it sits with the camera buttons (C3)
+        self.measure_chk.setToolTip("Click two toolpath points to measure the distance between them")
+        self.measure_chk.toggled.connect(self._reset_measure)
+        bar.addWidget(self.measure_chk)
         bar.addSpacing(10)
         colour_lbl = QLabel("Colour:")
         bar.addWidget(colour_lbl)
@@ -401,14 +405,11 @@ class ViewerGL(QWidget):
         self.part_chk.setToolTip("Show the part itself, see-through (STL model or the extruded outline)")
         self.part_chk.toggled.connect(self._show_part)
         show.addWidget(self.part_chk)
-        self.measure_chk = _chip("Measure")
-        self.measure_chk.setToolTip("Click two toolpath points to measure the distance between them")
-        self.measure_chk.toggled.connect(self._reset_measure)
-        show.addWidget(self.measure_chk)
         self.travel_chk = _chip("Travel")
         self.travel_chk.setChecked(True)
         self.travel_chk.setToolTip("Show DIW travel moves (no ink)")
         self.travel_chk.toggled.connect(self._apply_range)
+        self.travel_chk.setVisible(False)               # only a result with ink travel has any
         show.addWidget(self.travel_chk)
         self.problems_chk = _chip("Problems")
         self.problems_chk.setChecked(True)
@@ -424,9 +425,9 @@ class ViewerGL(QWidget):
         self.cavities_chk.toggled.connect(self._show_problems)
         self.cavities_chk.setVisible(False)
         show.addWidget(self.cavities_chk)
-        bar.addStretch()
-        _btn("Save image…", "Save the view as PNG", self.save_screenshot, 90)
+        bar.addStretch()                                # Save image… is in File > Export (C1)
         show.addStretch()
+        self._bar_row, self._show_row = bar, show
         outer.addLayout(bar)
         outer.addLayout(show)
 
@@ -603,6 +604,7 @@ class ViewerGL(QWidget):
             self.clear()
             return
         self._data = data
+        self._update_toggles()
         self._layers = data.layer_ranges()
         self._layer_z = {lay: float(np.median(data.xyz[a:b, 2])) for lay, (a, b) in self._layers.items()}
         dist = np.r_[0.0, np.linalg.norm(np.diff(data.xyz, axis=0), axis=1)]
@@ -635,6 +637,7 @@ class ViewerGL(QWidget):
 
     def clear(self):
         self._data = None
+        self._update_toggles()
         self._layers = {}
         for item in (self._tube, self._resin, self._lines, self._travel, self._outline_item):
             if item is not None and self._view is not None:
@@ -699,8 +702,18 @@ class ViewerGL(QWidget):
         return self.resin_chk.isChecked() and self.mode_cb.currentText() == "Feature" \
             and self._data is not None and not (self._data.tool != 0).any()
 
+    def _update_toggles(self):
+        """Show a toggle only where it does something (controls audit C3):
+        Travel when the result has ink travel (a fibre part is one stroke),
+        Resin in Feature colours of a fibre-only result."""
+        data = self._data
+        self.travel_chk.setVisible(data is not None and bool(data.breaks[1:].any()))
+        self.resin_chk.setVisible(self.mode_cb.currentText() == "Feature"
+                                  and (data is None or not (data.tool != 0).any()))
+
     def _recolor(self, *_):
-        if self._data is not None and self._view is not None and                 getattr(self, "_core_mode", None) is not None and self._core_mode != self._resin_wanted():
+        self._update_toggles()
+        if self._data is not None and self._view is not None                 and getattr(self, "_core_mode", None) is not None and self._core_mode != self._resin_wanted():
             self._build_meshes()            # core <-> full-bead tube
             self._apply_range()
             return

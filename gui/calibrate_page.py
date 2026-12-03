@@ -53,6 +53,7 @@ class CalibratePage(QWidget):
             how.setObjectName("hint")
             btn = QPushButton("Write G-code…")
             btn.setAccessibleName(f"Write the {name.text()} coupon")
+            btn.setToolTip(f"Write the G-code of the {name.text().lower()} to a file")
             btn.clicked.connect(lambda _=False, k=kind: self.write_one.emit(k))
             self.buttons[kind] = btn
             lay.addWidget(name)

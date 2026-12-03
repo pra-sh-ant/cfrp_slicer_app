@@ -72,6 +72,7 @@ def win(app, tmp_path, monkeypatch):
     import gui.main_window as mw
     monkeypatch.setattr(mw, "QSettings", lambda *a: QSettings(str(tmp_path / "settings.ini"), QSettings.IniFormat))
     monkeypatch.setenv("CFRP_PROFILE_DIR", str(tmp_path / "profiles"))
+    monkeypatch.setenv("CFRP_PARTS_DIR", str(tmp_path / "parts"))
     w = mw.MainWindow()
     w._quiet = True
     w._act_auto.setChecked(False)

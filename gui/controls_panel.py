@@ -163,6 +163,7 @@ class _Section(QWidget):
         self._header.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
         self._header.setArrowType(Qt.DownArrow)
         self._header.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Fixed)
+        self._header.setToolTip(f"Show or hide the {title} settings")
         self._header.toggled.connect(self._toggle)
         self.body = QWidget()
         self.body.setObjectName("sectionBody")
@@ -277,7 +278,9 @@ class ControlsPanel(QWidget):
         col.setSpacing(4)
         self.presets: dict[str, PresetPicker] = {}
         for kind in PRESET_KINDS:
-            picker = PresetPicker(kind, self.preset_values, self.load_params)
+            # a saved part keeps its outline and STL file too (one list with the Library, D2)
+            whole = (lambda: {**self.get_params(), **self.preset_values()}) if kind == "part" else None
+            picker = PresetPicker(kind, self.preset_values, self.load_params, save_values=whole)
             self._labels.append(picker.label)
             self.presets[kind] = picker
             col.addWidget(picker)
@@ -417,9 +420,13 @@ class ControlsPanel(QWidget):
         outline are cleared too."""
         self.stl_path_edit.clear()
         self.stl_path_edit.setToolTip("")
+        if self._hist_timer.isActive():               # keep the edit in progress, so Undo brings it back
+            self._hist_timer.stop()
+            self._record()
         self._custom = {}
         self.custom_lbl.setText("no outline yet")
         self.load_params(self.defaults())
+        self._record()                                # the reset is one undo step
 
     # ------------------------------------------------------------------
     # Row registry
@@ -508,6 +515,7 @@ class ControlsPanel(QWidget):
         reset.setText("↺")
         reset.setFixedSize(22, 22)
         reset.setAccessibleName(f"Reset {s.short}")
+        reset.setToolTip("Back to the default")
         reset.clicked.connect(lambda _=False, k=s.key: self.reset_setting(k))
         keep = reset.sizePolicy()
         keep.setRetainSizeWhenHidden(True)
@@ -592,6 +600,7 @@ class ControlsPanel(QWidget):
         self.custom_lbl.setMinimumWidth(60)
         self.custom_btn = QPushButton("Edit…")
         self.custom_btn.setFixedWidth(64)
+        self.custom_btn.setToolTip("Draw or change the outline in the outline editor")
         self.custom_btn.clicked.connect(self.open_editor_requested.emit)
         row.addWidget(self.custom_lbl, 1)
         row.addWidget(self.custom_btn)
@@ -607,6 +616,7 @@ class ControlsPanel(QWidget):
         self.stl_path_edit.setMinimumWidth(60)
         self.stl_browse_btn = QPushButton("Browse…")
         self.stl_browse_btn.setFixedWidth(70)
+        self.stl_browse_btn.setToolTip("Choose an STL or OBJ file (also File > Import STL / OBJ…)")
         self.stl_browse_btn.clicked.connect(self._browse_stl)
         row.addWidget(self.stl_path_edit)
         row.addWidget(self.stl_browse_btn)
@@ -899,7 +909,7 @@ class ControlsPanel(QWidget):
             modified = self.is_modified(key)
             reset.setVisible(modified)
             reset.setEnabled(enabled)
-            reset.setToolTip(f"Back to the default: {self._default_text(s)}" if modified else "")
+            reset.setToolTip(f"Back to the default: {self._default_text(s)}" if modified else "Back to the default")
             if (lbl.property("modified") == "true") != modified:
                 lbl.setProperty("modified", "true" if modified else "false")
                 lbl.style().unpolish(lbl)

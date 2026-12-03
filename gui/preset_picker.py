@@ -4,7 +4,8 @@ One row: the name, the preset list, a reset button while the values differ
 from the preset, and a menu with "Save as…" and "Delete". Under it, while
 the values differ, a line says "Modified from <preset>: …". Built-in
 presets are read-only (`cfrp_app.presets` never writes them); "Save as…"
-makes the user's copy.
+makes the user's copy. The user's Part presets are the Library's saved
+parts (controls audit D2), so `list_changed` tells the Library to reload.
 """
 from __future__ import annotations
 
@@ -28,12 +29,15 @@ _SHOW = 3          # settings named in the "modified" line before "+ n more"
 
 class PresetPicker(QWidget):
     """`values()` -> the current settings by key, as stored; `apply(dict)`
-    sets some of them (one undoable step)."""
+    sets some of them (one undoable step). `save_values()`, if given, is
+    what "Save as…" stores (a part also keeps its outline and STL file)."""
     chosen = Signal(str)            # the preset the user picked or saved
+    list_changed = Signal()         # a preset was saved or deleted here
 
-    def __init__(self, kind: str, values, apply, root=None, parent=None):
+    def __init__(self, kind: str, values, apply, root=None, parent=None, save_values=None):
         super().__init__(parent)
         self.kind, self._values, self._apply, self._root = kind, values, apply, root
+        self._save_values = save_values or values
         self._current: store.Preset = store.default(kind)
         self._changed: list[str] = []
         grid = QGridLayout(self)
@@ -55,6 +59,7 @@ class PresetPicker(QWidget):
         self.reset_btn.setText("↺")
         self.reset_btn.setFixedSize(22, 22)
         self.reset_btn.setAccessibleName(f"Back to the {store.LABELS[kind].lower()} preset")
+        self.reset_btn.setToolTip("Back to the preset's values")
         self.reset_btn.clicked.connect(self.reset)
         keep = self.reset_btn.sizePolicy()
         keep.setRetainSizeWhenHidden(True)
@@ -119,7 +124,8 @@ class PresetPicker(QWidget):
         self._changed = store.changes(self._current, self._values() if values is None else values)
         modified = bool(self._changed)
         self.reset_btn.setVisible(modified)
-        self.reset_btn.setToolTip(f"Back to {self._current.name}" if modified else "")
+        self.reset_btn.setToolTip(f"Back to the values of {self._current.name}" if modified
+                                  else "Back to the preset's values")
         if modified:
             names = [schema.BY_KEY[k].short if k in schema.BY_KEY else k for k in self._changed]
             more = f" + {len(names) - _SHOW} more" if len(names) > _SHOW else ""
@@ -149,9 +155,10 @@ class PresetPicker(QWidget):
         """Save the settings in use as the user's preset `name` (ValueError
         for a built-in name: those are never written)."""
         parent = self._current.name if self._current.bundled else (self._current.parent or self._current.name)
-        preset = store.save_copy(self.kind, name, self._values(), parent=parent, root=self._root)
+        preset = store.save_copy(self.kind, name, self._save_values(), parent=parent, root=self._root)
         self.refresh(select=preset.name)
         self.chosen.emit(preset.name)
+        self.list_changed.emit()
         return preset
 
     def save_as(self):
@@ -177,6 +184,7 @@ class PresetPicker(QWidget):
         if name == self._current.name:
             self._current = store.default(self.kind)
         self.refresh()
+        self.list_changed.emit()
 
 
 __all__ = ["PresetPicker"]

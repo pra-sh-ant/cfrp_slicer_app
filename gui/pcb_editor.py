@@ -21,7 +21,18 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QMimeData, QPointF, QRectF, Qt, Signal
-from PySide6.QtGui import QBrush, QColor, QDrag, QKeySequence, QPainter, QPainterPath, QPen, QPolygonF, QShortcut
+from PySide6.QtGui import (
+    QBrush,
+    QColor,
+    QCursor,
+    QDrag,
+    QKeySequence,
+    QPainter,
+    QPainterPath,
+    QPen,
+    QPolygonF,
+    QShortcut,
+)
 from PySide6.QtWidgets import (
     QApplication,
     QButtonGroup,
@@ -53,6 +64,7 @@ from PySide6.QtWidgets import (
     QToolButton,
     QVBoxLayout,
     QWidget,
+    QWidgetAction,
 )
 from shapely.geometry import Point, Polygon
 
@@ -123,7 +135,7 @@ GUIDE = """<b>Design a structural PCB in 6 steps</b><ol>
 other pad. Wires take their name from the pad you start on.</li>
 <li><b>Tidy</b>: click to select, drag to move, <b>R</b> rotates, <b>Delete</b> removes, Ctrl+Z undoes.</li>
 <li><b>Check &amp; print</b>: fix anything red in <i>Checks</i>, choose what to print, press
-<i>Slice board</i>.</li></ol>
+<i>Slice</i> in the bar (F5).</li></ol>
 Carbon fibre conducts electricity: the slicer puts an insulating layer under every wire for you."""
 
 _HOLE_ROLES = {"steer": "Steer round", "bolt": "Bolt hole (wrap first)", "drill": "Drill after curing"}
@@ -318,10 +330,11 @@ class PcbEditor(QWidget):
         self.canvas.key.connect(self._key)
         self.canvas.dropped.connect(self._drop)
 
-        # ---- mode switch + top bar ----------------------------------------------
-        top = QHBoxLayout()
+        # ---- mode switch (on the left panel it changes) + top bar ----------------
+        mode_row = QHBoxLayout()
+        mode_row.setSpacing(0)
         self._mode_btns = QButtonGroup(self)
-        for label, adv in (("Easy", False), ("Advanced", True)):
+        for label, adv in (("Simple", False), ("Advanced", True)):
             b = QToolButton()
             b.setObjectName("segLeft" if not adv else "segRight")
             b.setText(label)
@@ -329,31 +342,34 @@ class PcbEditor(QWidget):
             b.setMinimumHeight(28)
             b.setMinimumWidth(84)
             b.setChecked(not adv)
-            b.setToolTip("Easy: step by step with simple choices.  Advanced: every tool and setting."
+            b.setToolTip("Simple: step by step with simple choices.  Advanced: every tool and setting."
                          if not adv else "Every drawing tool, net names and the full DIW process settings.")
             b.clicked.connect(lambda _=False, a=adv: self.set_advanced(a))
             self._mode_btns.addButton(b)
-            top.addWidget(b)
+            mode_row.addWidget(b)
+        mode_row.addStretch(1)
+        top = QHBoxLayout()
         top.setSpacing(4)
-        top.addSpacing(16)
         for label, cb, tip in (("New", self.new_design, "Start an empty board"),
                                ("Example", self.load_example, "Load an example board (LED + strain gauge)"),
-                               ("Open…", self.open_design, "Open a saved board (.spcb.json)"),
-                               ("Save…", self.save_design_as, "Save this board"),
-                               ("Undo", self.undo, "Undo (Ctrl+Z)"), ("Redo", self.redo, "Redo (Ctrl+Y)"),
                                ("Fit", self.fit, "Show the whole board")):
             b = QPushButton(label)
             b.setToolTip(tip)
             b.clicked.connect(cb)
             top.addWidget(b)
         imp = QPushButton("Import / export ▾")
-        imp.setToolTip("Bring in a board outline (DXF) or a netlist, or export the design as DXF")
+        imp.setToolTip("Board files (.spcb.json), a board outline (DXF) or a netlist; export the design as DXF. "
+                       "File > Save keeps the board in the project.")
         menu = QMenu(imp)
+        menu.addAction("Open board file…", self.open_design)
+        menu.addAction("Save board file…", self.save_design_as)
+        menu.addSeparator()
         menu.addAction("Board outline from DXF…", self.import_dxf_dialog)
         menu.addAction("Netlist (which pads connect)…", self.import_netlist_dialog)
         menu.addSeparator()
         menu.addAction("Export DXF…", self.export_dxf_dialog)
         imp.setMenu(menu)
+        self._io_menu = menu
         top.addWidget(imp)
         self.show_links = QCheckBox("Show connections")
         self.show_links.setChecked(True)
@@ -361,6 +377,20 @@ class PcbEditor(QWidget):
                                    "not wired yet")
         self.show_links.toggled.connect(lambda _: self.redraw(live=True))
         top.addWidget(self.show_links)
+        # How to: a popover, not a side tab of text (controls audit C7)
+        self.help_btn = QPushButton("How to…")
+        self.help_btn.setToolTip("How to design a board, in 6 steps")
+        help_menu = QMenu(self.help_btn)
+        self.guide = QLabel(GUIDE)
+        self.guide.setWordWrap(True)
+        self.guide.setTextFormat(Qt.RichText)
+        self.guide.setFixedWidth(440)
+        self.guide.setContentsMargins(10, 8, 10, 8)
+        guide_action = QWidgetAction(help_menu)
+        guide_action.setDefaultWidget(self.guide)
+        help_menu.addAction(guide_action)
+        self.help_btn.setMenu(help_menu)
+        top.addWidget(self.help_btn)
         top.addStretch()
         self.coord_lbl = QLabel("")
         self.coord_lbl.setObjectName("viewInfo")
@@ -375,6 +405,12 @@ class PcbEditor(QWidget):
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         left_scroll.setWidget(self.left)
         left_scroll.setMinimumWidth(270)
+        left_w = QWidget()
+        left_col = QVBoxLayout(left_w)
+        left_col.setContentsMargins(0, 0, 0, 0)
+        left_col.setSpacing(4)
+        left_col.addLayout(mode_row)
+        left_col.addWidget(left_scroll, 1)
 
         self.hint = QLabel(HINTS["select"])
         self.hint.setObjectName("hint")
@@ -387,7 +423,7 @@ class PcbEditor(QWidget):
         mid = QWidget()
         mid.setLayout(centre)
 
-        # ---- right: selected item on top, then tabs (checks / ink / how to) -----
+        # ---- right: selected item on top, then tabs (checks / ink / layers) ------
         self.prop_box = QGroupBox("Selected")
         self.prop_form = QFormLayout(self.prop_box)
         checks = QWidget()
@@ -400,13 +436,6 @@ class PcbEditor(QWidget):
         self.drc_list.setWordWrap(True)
         self.drc_list.setObjectName("issues")
         dl.addWidget(self.drc_list, 1)
-        self.guide = QLabel(GUIDE)
-        self.guide.setWordWrap(True)
-        self.guide.setTextFormat(Qt.RichText)
-        self.guide.setAlignment(Qt.AlignTop)
-        self.guide_box = QScrollArea()
-        self.guide_box.setWidgetResizable(True)
-        self.guide_box.setWidget(self.guide)
         self.diw_box = QScrollArea()
         self.diw_box.setWidgetResizable(True)
         self.diw_box.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -416,7 +445,6 @@ class PcbEditor(QWidget):
         self.layers_tab.changed.connect(self._layers_changed)
         self.side_tabs = QTabWidget()
         self.side_tabs.addTab(checks, "Checks")
-        self.side_tabs.addTab(self.guide_box, "How to")
         self.side_tabs.addTab(self.diw_box, "Ink settings")
         self.side_tabs.addTab(self.layers_tab, "Layers")
         right_w = QWidget()
@@ -428,7 +456,7 @@ class PcbEditor(QWidget):
 
         split = QSplitter(Qt.Horizontal)
         split.setChildrenCollapsible(False)
-        split.addWidget(left_scroll)
+        split.addWidget(left_w)
         split.addWidget(mid)
         split.addWidget(right_w)
         split.setStretchFactor(0, 0)
@@ -470,6 +498,7 @@ class PcbEditor(QWidget):
         lay.addLayout(form)
         self.e_round = QCheckBox("Rounded corners (better for fibre)")
         self.e_round.setChecked(True)
+        self.e_round.setToolTip("Round the board's corners so the fibre can follow the edge (bend radius)")
         lay.addWidget(self.e_round)
         b = QPushButton("Make board")
         b.setToolTip("Replace the board outline with this size (parts and wires stay)")
@@ -509,7 +538,7 @@ class PcbEditor(QWidget):
         b.setToolTip("Click on a pad, click to bend, double-click on the other pad")
         b.clicked.connect(lambda: self.set_tool("trace"))
         lay.addWidget(b)
-        b = QPushButton("Auto-route the dashed connections")
+        b = QPushButton("Auto-route connections")
         b.setToolTip("Draws a wire for every dashed line (pads with the same net), keeping clear of other "
                      "wires, holes and the edge")
         b.clicked.connect(self.auto_route)
@@ -519,8 +548,8 @@ class PcbEditor(QWidget):
         box, lay = _step(5, "Move & rotate")
         row = QHBoxLayout()
         for label, cb, tip in (("Select", lambda: self.set_tool("select"), "Click things to select, drag to move"),
-                               ("⟲ 90°", lambda: self.rotate_selected(90), "Rotate the selection (R)"),
-                               ("⟳ 90°", lambda: self.rotate_selected(-90), "Rotate the other way (Shift+R)"),
+                               ("Rotate 90°", lambda: self.rotate_selected(90),
+                                "Rotate the selection 90° (R; Shift+R the other way)"),
                                ("Delete", self.delete_selected, "Remove the selection (Delete)")):
             b = QPushButton(label)
             b.setToolTip(tip)
@@ -543,11 +572,7 @@ class PcbEditor(QWidget):
             self.mode_cb.addItem(label, key)
         self.mode_cb.setToolTip(DIW_HELP["print_mode"])
         lay.addWidget(self.mode_cb)
-        self.slice_btn = QPushButton("Slice board  ▶")
-        self.slice_btn.setObjectName("primary")
-        self.slice_btn.setToolTip("Make the toolpaths and open them in the 3D view")
-        self.slice_btn.clicked.connect(self._request_slice)
-        lay.addWidget(self.slice_btn)
+        lay.addWidget(_slice_hint())
         v.addWidget(box)
         v.addStretch()
         return w
@@ -666,24 +691,16 @@ class PcbEditor(QWidget):
 
         box, lay = _step("", "Selection")
         row = QHBoxLayout()
-        for label, cb, tip in (("⟲ 90°", lambda: self.rotate_selected(90), "Rotate (R)"),
-                               ("⟳ 90°", lambda: self.rotate_selected(-90), "Rotate back (Shift+R)"),
+        for label, cb, tip in (("Rotate 90°", lambda: self.rotate_selected(90), "Rotate 90° (R; Shift+R back)"),
+                               ("Duplicate", self.duplicate_selected, "Copy and paste the selection (Ctrl+D)"),
                                ("Delete", self.delete_selected, "Remove (Delete)")):
             b = QPushButton(label)
             b.setToolTip(tip)
             b.clicked.connect(cb)
             row.addWidget(b)
         lay.addLayout(row)
-        row = QHBoxLayout()
-        for label, cb, tip in (("Copy", self.copy_selected, "Ctrl+C"), ("Paste", self.paste, "Ctrl+V"),
-                               ("Duplicate", lambda: (self.copy_selected(), self.paste()), "Ctrl+D")):
-            b = QPushButton(label)
-            b.setToolTip(tip)
-            b.clicked.connect(cb)
-            row.addWidget(b)
-        lay.addLayout(row)
         tip = QLabel("Shift+click adds to the selection · drag on empty board to select an area · "
-                     "select a wire or the board edge to drag its corners")
+                     "select a wire or the board edge to drag its corners · right-click for Copy and Paste")
         tip.setObjectName("hint")
         tip.setWordWrap(True)
         lay.addWidget(tip)
@@ -695,11 +712,7 @@ class PcbEditor(QWidget):
             self.adv_mode_cb.addItem(label, key)
         self.adv_mode_cb.setToolTip(DIW_HELP["print_mode"])
         lay.addWidget(self.adv_mode_cb)
-        b = QPushButton("Slice board  ▶")
-        b.setObjectName("primary")
-        b.setMinimumHeight(32)
-        b.clicked.connect(self._request_slice)
-        lay.addWidget(b)
+        lay.addWidget(_slice_hint())
         v.addWidget(box)
         v.addStretch()
         return w
@@ -707,11 +720,10 @@ class PcbEditor(QWidget):
     def set_advanced(self, on: bool):
         self.advanced = bool(on)
         self.left.setCurrentIndex(1 if on else 0)
-        self.side_tabs.setTabVisible(2, on)          # Ink settings: advanced only
-        self.side_tabs.setTabVisible(1, True)
+        self.side_tabs.setTabVisible(1, on)          # Ink settings: advanced only
         # (the tab shows / hides its page: forcing the page visible drew it
         # over whichever tab was open)
-        if not on and self.side_tabs.currentIndex() == 2:
+        if not on and self.side_tabs.currentIndex() == 1:
             self.side_tabs.setCurrentIndex(0)
         for b, adv in zip(self._mode_btns.buttons(), (False, True), strict=False):
             b.setChecked(adv == self.advanced)
@@ -770,6 +782,7 @@ class PcbEditor(QWidget):
         self.d_cure = _spin(0.05, 1.0, d.cured_thickness_ratio, 0.05, 2, "")
         self.d_carbon = QCheckBox("Board is carbon fibre (conducts)")
         self.d_carbon.setChecked(d.substrate_conductive)
+        self._carbon_choice = d.substrate_conductive    # the user's choice, for Electronics only
         self.d_surface = _spin(0, 500, d.surface_z_mm, 0.1, 2)
         self.d_early = _spin(0, 10, d.stop_early_mm, 0.1, 2)
         self.d_prime = _spin(0, 10, d.prime_e, 0.01, 3, "")
@@ -880,6 +893,24 @@ class PcbEditor(QWidget):
             w.setEnabled(on)
             tip = self._diw_tips.get(w, "")
             w.setToolTip(tip if on else f"<b>Not used here.</b> {why}<br><br>{tip}")
+        self._carbon_state()
+
+    def _carbon_state(self):
+        """Structural, Fibre only and Embedded print a carbon board: ticked
+        and greyed. Only Electronics only asks (controls audit D5)."""
+        tip = self._diw_tips.get(self.d_carbon, "")
+        if self.print_mode() == "electronics":
+            if not self.d_carbon.isEnabled():
+                self.d_carbon.setChecked(self._carbon_choice)
+            self.d_carbon.setEnabled(True)
+            self.d_carbon.setToolTip(tip)
+            return
+        if self.d_carbon.isEnabled():
+            self._carbon_choice = self.d_carbon.isChecked()
+        self.d_carbon.setChecked(True)
+        self.d_carbon.setEnabled(False)
+        self.d_carbon.setToolTip("<b>Set by the print mode.</b> A structural, fibre or embedded board is carbon "
+                                 f"fibre, so it conducts.<br><br>{tip}")
 
     def diw_config(self) -> DiwConfig:
         try:
@@ -1009,7 +1040,10 @@ class PcbEditor(QWidget):
                     self._vdrag = hit
                     return
         if button == Qt.RightButton:
-            self._finish()
+            if t == "select" and not self._draft:
+                self._context_menu(x, y)
+            else:
+                self._finish()                        # right-click ends a drawing
             return
         if t == "select":
             got = ed.pick(d, x, y)
@@ -1178,6 +1212,52 @@ class PcbEditor(QWidget):
         self.commit(ed.transform_many(self.design, items, angle_deg=angle))
         self._show_props()
 
+    def duplicate_selected(self):
+        self.copy_selected()
+        self.paste()
+
+    def _context_menu(self, x, y):
+        """Right-click on the board: select what is under the cursor, then
+        Copy / Paste / Duplicate / Rotate / Delete."""
+        got = ed.pick(self.design, x, y)
+        if got is not None and got not in self._sels:
+            self._sels = [got]
+            self.redraw()
+            self._show_props()
+        menu = self._build_context_menu()
+        menu.exec(QCursor.pos())
+        menu.deleteLater()
+
+    def _build_context_menu(self) -> QMenu:
+        menu = QMenu(self)
+        has = bool(self._items())
+        for label, cb, key, on in (("Copy", self.copy_selected, "Ctrl+C", has),
+                                   ("Paste", self.paste, "Ctrl+V", bool(self._clipboard)),
+                                   ("Duplicate", self.duplicate_selected, "Ctrl+D", has),
+                                   ("Rotate 90°", lambda: self.rotate_selected(90), "R", has),
+                                   ("Delete", self.delete_selected, "Del", has)):
+            a = menu.addAction(label, cb)
+            a.setShortcut(QKeySequence(key))          # shown as a hint: the canvas reads the keys
+            a.setEnabled(on)
+        return menu
+
+    def context_actions(self) -> list[str]:
+        """The right-click menu's entries."""
+        menu = self._build_context_menu()
+        names = [a.text() for a in menu.actions()]
+        menu.deleteLater()
+        return names
+
+    def import_export_actions(self) -> list[str]:
+        return [a.text() for a in self._io_menu.actions() if not a.isSeparator()]
+
+    def side_tab_names(self) -> list[str]:
+        """The side tabs shown (Ink settings only in Advanced)."""
+        return [self.side_tabs.tabText(i) for i in range(self.side_tabs.count()) if self.side_tabs.isTabVisible(i)]
+
+    def guide_text(self) -> str:
+        return self.guide.text()
+
     def copy_selected(self):
         if self._items():
             self._clipboard = ed.copy_items(self.design, self._items())
@@ -1235,9 +1315,11 @@ class PcbEditor(QWidget):
         if len(self._items()) > 1:
             self.prop_box.setTitle(f"Selected: {len(self._items())} items")
             row = QHBoxLayout()
-            for label, cb in (("⟲ 90°", lambda: self.rotate_selected(90)), ("⟳ 90°", lambda: self.rotate_selected(-90)),
-                              ("Copy", self.copy_selected), ("Delete", self.delete_selected)):
+            for label, cb, tip in (("Rotate 90°", lambda: self.rotate_selected(90), "Rotate 90° (R; Shift+R back)"),
+                                   ("Duplicate", self.duplicate_selected, "Copy and paste them (Ctrl+D)"),
+                                   ("Delete", self.delete_selected, "Remove them (Delete)")):
                 b = QPushButton(label)
+                b.setToolTip(tip)
                 b.clicked.connect(cb)
                 row.addWidget(b)
             holder = QWidget()
@@ -1252,12 +1334,13 @@ class PcbEditor(QWidget):
         cx, cy = ed.centre(d, self._sel)
         self.prop_form.addRow("Position", QLabel(f"X {cx:.1f}  Y {cy:.1f} mm"))
         row = QHBoxLayout()
-        for label, ang in (("⟲ 90°", 90), ("⟳ 90°", -90)):
-            b = QPushButton(label)
-            b.clicked.connect(lambda _=False, a=ang: self.rotate_selected(a))
-            b.setEnabled(kind != "hole")
-            row.addWidget(b)
+        b = QPushButton("Rotate 90°")
+        b.setToolTip("Rotate 90° (R; Shift+R back)")
+        b.clicked.connect(lambda: self.rotate_selected(90))
+        b.setEnabled(kind != "hole")
+        row.addWidget(b)
         b = QPushButton("Delete")
+        b.setToolTip("Remove it (Delete)")
         b.clicked.connect(self.delete_selected)
         row.addWidget(b)
         holder = QWidget()
@@ -1688,6 +1771,7 @@ class PcbEditor(QWidget):
                          (self.d_wait, cfg.layer_wait_s), (self.d_bridge_n, cfg.bridge_layers),
                          (self.d_bridge_m, cfg.bridge_margin_mm)):
             put(w, value)
+        self._carbon_choice = cfg.substrate_conductive
         self.d_covers.blockSignals(True)
         self.d_covers.setCurrentIndex(max(self.d_covers.findData(cfg.insulation_coverage), 0))
         self.d_covers.blockSignals(False)
@@ -1698,8 +1782,16 @@ class PcbEditor(QWidget):
         self._diw_states()
         self._run_drc()
 
-    def _request_slice(self):
+    def request_slice(self):
+        """The bar's Slice, in the Board workspace: slice the fibre and the ink."""
         self.slice_requested.emit(self.design, self.diw_config(), self.print_mode())
+
+
+def _slice_hint() -> QLabel:
+    lbl = QLabel("Slice in the bar (F5) makes the toolpaths and opens them in Preview.")
+    lbl.setObjectName("hint")
+    lbl.setWordWrap(True)
+    return lbl
 
 
 def _next_ref(ref: str) -> str:

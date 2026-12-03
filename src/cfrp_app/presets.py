@@ -8,6 +8,11 @@ resin and the Machine (remake plan task 2.3). No Qt.
   (`~/.cfrp_slicer/profiles/<kind>/<name>.json`, or `$CFRP_PROFILE_DIR`),
   so profiles saved by older versions show up as user presets. A copy
   records the preset it came from under ``_parent``.
+- **The user's part presets are the Library's saved parts** (controls audit
+  C5, decision D2): one list of saved parts. They are `.cfrpproj` files in
+  the parts folder (`cfrp_core.library.parts_dir`), so they keep a drawn
+  outline and the STL file too. Part presets an older version saved as JSON
+  move there the first time the list is read.
 
 Values are stored as parameter files store them (`schema.to_param`), by
 setting key. A preset holds only its kind's keys, so a machine preset never
@@ -23,7 +28,9 @@ from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
 
+from cfrp_core import library
 from cfrp_core.profiles import KINDS as PROFILE_KINDS
+from cfrp_core.project import SUFFIX as PROJECT_SUFFIX
 
 from . import schema
 
@@ -36,6 +43,9 @@ _MACHINE = tuple(PROFILE_KINDS["machine"])
 _PART = tuple(s.key for s in schema.SETTINGS
               if s.key not in _MATERIAL and s.key not in _MACHINE and s.kind not in ("file", "outline"))
 KEYS: dict[str, tuple[str, ...]] = {"part": _PART, "material": _MATERIAL, "machine": _MACHINE}
+# A saved part also keeps its STL file and drawn outline (not compared for "modified").
+_PART_FILES = tuple(s.key for s in schema.SETTINGS
+                    if s.kind in ("file", "outline") and s.key not in _MATERIAL and s.key not in _MACHINE)
 
 PARENT = "_parent"
 
@@ -79,6 +89,29 @@ def _keep(kind: str, values: dict) -> dict:
     return {k: values[k] for k in KEYS[kind] if k in values}
 
 
+def _parts_dir(root=None) -> Path:
+    """Where the user's part presets live: the Library's parts folder (or
+    `<root>/part` when a root is given, as for the other kinds)."""
+    return user_dir("part", root) if root else library.parts_dir()
+
+
+def _part_values(params: dict) -> dict:
+    return dict(_keep("part", params), **{k: params[k] for k in _PART_FILES if k in params})
+
+
+def _move_old_part_presets(root=None) -> None:
+    """Part presets saved as JSON by older versions become saved parts."""
+    old = user_dir("part", root)
+    for f in sorted(old.glob("*.json")) if old.is_dir() else []:
+        try:
+            data = json.loads(f.read_text(encoding="utf-8"))
+            data.pop(PARENT, None)
+            library.save_part(f.stem, data, root=_parts_dir(root))
+        except (OSError, ValueError):
+            continue                       # a broken file stays where it is
+        f.unlink()
+
+
 def bundled(kind: str) -> list[Preset]:
     _check_kind(kind)
     folder = _bundled_dir(kind)
@@ -91,6 +124,10 @@ def bundled(kind: str) -> list[Preset]:
 
 
 def user(kind: str, root=None) -> list[Preset]:
+    if kind == "part":
+        _move_old_part_presets(root)
+        return [Preset("part", Path(i.path).stem, _part_values(i.params))
+                for i in library.my_parts(_parts_dir(root))]
     folder = user_dir(kind, root)
     out = []
     for f in sorted(folder.glob("*.json")) if folder.is_dir() else []:
@@ -140,6 +177,10 @@ def save_copy(kind: str, name: str, values: dict, parent: str = "", root=None) -
     keep = _keep(kind, values)
     if not keep:
         raise ValueError(f"Nothing to save: no {LABELS[kind].lower()} settings given.")
+    if kind == "part":
+        keep = _part_values(values)
+        library.save_part(name, keep, root=_parts_dir(root))
+        return Preset(kind, name, keep, parent=parent)
     path = user_dir(kind, root) / f"{name}.json"
     path.parent.mkdir(parents=True, exist_ok=True)
     data = dict(keep, **({PARENT: parent} if parent else {}))
@@ -150,6 +191,9 @@ def save_copy(kind: str, name: str, values: dict, parent: str = "", root=None) -
 def delete(kind: str, name: str, root=None) -> None:
     if is_bundled_name(kind, name):
         raise ValueError(f"{name!r} is a built-in preset and cannot be deleted.")
+    if kind == "part":
+        (_parts_dir(root) / f"{_clean_name(name)}{PROJECT_SUFFIX}").unlink(missing_ok=True)
+        return
     path = user_dir(kind, root) / f"{_clean_name(name)}.json"
     if path.is_file():
         path.unlink()

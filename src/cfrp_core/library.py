@@ -3,7 +3,9 @@
     specimen     a test specimen template (cfrp_core.specimens): add to a bed
     calibration  a calibration coupon (cfrp_core.calibration): write G-code
     sample       a sample part: a few part settings over the defaults: load
-    mine         a part the user saved (a .cfrpproj in the parts folder): load
+    kit          a set of matching parts written as projects (the wind turbine kit)
+    mine         a part the user saved (a .cfrpproj in the parts folder): load.
+                 The Part preset combo lists the same parts (cfrp_app.presets)
 
 UI-free: the GUI lists `catalogue()` and acts on an item's `kind`. User
 parts live in `~/.cfrp_slicer/parts/` (or `$CFRP_PARTS_DIR`).
@@ -20,7 +22,7 @@ from .profiles import KINDS
 from .project import SUFFIX, load_project, save_project
 
 CATEGORIES = {"specimen": "Test specimens", "calibration": "Calibration coupons", "sample": "Sample parts",
-              "mine": "My parts"}
+              "kit": "Kits", "mine": "My parts"}
 
 # Settings a part never carries: they belong to the machine and the fibre /
 # resin profiles, so loading a part keeps the ones in use.
@@ -29,7 +31,7 @@ PROFILE_KEYS = frozenset(KINDS["machine"]) | frozenset(KINDS["material"])
 
 @dataclass(frozen=True)
 class LibraryItem:
-    kind: str                     # specimen | calibration | sample | mine
+    kind: str                     # specimen | calibration | sample | kit | mine
     id: str
     title: str
     detail: str = ""              # one line under the title
@@ -111,7 +113,8 @@ def delete_part(item: LibraryItem) -> None:
     Path(item.path).unlink(missing_ok=True)
 
 
-def _mine(root=None):
+def my_parts(root=None) -> list[LibraryItem]:
+    """The parts the user saved (one list with the Part presets, controls audit D2)."""
     folder = parts_dir(root)
     if not folder.is_dir():
         return []
@@ -206,9 +209,13 @@ def catalogue(template_root=None, parts_root=None) -> list[LibraryItem]:
         items.append(LibraryItem("calibration", kind, title, detail))
     for key, title, detail, params in _SAMPLES:
         items.append(LibraryItem("sample", key, title, detail, tags=(params.get("shape", ""),), params=params))
-    items += _mine(parts_root)
+    items.append(LibraryItem("kit", "wind-turbine-kit", "Wind turbine kit",
+                             "Blade, hub disc and nose cone projects that fit together, the hub's drilling "
+                             "template and the assembly notes, from the settings in use",
+                             tags=("blade", "hub", "nose", "turbine")))
+    items += my_parts(parts_root)
     return items
 
 
-__all__ = ["CATEGORIES", "FALLBACK_THICKNESS_MM", "PROFILE_KEYS", "LibraryItem", "catalogue", "delete_part",
+__all__ = ["CATEGORIES", "FALLBACK_THICKNESS_MM", "PROFILE_KEYS", "LibraryItem", "catalogue", "delete_part", "my_parts",
            "part_params", "parts_dir", "save_part", "specimen_part", "specimen_part_note", "specimen_thickness"]

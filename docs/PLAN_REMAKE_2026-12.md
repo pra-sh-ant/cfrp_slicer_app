@@ -377,10 +377,10 @@ setting ignored and no slice error. Review with Prashant still to do.
 | 3.1 | `cfrp_app/jobs.py`: slicing in a worker process (spawn), progress messages, real cancel, errors as data | Cancel stops a long STL slice within 1 s; the UI stays responsive (test with a slow fake job) | M |
 | 3.2 | Preview header: one status (Pass / Warning / Fail), issues listed with "show on part"; stale badge when settings changed since the slice | Status shown once; clicking an issue moves the layer slider to it | M |
 | 3.3 | Preview tools: layer range slider, display toggles as toggle buttons, yarn-per-layer chart, G-code and Dashboard as side panels instead of tabs | No unlabelled toggles; chart matches `SliceResult` totals | M |
-| 3.4 | Export G-code as the primary action; report and CSV in the same menu | One export menu | S |
+| 3.4 | Export G-code as the primary action; report and CSV in the same menu | One export menu. Done as controls audit C1 | S |
 | 3.5 | Accessibility announcement when a slice finishes (Qt 6.8+ `QAccessibleAnnouncementEvent`; skipped on older Qt) | Test sees the event | XS |
 
-Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.md) reviews every clickable control; its tasks C1 to C9 extend 3.4 (C1), add C2 and C3 to phase 3, and fold the rest into 4.x, 5.x and 6.1.
+Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.md) reviews every clickable control; its tasks C1 to C9 extend 3.4 (C1), add C2 and C3 to phase 3, and fold the rest into 4.x, 5.x and 6.1. Status (its section 12): C1 to C7 and C9 done; C8 in part, the rest stays with 5.2 and 5.3b.
 
 ### Phase 4: Specimens and Calibrate
 
@@ -394,7 +394,7 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 
 | # | Task | Acceptance | Size |
 |---|---|---|---|
-| 5.1 | Split `pcb_editor.py` into `gui/board/` (canvas, palette, inspector, commands) without behaviour change | No module over 500 lines; PCB tests pass. Found in 3.3: the Board workspace needs 1611 px at its narrowest (its tool row is one line, 1037 px); make it fit 1280 like Prepare and Preview | M |
+| 5.1 | Split `pcb_editor.py` into `gui/board/` (canvas, palette, inspector, commands) without behaviour change | No module over 500 lines; PCB tests pass. Found in 3.3: the Board workspace needed 1611 px at its narrowest; controls audit C7 brought it to 1167 px | M |
 | 5.2 | Board edits go through the Project history (one undo stack for the app) | Undo works across board and part edits | S |
 | 5.3a | One outline: the board reads and writes the Project's part outline and holes; Prepare and Board show the same shape | Changing a hole in Board changes the fibre slice; changing the plate size in Prepare moves the board edge | M |
 | 5.3b | Stages: the Layer Stack editor shows fibre and ink stages; choosing fibre only / structural / embedded adds or removes stages; settings shown follow the selected stage | Each of the core's four print modes reachable from the stack; the G-code equals `slice_structural_board` for the same inputs | M |
