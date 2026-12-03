@@ -33,7 +33,7 @@ def win(app, tmp_path, monkeypatch):
 
 @pytest.fixture
 def editor(app):
-    from gui.pcb_editor import PcbEditor
+    from gui.board import PcbEditor
     return PcbEditor()
 
 

@@ -142,7 +142,7 @@ class MainWindow(QMainWindow):
         splitter.setSizes([400, 1100, 240])
 
         # Top level: the fibre slicer and the structural PCB editor
-        from .pcb_editor import PcbEditor
+        from .board import PcbEditor
         self._editor = PcbEditor()
         self._editor.slice_requested.connect(self._slice_board)
         self._editor.design_changed.connect(self._board_changed)

@@ -176,6 +176,11 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- The board editor is the `gui/board/` package (remake plan task 5.1):
+  `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
+  `palette`, `inspector`, `commands`, `render`, `files` and `common`, none
+  over 500 lines. `PcbEditor` gets the moved methods, unchanged, from
+  mixins; import it from `gui.board`. Screenshots are pixel-identical.
 - `cfrp_core.specimens.layout.DoesNotFit` (a ValueError with the counts,
   same message as before) and `fitting_job()` (the job cut down to what
   the bed holds); `MAP_LINE` / `MAP_GUIDE` name the map's two colours so

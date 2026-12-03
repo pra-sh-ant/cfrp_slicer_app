@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phases 5 and 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 in progress (5.1 done 2026-12-04); phase 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -271,7 +271,7 @@ names exist on the Library; extend them to every control.
 
 | Area | Finding | Plan |
 |---|---|---|
-| `gui/pcb_editor.py` | 1,701 lines: canvas, palette, inspector, actions and file I/O in one module | `gui/board/` package (phase 5) |
+| `gui/pcb_editor.py` | 1,701 lines: canvas, palette, inspector, actions and file I/O in one module | `gui/board/` package (phase 5; done in 5.1) |
 | `gui/controls_panel.py` | 1,149 lines, 92 rows placed by hand; defaults set in three places | Schema-built panel (phase 2) |
 | `gui/main_window.py` | 751 lines: shell, menus, project I/O, undo, slicing | Shell + `cfrp_app` services (phases 1, 3) |
 | `legacy.py` flat keys | Every setting has a flat GUI key and a nested config path | Schema binds to config paths; legacy only for old files |
@@ -401,6 +401,8 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 | # | Task | Acceptance | Size |
 |---|---|---|---|
 | 5.1 | Split `pcb_editor.py` into `gui/board/` (canvas, palette, inspector, commands) without behaviour change | No module over 500 lines; PCB tests pass. Found in 3.3: the Board workspace needed 1611 px at its narrowest; controls audit C7 brought it to 1167 px | M |
+
+5.1 done 2026-12-04. `gui/pcb_editor.py` (1,804 lines) is the `gui/board/` package: `editor` (the widget, its layout and state, 389 lines), `canvas`, `palette` (Easy mode and the parts list), `inspector` (Selected and Ink settings), `commands` (editing), `render` (drawing and checks), `files` and `common`; the largest is 448 lines. The methods moved unchanged into mixins of `PcbEditor`; screenshots of every workspace are pixel-identical to before.
 | 5.2 | Board edits go through the Project history (one undo stack for the app) | Undo works across board and part edits | S |
 | 5.3a | One outline: the board reads and writes the Project's part outline and holes; Prepare and Board show the same shape | Changing a hole in Board changes the fibre slice; changing the plate size in Prepare moves the board edge | M |
 | 5.3b | Stages: the Layer Stack editor shows fibre and ink stages; choosing fibre only / structural / embedded adds or removes stages; settings shown follow the selected stage | Each of the core's four print modes reachable from the stack; the G-code equals `slice_structural_board` for the same inputs | M |

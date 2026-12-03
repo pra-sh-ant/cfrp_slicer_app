@@ -65,7 +65,7 @@ src/cfrp_core/            UI-free slicing library (no Qt or other UI imports)
   board.py                slice_structural_board: fibre laminate + DIW on top
 gui/                      PySide6 app: controls_panel (greyed settings), results_panel
                           (issues, dashboard, G-code), viewer_gl + toolpath_mesh +
-                          range_slider (shaded tube viewer), pcb_editor (structural PCB),
+                          range_slider (shaded tube viewer), board/ (structural PCB editor),
                           specimens_dialog (Test Specimens tab: SpecimenForm + BedPreview;
                           the same form as a dialog), library_panel (Library tab)
 tests/                    pytest + hypothesis; tests/golden = characterization data

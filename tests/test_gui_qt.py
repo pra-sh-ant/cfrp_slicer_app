@@ -208,7 +208,7 @@ def test_worker_prepares_the_view_off_the_ui_thread(app):
 
 @pytest.fixture
 def editor(app):
-    from gui.pcb_editor import PcbEditor
+    from gui.board import PcbEditor
     return PcbEditor()
 
 
