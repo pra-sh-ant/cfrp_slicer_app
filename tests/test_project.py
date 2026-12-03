@@ -270,3 +270,12 @@ def test_join_makes_a_following_change_part_of_its_step():
     assert not h.replaying
     h.join(Step("gone"), Step("orphan"))                      # a step no longer kept: recorded on its own
     assert h.undo_label == "orphan"
+
+
+# --- remake plan task 5.3b: the stage stack without a Project (the GUI's Layer Stack) -------
+@pytest.mark.parametrize("mode", ["fibre", "structural", "electronics", "embedded"])
+def test_build_stages_is_the_projects_stack(mode):
+    from cfrp_app.project import build_stages
+    p = Project({"layers": 6}, board=example_board(), diw=DiwConfig(), print_mode=mode)
+    assert build_stages(mode, 6, example_board(), DiwConfig()) == p.stack()
+    assert build_stages(mode, 6, None, DiwConfig()) == (Stage("Laminate", "fibre", 6, "laminate"),)   # no board

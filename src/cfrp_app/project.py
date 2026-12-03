@@ -51,6 +51,43 @@ class Stage:
     kind: str = ""        # ink: dielectric / conductor / encapsulation; fibre: laminate
 
 
+def build_stages(mode: str, layers, board: BoardDesign | None, diw: DiwConfig | None) -> tuple[Stage, ...]:
+    """The stages of a build, bottom first: what `mode` prints with `layers`
+    fibre layers and `board`'s ink (remake plan section 4a; the Layer Stack
+    editor lists them, task 5.3b). Without a board the build is fibre only,
+    whatever the print mode says."""
+    layers = max(1, int(layers or 1))
+    diw = diw or DiwConfig()
+    laminate = Stage("Laminate", "fibre", layers, "laminate")
+    if board is None or mode == "fibre":
+        return (laminate,)
+    ink = _ink_stages(board, diw, mode)
+    if mode == "electronics":
+        return ink
+    if mode == "structural":
+        return (laminate, *ink)
+    # embedded: as cfrp_core.board._embedded splits the layers
+    k = int(diw.embed_after_layer) or layers // 2
+    k = min(max(1, k), max(1, layers - 1))
+    return (Stage("Lower laminate", "fibre", k, "laminate"), *ink,
+            Stage("Upper laminate", "fibre", max(0, layers - k), "laminate"))
+
+
+def _ink_stages(board: BoardDesign, diw: DiwConfig, mode: str) -> tuple[Stage, ...]:
+    if mode == "embedded" and not diw.encapsulate:
+        diw = diw.model_copy(update=dict(encapsulate=True))        # the core turns covering on for embedded builds
+    out: list[Stage] = []
+    for s in layer_stack(board, diw):
+        name = _INK_NAMES.get(s.kind, s.kind)
+        if s.kind == "conductor" and getattr(s, "level", 1) == 2:
+            name = "Wires (level 2)"
+        if out and out[-1].name == name:
+            out[-1] = Stage(name, "ink", out[-1].layers + 1, s.kind)
+        else:
+            out.append(Stage(name, "ink", 1, s.kind))
+    return tuple(out)
+
+
 class Project:
     def __init__(self, params: dict | None = None, board: BoardDesign | None = None, diw: DiwConfig | None = None,
                  print_mode: str = "fibre", specimen_job: dict | None = None, path: Path | None = None):
@@ -169,38 +206,8 @@ class Project:
 
     # --- the build stack --------------------------------------------------------
     def stack(self) -> tuple[Stage, ...]:
-        """The stages of the build, bottom first. Without a board the build
-        is fibre only, whatever the print mode says."""
-        layers = max(1, int(self.params.get("layers") or 1))
-        laminate = Stage("Laminate", "fibre", layers, "laminate")
-        if self.board is None or self.print_mode == "fibre":
-            return (laminate,)
-        ink = self._ink_stages()
-        if self.print_mode == "electronics":
-            return ink
-        if self.print_mode == "structural":
-            return (laminate, *ink)
-        # embedded: as cfrp_core.board._embedded splits the layers
-        k = int((self.diw or DiwConfig()).embed_after_layer) or layers // 2
-        k = min(max(1, k), max(1, layers - 1))
-        return (Stage("Lower laminate", "fibre", k, "laminate"), *ink,
-                Stage("Upper laminate", "fibre", max(0, layers - k), "laminate"))
-
-    def _ink_stages(self) -> tuple[Stage, ...]:
-        specs = layer_stack(self.board, self.diw or DiwConfig())
-        if self.print_mode == "embedded" and not (self.diw or DiwConfig()).encapsulate:
-            # the core turns covering on for embedded builds
-            specs = layer_stack(self.board, (self.diw or DiwConfig()).model_copy(update=dict(encapsulate=True)))
-        out: list[Stage] = []
-        for s in specs:
-            name = _INK_NAMES.get(s.kind, s.kind)
-            if s.kind == "conductor" and getattr(s, "level", 1) == 2:
-                name = "Wires (level 2)"
-            if out and out[-1].name == name:
-                out[-1] = Stage(name, "ink", out[-1].layers + 1, s.kind)
-            else:
-                out.append(Stage(name, "ink", 1, s.kind))
-        return tuple(out)
+        """The stages of the build, bottom first (`build_stages`)."""
+        return build_stages(self.print_mode, self.params.get("layers"), self.board, self.diw)
 
     # --- configs for the core ---------------------------------------------------
     def machine(self) -> MachineProfile:
@@ -240,4 +247,4 @@ class Project:
             raise KeyError(f"Unknown setting {key!r}")
 
 
-__all__ = ["EXTRA_KEYS", "PROCESSES", "Project", "Stage"]
+__all__ = ["EXTRA_KEYS", "PROCESSES", "Project", "Stage", "build_stages"]

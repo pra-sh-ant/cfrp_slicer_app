@@ -963,6 +963,55 @@ def test_the_board_and_the_part_are_one_outline(win):
     assert panel.setting("shape") == "Custom Outline" and len(ed.design.holes) == 1
 
 
+
+def test_the_layer_stack_shows_the_builds_stages_in_every_mode(win):
+    """Remake plan task 5.3b: the four print modes from the Layer Stack; fibre and ink stages
+    listed (marked by process in words); a stage opens its settings."""
+    from cfrp_app.project import build_stages
+    win._editor.load_example()
+    win.set_setting("layers", 4)
+    box = win._build
+    assert box.modes() == ["structural", "fibre", "electronics", "embedded"]     # as Board lists them
+    for mode in box.modes():
+        box.set_mode(mode)
+        assert win._editor.print_mode() == mode
+        want = build_stages(mode, win._controls.get_params()["layers"], win._editor.design, win._editor.diw_config())
+        assert box.stage_texts() == [box.text_for(s) for s in reversed(want)]       # top of the build first
+        assert all(("Fibre" in t) != ("Ink" in t) for t in box.stage_texts())
+    win.set_setting("layers", 1)                              # the core refuses embedded on 1 layer: so does the stack
+    assert "at least 2 fibre layers" in box.note.text() and not any(" 0 layers" in t for t in box.stage_texts())
+    win._editor.set_print_mode("fibre")                       # Board's own box: the stack follows
+    assert box.mode() == "fibre" and len(box.stage_texts()) == 1
+    box.set_mode("structural")
+    box.pick(0)                                               # the top stage is ink: Board, its layers
+    assert win.workspace() == "board" and win._editor.side_tabs.tabText(win._editor.side_tabs.currentIndex()) == "Layers"
+    box.pick(len(box.stage_texts()) - 1)                      # the laminate: Prepare, the settings
+    assert win.workspace() == "prepare" and win._left.currentWidget() is win._controls
+
+
+def test_slice_from_prepare_prints_the_build_chosen_in_the_stack(win, monkeypatch):
+    """Remake plan task 5.3b: the G-code equals slice_structural_board for the same inputs."""
+    from cfrp_core import from_legacy_dict
+    from cfrp_core.board import slice_structural_board
+    from gui.slice_task import run
+    win._editor.load_example()
+    win._build.set_mode("structural")
+    sent = []
+    monkeypatch.setattr(win._runner, "start_job", lambda payload: sent.append(payload))
+    win.show_workspace("prepare")
+    win.slice_now()
+    payload = sent[-1]
+    assert payload["board"] is not None and payload["board"][2] == "structural"
+    got = run(payload, lambda *_: None)
+    params = win._controls.get_params()
+    want = slice_structural_board(win._editor.design, from_legacy_dict(params, layup=win._controls.get_layup()),
+                                  win._editor.diw_config(), win._machine, mode="structural")
+    assert got.gcode == want.gcode and got.diw is not None
+    win._build.set_mode("fibre")
+    win.slice_now()
+    assert sent[-1]["board"] is None                          # fibre only: the part alone, as before
+
+
 # --- settings pane from the schema (remake plan task 2.2) ------------------------
 def _listed(panel):
     return [k for k in panel.setting_keys() if panel.row_shown(k)]

@@ -129,6 +129,9 @@ class MainWindow(QMainWindow):
         splitter.addWidget(self._results)
         from .fibre_stack import LayerStackPanel
         self._stack = LayerStackPanel(self._controls)
+        from .build_stack import BuildStackBox
+        self._build = BuildStackBox()          # what to print and its stages (remake plan task 5.3b)
+        self._stack.body.layout().insertWidget(0, self._build)
         stack_open = self._settings.value("view/layerStackOpen", None)
         self._stack.set_open(bool(self._stack.groups()) if stack_open is None
                              else str(stack_open).lower() in ("true", "1"))
@@ -162,6 +165,14 @@ class MainWindow(QMainWindow):
         self._controls.open_editor_requested.connect(self._show_editor)
         self._board = None            # (BoardDesign, DiwConfig) while a PCB is being sliced
         self._start_board_on_part()
+        # The build (task 5.3b): one print mode for the app, its stages in the Layer Stack.
+        self._build.show_mode(self._editor.print_mode())
+        self._build.mode_chosen.connect(self._editor.set_print_mode)
+        self._editor.mode_changed.connect(self._build_mode_changed)
+        self._build.stage_picked.connect(self._open_stage)
+        self._controls.params_changed.connect(self._refresh_build)
+        self._editor.design_changed.connect(lambda _d: self._refresh_build())
+        self._refresh_build()
         self._specimen_job = None     # last Test Specimens job (SpecimenJob), saved in the project
         from .specimens_dialog import SpecimensPage
         self._specimens = SpecimensPage(self._specimen_base, self._controls.get_machine)
@@ -361,7 +372,7 @@ class MainWindow(QMainWindow):
         self._status_lbl.setText("Slicing…")
         self._set_slicing(True)
 
-        board = self._board if params.get("shape") == "Custom Outline" else None
+        board = self._board_job(params)
         machine = self._controls.get_machine()
         if machine != self._machine:
             self._machine = machine
@@ -413,6 +424,58 @@ class MainWindow(QMainWindow):
     def _board_changed(self, design):
         if self._board is not None:
             self._board = (design, self._editor.diw_config(), self._editor.print_mode())
+
+    # --- the build (remake plan task 5.3b) ------------------------------------------------
+    def _ink_board(self, params):
+        """The board whose ink the build prints: one with a circuit on a flat
+        part (its edge is the part's); else None, and the build is fibre only."""
+        from cfrp_app.outline_link import board_for_part
+        design = self._editor.design
+        if not (design.pads or design.traces or design.zones):
+            return None
+        try:
+            return design if board_for_part(params, design) is not None else None
+        except ValueError:
+            return None
+
+    def _board_job(self, params):
+        """What Slice sends with the part: (board, ink settings, print mode), or None for the part alone."""
+        mode = self._editor.print_mode()
+        if self._board is not None and params.get("shape") == "Custom Outline":
+            return (self._editor.design, self._editor.diw_config(), mode)      # a board sliced from Board
+        if mode == "fibre" or self._ink_board(params) is None:
+            return None
+        return (self._editor.design, self._editor.diw_config(), mode)
+
+    def _refresh_build(self):
+        from cfrp_app.project import build_stages
+        mode = self._editor.print_mode()
+        try:
+            params = self._controls.get_params()
+        except ValueError:
+            return                                   # a setting being typed: the next change refreshes
+        board = self._ink_board(params)
+        stages = build_stages(mode, params.get("layers"), board, self._editor.diw_config() if board else None)
+        note = ""
+        if mode != "fibre" and board is None:
+            note = "Fibre only: draw a circuit in Board, on a flat part, to print ink."
+        elif mode == "embedded" and int(params.get("layers") or 1) < 2:      # as cfrp_core.board._embedded says
+            note = "Embedded needs at least 2 fibre layers (some below the ink, some above): raise Total Layers."
+            stages = tuple(s for s in stages if s.layers > 0)
+        self._build.show_stages(stages, note)
+
+    def _build_mode_changed(self, mode: str):
+        self._build.show_mode(mode)
+        self._refresh_build()
+
+    def _open_stage(self, stage):
+        """A stage picked in the build: show where its settings are."""
+        if stage.process == "ink":
+            self.show_workspace("board")
+            self._editor.side_tabs.setCurrentWidget(self._editor.layers_tab)
+        else:
+            self.show_workspace("prepare")
+            self._left.setCurrentWidget(self._controls)
 
     # --- one outline (remake plan task 5.3a) ---------------------------------------------
     def _start_board_on_part(self):
@@ -920,6 +983,8 @@ class MainWindow(QMainWindow):
         self._pages.setCurrentWidget(page)
         self._bar.set_current(key)
         self._update_primary()
+        if key == "prepare":
+            self._refresh_build()
 
     def _fit_stack(self, folded: bool) -> None:
         """Give the 3D view the room the Layer Stack frees when folded (and

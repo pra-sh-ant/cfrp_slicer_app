@@ -62,6 +62,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
 
     slice_requested = Signal(object, object, str)
     design_changed = Signal(object)
+    mode_changed = Signal(str)         # the print mode (both boxes are one setting)
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -236,6 +237,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         self.mode_cb.currentIndexChanged.connect(lambda i: self.adv_mode_cb.setCurrentIndex(i))
         self.adv_mode_cb.currentIndexChanged.connect(lambda i: self.mode_cb.setCurrentIndex(i))
         self.mode_cb.currentIndexChanged.connect(self._diw_states)
+        self.mode_cb.currentIndexChanged.connect(lambda _i: self.mode_changed.emit(self.mode_cb.currentData()))
         self.set_advanced(False)
         self.redraw()
         self._show_props()

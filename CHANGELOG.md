@@ -31,6 +31,16 @@ outputs identical are listed under "Internal".
   the board alone. Each edit and the change it causes in the other view
   are one undo step. Board no longer opens on the example circuit
   (**Example** loads it).
+- The build in the Layer Stack: a **Build** box at its top chooses what to
+  print (Structural, Fibre only, Electronics only, Embedded; the same
+  choice as Board's print mode) and lists the stages that makes, top
+  first, each marked Fibre or Ink (for example "Ink · Wires · 1 layer").
+  Clicking an ink stage opens Board on its Layers tab; a fibre stage opens
+  the settings in Prepare. Slice in Prepare now prints the chosen build:
+  a part with a circuit drawn in Board prints the fibre and the ink, as
+  Slice in Board does. Fibre only, or a board without pads, wires or
+  zones, slices the part alone as before; the box says so. Embedded on
+  fewer than 2 fibre layers says to raise Total Layers.
 
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
@@ -202,6 +212,9 @@ outputs identical are listed under "Internal".
   and redo run; `History.top`. `ControlsPanel.take_linked`,
   `apply_part_outline` and `step_recorded`; `PcbEditor.board_step` and
   `show_board_size` (task 5.3a).
+- `cfrp_app.project.build_stages(mode, layers, board, diw)`: a build's
+  stages, bottom first (`Project.stack` uses it). `gui/build_stack.py`
+  (`BuildStackBox`) shows them; `PcbEditor.mode_changed` (task 5.3b).
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none
