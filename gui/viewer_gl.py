@@ -105,7 +105,7 @@ if _HAS_GL:
 
     class ToolpathItem(GLGraphicsItem):
         """Tube mesh with per-vertex colour, drawn over point index ranges:
-        `ghost` dimmed, `active` in full colour."""
+        `ghost` dimmed, `active` in full colour, `hidden` ranges left out."""
 
         def __init__(self, alpha=1.0):
             super().__init__()
@@ -118,6 +118,7 @@ if _HAS_GL:
             self.mesh = None
             self.active = (0, 0)
             self.ghost = (0, 0)
+            self.hidden = ()
             self.failed = None
 
         def set_mesh(self, mesh: tm.TubeMesh, colors: np.ndarray):
@@ -132,8 +133,8 @@ if _HAS_GL:
             self._dirty.add("col")
             self.update()
 
-        def set_ranges(self, active, ghost=(0, 0)):
-            self.active, self.ghost = active, ghost
+        def set_ranges(self, active, ghost=(0, 0), hidden=()):
+            self.active, self.ghost, self.hidden = active, ghost, tuple(hidden)
             self.update()
 
         def _upload(self):
@@ -182,13 +183,14 @@ if _HAS_GL:
                 GL.glUniform1f(GL.glGetUniformLocation(program, "u_alpha"), self.alpha)
                 u_dim = GL.glGetUniformLocation(program, "u_dim")
                 self._bufs["idx"].bind()
-                for (a, b), dim in ((self.ghost, 0.32), (self.active, 1.0)):
-                    first, count = self.mesh.face_range(a, b)
-                    if count <= 0:
-                        continue
-                    GL.glUniform1f(u_dim, dim)
-                    GL.glDrawElements(GL.GL_TRIANGLES, count * 3, GL.GL_UNSIGNED_INT,
-                                      ctypes.c_void_p(first * 3 * 4))
+                for span, dim in ((self.ghost, 0.32), (self.active, 1.0)):
+                    for a, b in tm.cut_ranges(span, self.hidden):
+                        first, count = self.mesh.face_range(a, b)
+                        if count <= 0:
+                            continue
+                        GL.glUniform1f(u_dim, dim)
+                        GL.glDrawElements(GL.GL_TRIANGLES, count * 3, GL.GL_UNSIGNED_INT,
+                                          ctypes.c_void_p(first * 3 * 4))
                 self._bufs["idx"].release()
             for loc in locs:
                 GL.glDisableVertexAttribArray(loc)
@@ -333,6 +335,7 @@ class ViewerGL(QWidget):
         self._cum_t = None
         self._cursor = 0
         self._playing = False
+        self._hidden: list[tuple[int, int]] = []       # point ranges a build filter leaves out (task 5.3c)
 
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
@@ -425,6 +428,16 @@ class ViewerGL(QWidget):
         self.cavities_chk.toggled.connect(self._show_problems)
         self.cavities_chk.setVisible(False)
         show.addWidget(self.cavities_chk)
+        # A build of fibre and ink (remake plan task 5.3c): show all of it, one process or one stage.
+        self._build_lbl = QLabel("Build:")
+        self.build_cb = QComboBox()
+        self.build_cb.setToolTip("Show the whole build, the fibre or the ink only, or one stage of it")
+        self.build_cb.setAccessibleName("Part of the build shown")
+        self.build_cb.currentIndexChanged.connect(self._build_chosen)
+        self._build_lbl.setBuddy(self.build_cb)
+        for w in (self._build_lbl, self.build_cb):
+            w.setVisible(False)                         # only a build with stages has a choice
+            show.addWidget(w)
         bar.addStretch()                                # Save image… is in File > Export (C1)
         show.addStretch()
         self._bar_row, self._show_row = bar, show
@@ -606,6 +619,7 @@ class ViewerGL(QWidget):
         self._data = data
         self._update_toggles()
         self._layers = data.layer_ranges()
+        self._fill_build()
         self._layer_z = {lay: float(np.median(data.xyz[a:b, 2])) for lay, (a, b) in self._layers.items()}
         dist = np.r_[0.0, np.linalg.norm(np.diff(data.xyz, axis=0), axis=1)]
         speed = np.maximum(data.v.astype(np.float64), 0.5)
@@ -639,6 +653,7 @@ class ViewerGL(QWidget):
         self._data = None
         self._update_toggles()
         self._layers = {}
+        self._fill_build()
         for item in (self._tube, self._resin, self._lines, self._travel, self._outline_item):
             if item is not None and self._view is not None:
                 self._view.removeItem(item)
@@ -766,9 +781,9 @@ class ViewerGL(QWidget):
         self._cursor = end
         ghost = (0, a + 1) if self.ghost_chk.isChecked() and a > 0 else (0, 0)
         if self._tube is not None:
-            self._tube.set_ranges((a, end), ghost)
+            self._tube.set_ranges((a, end), ghost, self._hidden)
             if self._resin is not None:
-                self._resin.set_ranges((a, end), ghost)
+                self._resin.set_ranges((a, end), ghost, self._hidden)
             if self._tube.failed and self._lines is None:
                 self._fallback_lines()
         if self._lines is not None:
@@ -776,6 +791,8 @@ class ViewerGL(QWidget):
         if self._travel is not None:
             idx = self._travel.travel_index
             vis = (idx >= a) & (idx + 1 < end)
+            for h0, h1 in self._hidden:
+                vis &= (idx < h0) | (idx >= h1)
             self._travel.setVisible(self.travel_chk.isChecked() and vis.any())
         self._draw_outlines()
         if self._nozzle is not None and end > 0:
@@ -975,7 +992,68 @@ class ViewerGL(QWidget):
     # Camera
     # ------------------------------------------------------------------
     def show_layers(self, lo, hi=None):
-        self.range.setValues(lo, lo if hi is None else hi)
+        """Show layers lo..hi; a build filter that would hide them (or a stage chosen) gives way."""
+        hi = lo if hi is None else hi
+        kind = self.build_cb.currentData()
+        if kind is not None and kind[0] != "all":
+            pts = [r for k, r in self._layers.items() if lo <= k <= hi]
+            if kind[0] == "stage" or any(tm.cut_ranges(r, self._hidden) != [r] for r in pts):
+                self._hidden = []
+                self.build_cb.blockSignals(True)
+                self.build_cb.setCurrentIndex(0)
+                self.build_cb.blockSignals(False)
+        self.range.setValues(lo, hi)
+        self._apply_range()
+
+    # --- a build: fibre and ink stages (remake plan task 5.3c) ---------------------
+    def _fill_build(self):
+        self._hidden = []
+        self.build_cb.blockSignals(True)
+        self.build_cb.clear()
+        stages = tm.build_stages(self._data) if self._data is not None else []
+        if len(stages) > 1:
+            self.build_cb.addItem("Whole build", ("all",))
+            self.build_cb.addItem("Fibre only", ("tool", 0))
+            self.build_cb.addItem("Ink only", ("tool", 1))
+            for st in stages:
+                where = f"layer {st.first}" if st.first == st.last else f"layers {st.first}–{st.last}"
+                self.build_cb.addItem(f"{'Fibre' if st.process == 'fibre' else 'Ink'} · {st.name} · {where}",
+                                      ("stage", st.first, st.last))
+        self.build_cb.blockSignals(False)
+        for w in (self._build_lbl, self.build_cb):
+            w.setVisible(len(stages) > 1)
+
+    def _build_chosen(self, *_):
+        kind = self.build_cb.currentData()
+        if self._data is None or kind is None or not self._layers:
+            return
+        lays = sorted(self._layers)
+        if kind[0] == "stage":
+            self._hidden = []
+            self.range.setValues(kind[1], kind[2])
+        else:
+            self._hidden = tm.tool_ranges(self._data, 1 - kind[1]) if kind[0] == "tool" else []
+            self.range.setValues(lays[0], lays[-1])
+        self._apply_range()
+
+    def build_choices(self) -> list[str]:
+        return [self.build_cb.itemText(i) for i in range(self.build_cb.count())]
+
+    def build_filter(self) -> str:
+        return self.build_cb.currentText()
+
+    def set_build_filter(self, text: str) -> None:
+        """Choose a build filter by its text, as a user would."""
+        i = self.build_cb.findText(text)
+        if i < 0:
+            raise ValueError(f"No build filter {text!r}.")
+        if i == self.build_cb.currentIndex():
+            self._build_chosen()
+        else:
+            self.build_cb.setCurrentIndex(i)
+
+    def hidden_ranges(self) -> list[tuple[int, int]]:
+        return list(self._hidden)
 
     def set_view(self, name):
         if self._view is None:

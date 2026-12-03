@@ -442,3 +442,65 @@ def nearest_point(screen_xy: np.ndarray, click, max_px=12.0, candidates=None):
     if d[k] > max_px:
         return None
     return int(candidates[k]) if candidates is not None else k
+
+
+# --- a build in Preview (remake plan task 5.3c) ------------------------------------
+def cut_ranges(span, hidden) -> list[tuple[int, int]]:
+    """The point range `span` (a, b) without the `hidden` ranges, as the pieces left."""
+    out, a, b = [], int(span[0]), int(span[1])
+    for h0, h1 in sorted(hidden):
+        if h1 <= a or h0 >= b:
+            continue
+        if h0 > a:
+            out.append((a, h0))
+        a = max(a, h1)
+    if a < b:
+        out.append((a, b))
+    return out
+
+
+def tool_ranges(data: ToolpathData, tool: int) -> list[tuple[int, int]]:
+    """The point ranges printed by one head (0 fibre, 1 ink)."""
+    on = np.r_[False, data.tool == tool, False]
+    edges = np.flatnonzero(np.diff(on.astype(np.int8)))
+    return [(int(a), int(b)) for a, b in zip(edges[0::2], edges[1::2], strict=True)]
+
+
+@dataclass(frozen=True)
+class BuildStage:
+    process: str                  # "fibre" or "ink"
+    name: str                     # Laminate, Insulation, Wires, Cover, Bridges...
+    first: int                    # first and last layer (the build's numbering)
+    last: int
+
+
+_INK_FEATURES = {FEATURE_INDEX[k]: k for k in ("conductor", "dielectric", "encapsulation", "crossover")}
+
+
+def build_stages(data: ToolpathData) -> list[BuildStage]:
+    """The stages of a drawn build, bottom first: runs of layers printed by
+    one head, ink split by what each layer prints (its most common ink)."""
+    from cfrp_app.project import INK_NAMES
+    runs: list[list] = []                          # [process, key, first, last]
+    for lay, (a, b) in sorted(data.layer_ranges().items()):
+        if (data.tool[a:b] != 0).any():
+            feats = data.feature[a:b][~data.breaks[a:b]]
+            known = [_INK_FEATURES[f] for f in feats.tolist() if f in _INK_FEATURES]
+            key = max(set(known), key=known.count) if known else "ink"
+            proc = "ink"
+        else:
+            proc, key = "fibre", "fibre"
+        if runs and runs[-1][0] == proc and runs[-1][1] == key:
+            runs[-1][3] = lay
+        else:
+            runs.append([proc, key, lay, lay])
+    fibre_runs = [r for r in runs if r[0] == "fibre"]
+    out = []
+    for proc, key, first, last in runs:
+        if proc == "fibre":
+            name = "Laminate" if len(fibre_runs) == 1 else ("Lower laminate" if first == fibre_runs[0][2]
+                                                             else "Upper laminate")
+        else:
+            name = INK_NAMES.get(key, "Ink")
+        out.append(BuildStage(proc, name, first, last))
+    return out

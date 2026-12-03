@@ -39,7 +39,8 @@ PROCESSES = ("fibre", "ink")
 # Settings a project may hold beyond the schema's rows (outline data, old keys).
 EXTRA_KEYS = frozenset({"custom_holes", "hole_ring_counts", "first_layer_solid"})
 
-_INK_NAMES = {"dielectric": "Insulation", "conductor": "Wires", "encapsulation": "Cover"}
+# Ink stage names (the Layer Stack, Preview); crossover bridges are printed insulation.
+INK_NAMES = {"dielectric": "Insulation", "conductor": "Wires", "encapsulation": "Cover", "crossover": "Bridges"}
 
 
 @dataclass(frozen=True)
@@ -78,7 +79,7 @@ def _ink_stages(board: BoardDesign, diw: DiwConfig, mode: str) -> tuple[Stage, .
         diw = diw.model_copy(update=dict(encapsulate=True))        # the core turns covering on for embedded builds
     out: list[Stage] = []
     for s in layer_stack(board, diw):
-        name = _INK_NAMES.get(s.kind, s.kind)
+        name = INK_NAMES.get(s.kind, s.kind)
         if s.kind == "conductor" and getattr(s, "level", 1) == 2:
             name = "Wires (level 2)"
         if out and out[-1].name == name:

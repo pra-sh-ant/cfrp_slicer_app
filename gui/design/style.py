@@ -161,6 +161,8 @@ QLabel#chartTitle {{ font-weight: bold; color: {t.text_strong}; }}
 QLabel#settingLabel[modified="true"] {{ color: {t.info}; font-weight: bold; }}
 QLabel#levelBadge {{ color: {t.text_muted}; font-size: {small}px; border: 1px solid {t.border};
                      border-radius: 3px; }}
+QLabel#processTag {{ color: {t.text}; font-size: {small}px; border: 1px solid {t.border_control};
+                     border-radius: 3px; padding: 0 3px; }}
 QToolButton#resetBtn {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
                         color: {t.info}; padding: 0; }}
 QToolButton#resetBtn:hover {{ background: {t.hover}; border-color: {t.border_control}; }}

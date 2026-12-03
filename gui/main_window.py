@@ -609,18 +609,31 @@ class MainWindow(QMainWindow):
         rank = {"Pass": 0, "Warning": 1, "Fail": 2}
         statuses = [fibre.validation["status"]] + ([diw.validation["status"]] if diw else [])
         status = max(statuses, key=rank.get)
-        upper = None
-        msgs = [m for m in fibre.validation["messages"] if not m.startswith("✅")]
+        # One issue list for the build (remake plan task 5.3c): each message with its process
+        # and the layer "Show on part" goes to (ink: the first wires layer; None: the layer it names).
+        from .results_panel import layers_in
+        rows = [(m, "Fibre", None) for m in fibre.validation["messages"] if not m.startswith("✅")]
         if diw is not None:
-            msgs += [f"DIW: {m}" for m in diw.validation["messages"] if not m.startswith("DRC passed")]
+            inked = [p["layer"] for p in diw.trajectory if p["extruding"]]
+            wires = [p["layer"] for p in diw.trajectory if p["extruding"] and p["feature"] == "conductor"]
+            at = min(wires or inked) if (wires or inked) else None
+            rows += [(m, "Ink", at) for m in diw.validation["messages"] if not m.startswith("DRC passed")]
         upper = getattr(board, "fibre_upper", None)
         if upper is not None:
-            msgs += [f"Upper laminate: {m}" for m in upper.validation["messages"] if not m.startswith("✅")]
+            base = min((p["layer"] for p in upper.trajectory), default=1) - 1    # its layers in the build
+            for m in upper.validation["messages"]:
+                if not m.startswith("✅"):
+                    named = layers_in(m)
+                    rows.append((f"Upper laminate: {m}", "Fibre", named[0] + base if named else None))
             statuses.append(upper.validation["status"])
             status = max(statuses, key=rank.get)
-        if not msgs:
-            msgs = ["✅ All checks passed."]
-        merged = dataclasses.replace(fibre, validation={"status": status, "messages": msgs}, gcode=board.gcode)
+        if diw is None:
+            rows = [(m, "", ly) for m, _, ly in rows]     # fibre alone: no marks needed
+        msgs = [m for m, _, _ in rows] or ["✅ All checks passed."]
+        validation = {"status": status, "messages": msgs}
+        if rows:
+            validation.update(process=[pr for _, pr, _ in rows], layer=[ly for _, _, ly in rows])
+        merged = dataclasses.replace(fibre, validation=validation, gcode=board.gcode)
         rows, extra = [("Print mode", board.mode)], None
         if diw is not None:
             st = diw.stats

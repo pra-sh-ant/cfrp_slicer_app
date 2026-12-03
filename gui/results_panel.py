@@ -49,6 +49,7 @@ class Issue:
     text: str
     hint: str = ""            # how to fix it (errors and warnings)
     layer: int | None = None  # the layer "Show on part" goes to
+    process: str = ""         # "Fibre" or "Ink" in a build of both (task 5.3c); empty otherwise
 
 
 class IssuesPanel(QWidget):
@@ -165,10 +166,10 @@ class IssuesPanel(QWidget):
             if w is not None:
                 w.deleteLater()
 
-    def _add(self, kind, text):
-        layers = layers_in(text) if kind in ("error", "warning", "info") else []
+    def _add(self, kind, text, process="", layer=None):
+        layers = [layer] if layer is not None else layers_in(text) if kind in ("error", "warning", "info") else []
         hint = fix_hint(text) if kind in ("error", "warning") else ""
-        issue = Issue(kind, text, hint, layers[0] if layers else None)
+        issue = Issue(kind, text, hint, layers[0] if layers else None, process)
         i = len(self._issues)
         self._issues.append(issue)
         row = QWidget()
@@ -180,6 +181,11 @@ class IssuesPanel(QWidget):
         icon.setPixmap(self.style().standardIcon(_ICON[kind]).pixmap(16, 16))
         icon.setAccessibleName(kind)
         h.addWidget(icon, 0, Qt.AlignTop)
+        if process:
+            tag = QLabel(process)                         # which head's issue, in words (task 5.3c)
+            tag.setObjectName("processTag")
+            tag.setToolTip(f"An issue of the {process.lower()} part of the build")
+            h.addWidget(tag, 0, Qt.AlignTop)
         texts = QVBoxLayout()
         texts.setSpacing(0)
         label = QLabel(text)
@@ -204,14 +210,19 @@ class IssuesPanel(QWidget):
         self._rows_lay.insertWidget(self._rows_lay.count() - 1, row)
 
     def set_result(self, validation, notes=(), info=()):
+        """`validation` may say, per message, its process ("process": "Fibre" / "Ink") and the
+        layer it is on ("layer"; None: the layer the text names), as a build's does."""
         self._clear()
         self.set_stale(False)
         status = validation.get("status", "")
         msgs = list(validation.get("messages", []))
+        procs = list(validation.get("process") or [""] * len(msgs))
+        lays = list(validation.get("layer") or [None] * len(msgs))
         kind = "error" if status == "Fail" else "warning"
-        problems = [m for m in msgs if not m.startswith("✅")]
-        for m in problems:
-            self._add(kind, m)
+        rows = [(m, pr, ly) for m, pr, ly in zip(msgs, procs, lays, strict=True) if not m.startswith("✅")]
+        problems = [m for m, _, _ in rows]
+        for m, pr, ly in rows:
+            self._add(kind, m, pr, ly)
         for m in list(notes) + list(info):
             self._add("info", m)
         if not problems:

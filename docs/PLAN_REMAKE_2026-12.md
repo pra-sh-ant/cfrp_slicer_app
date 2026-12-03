@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 in progress (5.1, 5.2, 5.3a, 5.3b and 5.3d done 2026-12-04); phase 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 in progress (5.1, 5.2, 5.3a to 5.3d done 2026-12-04); phase 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -418,6 +418,9 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 5.3d done 2026-12-04. `cfrp_core.diw.InkHead` and `DiwConfig.heads`: each head names its inks, tool command, offset, valve commands, UV cure and whether to pause for a change by hand; each ink has exactly one head. The G-code writer picks the head per layer; a change stops the ink, cures the last layer with the head that printed it, lifts 10 mm, pauses and selects the new head, and the moves after it carry the new offset. No heads (the default), or one head equal to the flat settings, writes the same G-code as before: 256 option combinations checked against the previous writer, besides the DIW tests (the goldens have no ink case). Board keeps a project's heads but cannot edit them yet; the one-head fields are greyed out with the reason. Left for later: a head editor in Ink settings, and the Ink preset picker (audit C8).
 
 | 5.3c | Preview of a build: filter by process and stage; one issues list with fibre checks and DRC, each marked | An ink short and a fibre bend issue both listed and both shown on the part | S |
+
+5.3c done 2026-12-04. The issue list of a build marks each issue Fibre or Ink (a word on the row, from the validation's per-message `process`), and every one has Show on part: ink issues go to the first wires layer (the DRC names places, not layers), upper-laminate issues to their layer in the build's numbering. The viewer's Build box (shown when the result has more than one stage) chooses the whole build, one process (the other's point ranges are left out of the draw), or one stage (the layer range); Show on part clears a filter that would hide its layer. A plain fibre slice is unchanged: no marks, no Build box.
+
 | 5.4 | SVG icons for rotate and the other symbol buttons; steps collapse when done | No missing glyphs in snapshots | S |
 
 ### Phase 6: finish and release

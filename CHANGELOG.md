@@ -50,6 +50,13 @@ outputs identical are listed under "Internal".
   off) and selects it; its moves carry its own offset. Without `heads` the
   ink G-code is the same as before. Board has no editor for heads yet: it
   keeps them as loaded and greys out the one-head fields they replace.
+- Preview of a build of fibre and ink: one issue list, each issue marked
+  **Fibre** or **Ink** in words (no more "DIW:" in front of the text), and
+  each has **Show on part**: an ink issue goes to the first wires layer, an
+  upper-laminate issue to its layer in the build. A **Build** box in the
+  view's Show row shows the whole build, the fibre only, the ink only, or
+  one stage ("Ink · Wires · layer 5"); Show on part brings back what a
+  filter hid.
 
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
@@ -227,6 +234,12 @@ outputs identical are listed under "Internal".
 - `cfrp_core.diw.InkHead`; `DiwConfig.heads`, `head_for(feature)` and
   `own_head` (the one head the flat settings describe). Each ink must have
   exactly one head when heads are set (task 5.3d).
+- `gui.toolpath_mesh`: `cut_ranges`, `tool_ranges`, `build_stages`
+  (`BuildStage`); `ToolpathItem.set_ranges(..., hidden)`; `ViewerGL`
+  `build_choices`, `build_filter`, `set_build_filter`, `hidden_ranges`. A
+  validation dict may carry `process` and `layer` per message
+  (`IssuesPanel.set_result`, `Issue.process`). `cfrp_app.project.INK_NAMES`
+  (was private) (task 5.3c).
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none

@@ -98,3 +98,35 @@ def test_concat_fibre_and_diw(traj):
                           layer_offset=10)
     both = concat([fib, diw])
     assert len(both) == len(fib) + 2 and both.tool[-1] == 1 and both.breaks[len(fib)]
+
+
+# --- a build in Preview (remake plan task 5.3c) ------------------------------------
+def test_cut_ranges_leaves_the_hidden_points_out():
+    from gui.toolpath_mesh import cut_ranges
+    assert cut_ranges((0, 100), [(20, 30), (50, 60)]) == [(0, 20), (30, 50), (60, 100)]
+    assert cut_ranges((0, 100), []) == [(0, 100)]
+    assert cut_ranges((25, 55), [(20, 30), (50, 60)]) == [(30, 50)]
+    assert cut_ranges((0, 0), [(0, 5)]) == [] and cut_ranges((0, 10), [(0, 10)]) == []
+
+
+@pytest.fixture(scope="module")
+def board_build():
+    from cfrp_core import from_legacy_dict
+    from cfrp_core.board import slice_structural_board
+    from cfrp_core.diw import DiwConfig, example_board
+    from cfrp_core.machine import DEFAULT_MACHINE
+    d = example_board()
+    params = dict(shape="Custom Outline", custom_outline=list(d.outline), layers=2)
+    return slice_structural_board(d, from_legacy_dict(params, layup=[0.0, 90.0]), DiwConfig(encapsulate=True),
+                                  DEFAULT_MACHINE, mode="structural")
+
+
+def test_a_builds_stages_and_each_process_points(board_build):
+    from gui.toolpath_mesh import build_stages, tool_ranges
+    fibre = from_trajectory(board_build.fibre.trajectory)
+    data = concat([fibre, from_trajectory(board_build.diw.trajectory, tool=1)])
+    stages = build_stages(data)
+    assert [(s.process, s.name, s.first, s.last) for s in stages] == [
+        ("fibre", "Laminate", 1, 2), ("ink", "Insulation", 3, 4), ("ink", "Wires", 5, 5), ("ink", "Cover", 6, 6)]
+    assert tool_ranges(data, 0) == [(0, len(fibre))] and tool_ranges(data, 1) == [(len(fibre), len(data))]
+    assert build_stages(fibre) == [build_stages(fibre)[0]] and build_stages(fibre)[0].name == "Laminate"

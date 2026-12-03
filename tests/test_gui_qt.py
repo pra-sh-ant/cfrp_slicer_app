@@ -1398,6 +1398,60 @@ def _visible_texts(widget):
     return [w.text() for w in found if w.isVisibleTo(widget)]
 
 
+def _build_with_a_short_and_a_tight_bend(machine):
+    """A structural build whose ink has a short and whose fibre bends tighter than its radius."""
+    from cfrp_core import from_legacy_dict
+    from cfrp_core.board import slice_structural_board
+    from cfrp_core.diw import DiwConfig, Trace, example_board
+    d = example_board()
+    a, b = d.pads[0], d.pads[1]                               # GND and VCC
+    d = d.model_copy(update=dict(traces=d.traces + (Trace(points=((a.x, a.y), (b.x, b.y)), width_mm=1.0, net=a.net,
+                                                          name="bad wire"),)))
+    params = dict(shape="Custom Outline", custom_outline=list(d.outline), layers=2, min_radius=12.0)
+    return slice_structural_board(d, from_legacy_dict(params, layup=[0.0, 90.0]), DiwConfig(), machine,
+                                  mode="structural")
+
+
+def test_preview_of_a_build_lists_fibre_and_ink_issues_and_shows_each(win):
+    """Remake plan task 5.3c: one issue list, each issue marked Fibre or Ink in words, each shown on the part."""
+    build = _build_with_a_short_and_a_tight_bend(win._machine)
+    win._on_finished(build)
+    banner = win._results.banner
+    issues = banner.issues()
+    short = next(k for k, i in enumerate(issues) if i.text.startswith("Short"))
+    bend = next(k for k, i in enumerate(issues) if i.text.startswith("Curvature"))
+    assert issues[short].process == "Ink" and issues[bend].process == "Fibre"
+    texts = _visible_texts(banner)
+    assert "Ink" in texts and "Fibre" in texts                # the marks are words on the rows
+    assert {short, bend} <= set(banner.show_on_part_rows())
+    wires = min(p["layer"] for p in build.diw.trajectory if p["extruding"] and p["feature"] == "conductor")
+    viewer = win._results.viewer
+    banner.show_issue(short)
+    assert viewer.range.values() == (wires, wires)
+    banner.show_issue(bend)
+    assert viewer.range.values() == (1, 1)
+
+
+def test_preview_filters_a_build_by_process_and_stage(win):
+    """Remake plan task 5.3c: Whole build / Fibre only / Ink only / one stage."""
+    build = _build_with_a_short_and_a_tight_bend(win._machine)
+    win._on_finished(build)
+    viewer = win._results.viewer
+    choices = viewer.build_choices()
+    assert choices[:3] == ["Whole build", "Fibre only", "Ink only"]
+    assert choices[3:] == ["Fibre · Laminate · layers 1–2", "Ink · Insulation · layers 3–4", "Ink · Wires · layer 5"]
+    n_fibre = int((viewer._data.tool == 0).sum())
+    viewer.set_build_filter("Ink only")
+    assert viewer.hidden_ranges() == [(0, n_fibre)] and viewer.range.values() == (1, 5)
+    viewer.set_build_filter("Ink · Wires · layer 5")
+    assert viewer.range.values() == (5, 5) and viewer.hidden_ranges() == []
+    viewer.set_build_filter("Fibre only")
+    win._results.banner.show_issue(next(k for k, i in enumerate(win._results.banner.issues()) if i.process == "Ink"))
+    assert viewer.build_filter() == "Whole build" and viewer.hidden_ranges() == []   # an ink issue shows its ink
+    viewer.set_build_filter("Whole build")
+    assert viewer.range.values() == (1, 5)
+
+
 def test_the_status_is_shown_once(win, app):
     win._last_result = None
     win.slice_now()
