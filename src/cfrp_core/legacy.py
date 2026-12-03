@@ -117,6 +117,16 @@ _FIELD_MAP = {
 _KEY_FOR = {(section, field): key for key, (section, field) in _FIELD_MAP.items()}
 
 
+def config_path(key: str) -> str | None:
+    """The ProcessConfig field path of a flat (GUI) setting key, such as
+    'geometry.width_mm' for 'width' or 'track_gap_mm' for 'track_gap';
+    None for a key the core does not read."""
+    if key not in _FIELD_MAP:
+        return None
+    section, field = _FIELD_MAP[key]
+    return f"{section}.{field}" if section else field
+
+
 def legacy_key(path: str) -> str | None:
     """The flat (GUI) setting key for a config field path such as
     'geometry.width_mm' or 'track_gap_mm' (as error messages name them),

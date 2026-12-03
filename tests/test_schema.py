@@ -1,0 +1,150 @@
+"""cfrp_app.schema (remake plan task 1.3): every setting of today's panel is
+in the schema with the same label, section, range, default, choices and
+visibility, and each row names a config field that exists."""
+import os
+
+import pytest
+
+from cfrp_app import schema
+from cfrp_app.schema import BY_KEY, LEVELS, SETTINGS, at_level, search
+from cfrp_core import ProcessConfig
+from cfrp_core.machine import MachineProfile
+
+
+def _resolve(path):
+    obj = MachineProfile() if path.startswith("machine.") else ProcessConfig()
+    for part in path.removeprefix("machine.").split("."):
+        assert hasattr(obj, part), path
+        obj = getattr(obj, part)
+    return obj
+
+
+def test_every_row_sets_a_config_field_that_exists():
+    assert len(SETTINGS) == 92
+    for s in SETTINGS:
+        _resolve(s.path)
+
+
+def test_numeric_defaults_match_the_config_defaults_where_the_panel_agrees():
+    # the panel starts some rows away from the model default on purpose (a
+    # 135 x 25 mm plate, 7 tracks); those are listed, the rest must match
+    differs = {"width", "height", "start_x", "start_y", "tracks_per_layer", "layers", "strict_bend_radius",
+               "fill_solid", "e_mult", "weight", "density", "needle_dia", "v_max", "v_min", "accel", "decel",
+               "p_advance", "pump_stall_floor", "anchor_length", "min_radius", "track_gap", "layer_height",
+               "z_offset", "uv", "purge_e", "purge_f", "travel_f", "infill_type", "layup_seq",
+               "first_layer_infill", "stl_closing_radius", "stl_stitch", "solid_bottom_layers", "base_radius"}
+    mismatched = []
+    for s in SETTINGS:
+        if s.kind in ("float", "int", "bool") and s.key not in differs:
+            value, mine = _resolve(s.path), schema.to_param(s, s.default)
+            same = value == mine if isinstance(mine, str) else value == pytest.approx(mine, rel=1e-6, abs=1e-9)
+            if not same:
+                mismatched.append(f"{s.key}: schema {mine!r}, config {value!r}")
+    assert mismatched == []
+
+
+def test_levels_follow_the_decision():
+    simple = {s.key for s in at_level("simple")}
+    # shape and size, pattern, layers, layup, edge rings, track gap, layer height, min bend radius, speed
+    for key in ("shape", "width", "height", "infill_type", "layers", "layup_seq", "edge_rings", "track_gap",
+                "layer_height", "min_radius", "v_max"):
+        assert key in simple, key
+    assert {"p_advance", "e_mult", "pa_table", "density"}.isdisjoint(simple)
+    assert len(at_level("simple")) < len(at_level("advanced")) < len(at_level("expert")) == len(SETTINGS)
+    with pytest.raises(ValueError):
+        at_level("beginner")
+    assert {s.level for s in SETTINGS} == set(LEVELS)
+
+
+def test_a_plate_in_simple_mode_shows_a_short_list():
+    params = schema.defaults()
+    shown = [s for s in at_level("simple") if s.shown_for("Square/Rectangle") and s.shown_with(params)]
+    assert 8 <= len(shown) <= 20, [s.key for s in shown]
+
+
+def test_search_finds_settings_at_every_level():
+    assert BY_KEY["p_advance"] in search("pressure")
+    assert BY_KEY["edge_rings"] in search("EDGE")
+    assert all(s in search(s.label[:6]) for s in SETTINGS if s.label)
+    assert search("  ") == ()
+
+
+def test_core_reads_every_row_through_the_legacy_bridge():
+    """A params dict of schema defaults slices into a valid ProcessConfig."""
+    from cfrp_core.legacy import from_legacy_dict
+    params = {k: v for k, v in schema.default_params().items()
+              if v is not None and not BY_KEY[k].path.startswith("machine.")}
+    cfg = from_legacy_dict(params)
+    assert cfg.track_gap_mm == pytest.approx(1.2)
+
+
+# --- against today's panel ----------------------------------------------------------
+
+os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
+QtWidgets = pytest.importorskip("PySide6.QtWidgets")
+
+
+@pytest.fixture(scope="module")
+def panel():
+    QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
+    from gui.controls_panel import ControlsPanel
+    return ControlsPanel()
+
+
+def test_schema_has_every_panel_row_in_order(panel):
+    assert [s.key for s in SETTINGS] == list(panel._rows)
+
+
+def _widget_facts(w):
+    W = QtWidgets
+    if isinstance(w, W.QDoubleSpinBox):
+        return dict(kind="float", lo=w.minimum(), hi=w.maximum(), step=w.singleStep(), decimals=w.decimals(),
+                    unit=w.suffix().strip(), default=w.value(), off_text=w.specialValueText())
+    if isinstance(w, W.QSpinBox):
+        return dict(kind="int", lo=w.minimum(), hi=w.maximum(), unit=w.suffix().strip(), default=w.value(),
+                    off_text=w.specialValueText())
+    if isinstance(w, W.QCheckBox):
+        return dict(kind="bool", default=w.isChecked(), label=w.text())
+    if isinstance(w, W.QComboBox):
+        return dict(kind="choice", default=w.currentText(), choices=tuple(w.itemText(i) for i in range(w.count())))
+    if isinstance(w, W.QLineEdit):
+        return dict(kind="text", default=w.text())
+    return {}
+
+
+def test_every_row_matches_its_panel_widget(panel):
+    wrong = []
+    for s in SETTINGS:
+        lbl, w, sec = panel._rows[s.key]
+        facts = _widget_facts(w)
+        facts.setdefault("label", lbl.text())
+        facts["section"] = sec.title
+        for name, value in facts.items():
+            mine = getattr(s, name)
+            same = mine == pytest.approx(value) if isinstance(value, float) else mine == value
+            if not same:
+                wrong.append(f"{s.key}.{name}: schema {mine!r}, panel {value!r}")
+    assert wrong == []
+
+
+def test_every_row_is_shown_for_the_same_shapes(panel):
+    assert {s.key: s.shapes for s in SETTINGS} == {k: panel._shapes[k] for k in panel._rows}
+
+
+def test_conversions_match_what_the_panel_sends(panel):
+    sent = panel.get_params()
+    for s in SETTINGS:
+        if s.convert:
+            assert schema.to_param(s, s.default) == sent[s.key], s.key
+            assert schema.from_param(s, sent[s.key]) == s.default, s.key
+    sl = BY_KEY["first_layer_min_coverage"]
+    assert schema.from_param(sl, schema.to_param(sl, 85.0)) == pytest.approx(85.0)
+
+
+def test_show_when_rules_match_the_panel(panel):
+    switches = ("adaptive_layers", "strict_bend_radius", "clean_by_distance", "clean_by_time")
+    for bits in range(1 << len(switches)):
+        params = {k: bool(bits >> i & 1) for i, k in enumerate(switches)}
+        for s in SETTINGS:
+            rule = panel._show_when.get(s.key)
+            assert s.shown_with(params) == (rule(params) if rule else True), (s.key, params)

@@ -18,6 +18,8 @@ a = Analysis(
     datas=[
         # cfrp_core package with its data files (machine profiles)
         (str(ROOT / 'src' / 'cfrp_core'), 'cfrp_core'),
+        # application layer (settings schema, project, history)
+        (str(ROOT / 'src' / 'cfrp_app'), 'cfrp_app'),
         # GUI package
         (str(ROOT / 'gui'), 'gui'),
     ],

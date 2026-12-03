@@ -13,4 +13,4 @@ Docs index (current vs archive): `docs/README.md`; links checked by `tools/check
 - Golden tests (`tests/golden`): regenerate only deliberately with `python -m tests.golden.regenerate`.
 
 ## Layout
-`config.py` models, `constraints.py` soft fixes, `geometry/` path generators (`zones.py`: layer recipe pieces), `layers/` layer loops/seams/ramps (`recipe.py`: Edge Rings / Wrap Holes), `kinematics.py` speed planner, `gcode/writer.py`, `validation.py`, `machine.py`, `diw/` + `board.py` structural electronics. `tools/` audits (also run in CI).
+`config.py` models, `constraints.py` soft fixes, `geometry/` path generators (`zones.py`: layer recipe pieces), `layers/` layer loops/seams/ramps (`recipe.py`: Edge Rings / Wrap Holes), `kinematics.py` speed planner, `gcode/writer.py`, `validation.py`, `machine.py`, `diw/` + `board.py` structural electronics. `tools/` audits (also run in CI). `src/cfrp_app/` (no Qt): `schema.py`, every setting as data; `gui/design/`: theme tokens, style sheet, theme manager (no colour literals elsewhere in `gui/`).

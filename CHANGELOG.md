@@ -17,6 +17,12 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `src/cfrp_app/` (new, no Qt): `schema.py` holds every fibre setting as
+  data (key, label, section, kind, range, default, unit, config path,
+  Simple / Advanced / Expert level, shapes and show-when rules, value
+  conversions). The settings panel takes its shape groups and pattern lists
+  from it; `tests/test_schema.py` checks it against the panel row by row.
+  `cfrp_core.legacy.config_path(key)` names a setting's config field.
 - `gui/design/`: `tokens.py` (colour roles of both themes, spacing, type and
   size scales, WCAG contrast check; no Qt), `style.py` (style sheet from the
   tokens), `runtime.py` (theme manager, `color(role)`, `set_tone`,

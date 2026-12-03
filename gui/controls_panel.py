@@ -36,6 +36,17 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cfrp_app.schema import (
+    BLADE_HUB,
+    CUSTOM,
+    FLAT,
+    INFILL_OPTIONS,
+    LAMINATES,
+    MUSHROOM,
+    ROOT_SHAPES,
+    SKIN_OPTIONS,
+    STL,
+)
 from cfrp_core.capabilities import field_states, first_enabled, infill_states
 from cfrp_core.config import BLADE, HUB, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 
@@ -45,28 +56,7 @@ from .settings_help import HELP
 
 _FLAT_SPECIALTY = SPECIALTY_SHAPES - REVOLVE_SHAPES  # just Mushroom now
 
-# Which shapes a row is shown for (None = every shape). Rows of other
-# shapes are hidden rather than greyed, so the panel only lists what the
-# chosen part can use.
-FLAT = frozenset({"Square/Rectangle", "Triangle", "Hexagon", "Circle"})
-CUSTOM = frozenset({"Custom Outline"})
-STL = frozenset({"STL Import"})
-MUSHROOM = frozenset(_FLAT_SPECIALTY)
-LAMINATES = FLAT | CUSTOM | STL              # flat layers: pattern, layup, skins, recipe
-BLADE_HUB = frozenset({BLADE, HUB})
-
-INFILL_OPTIONS = [
-    "Archimedean (Concentric Spiral)",
-    "Fermat Spiral (Connected Double Spiral)",
-    "Oriented Serpentine",
-    "45° Diagonal Hatch",
-    "Corner-Step Spiral",
-    "Auto (Best Fit)",
-]
-REVOLVE_INFILL_OPTIONS = [
-    "Archimedean (Concentric Spiral)",
-    "Fermat Spiral (Connected Double Spiral)",
-]
+# Shape groups (which shapes a row is shown for) and choice lists: cfrp_app.schema.
 
 
 def _spin(min_v, max_v, step, value, decimals=2, suffix=""):
@@ -477,7 +467,7 @@ class ControlsPanel(QWidget):
         self.twist_spin = self._add(sec, "blade_twist", "Twist", _spin(-90, 90, 1, 12.0, 1, "°"), {BLADE})
         self.pitch_spin = self._add(sec, "blade_pitch", "Pitch", _spin(-90, 90, 1, 4.0, 1, "°"), {BLADE})
         self.root_shape_cb = QComboBox()
-        self.root_shape_cb.addItems(["Rectangle", "Square", "Round"])
+        self.root_shape_cb.addItems(list(ROOT_SHAPES))
         self._add(sec, "blade_root_shape", "Root Shape", self.root_shape_cb, BLADE_HUB)
         self.root_len_spin = self._add(sec, "blade_root_length", "Root Length", _spin(0, 200, 5, 30.0, 1, "mm"),
                                        BLADE_HUB)
@@ -575,7 +565,7 @@ class ControlsPanel(QWidget):
         for w in (self.skin_bottom_spin, self.skin_top_spin):
             w.setSpecialValueText("off")
         self.first_infill_cb = QComboBox()
-        self.first_infill_cb.addItems(["Same as other layers"] + INFILL_OPTIONS)
+        self.first_infill_cb.addItems(list(SKIN_OPTIONS))
         self._add(sec, "first_layer_infill", "Skin Pattern", self.first_infill_cb, LAMINATES)
         self.first_cov_spin = self._add(sec, "first_layer_min_coverage", "First Layer Target",
                                         _spin(0, 100, 5, 0, 0, "%"), LAMINATES)
