@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 in progress (3.1 to 3.3 done); phases 4 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phases 4 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -378,7 +378,7 @@ setting ignored and no slice error. Review with Prashant still to do.
 | 3.2 | Preview header: one status (Pass / Warning / Fail), issues listed with "show on part"; stale badge when settings changed since the slice | Status shown once; clicking an issue moves the layer slider to it | M |
 | 3.3 | Preview tools: layer range slider, display toggles as toggle buttons, yarn-per-layer chart, G-code and Dashboard as side panels instead of tabs | No unlabelled toggles; chart matches `SliceResult` totals | M |
 | 3.4 | Export G-code as the primary action; report and CSV in the same menu | One export menu. Done as controls audit C1 | S |
-| 3.5 | Accessibility announcement when a slice finishes (Qt 6.8+ `QAccessibleAnnouncementEvent`; skipped on older Qt) | Test sees the event | XS |
+| 3.5 | Accessibility announcement when a slice finishes (Qt 6.8+ `QAccessibleAnnouncementEvent`; skipped on older Qt) | Test sees the event. Done (`gui/announce.py`); not yet tried with a real screen reader | XS |
 
 Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.md) reviews every clickable control; its tasks C1 to C9 extend 3.4 (C1), add C2 and C3 to phase 3, and fold the rest into 4.x, 5.x and 6.1. Status (its section 12): C1 to C7 and C9 done; C8 in part, the rest stays with 5.2 and 5.3b.
 

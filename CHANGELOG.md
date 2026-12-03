@@ -85,6 +85,9 @@ outputs identical are listed under "Internal".
   open (the hover readout under the 3D view needs less width).
 - Summary notes start with a bullet; the info glyph showed as a box in some
   fonts.
+- Screen readers say when a slice comes back, though the focus is
+  elsewhere: "Slice finished: Pass, 3 notes" (polite: after what the reader
+  is saying), or "Slice failed: …" (at once). Needs Qt 6.8 or later.
 
 ### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
 - The top tabs and the toolbar are replaced by one workspace bar: Prepare,

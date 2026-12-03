@@ -24,6 +24,7 @@ from PySide6.QtWidgets import (
 
 from cfrp_core.machine import DEFAULT_MACHINE
 
+from .announce import announce
 from .controls_panel import ControlsPanel
 from .design.runtime import CHOICES as THEME_CHOICES
 from .design.runtime import manager as theme_manager
@@ -453,6 +454,7 @@ class MainWindow(QMainWindow):
         n = len(result.trajectory)
         parts = ([f"{n:,} fibre points"] if n else []) + ([f"{ink:,} ink points"] if ink else [])
         self._status_lbl.setText(f"{' + '.join(parts) or 'nothing'} · {top:.2f} mm tall")   # status: the pill
+        announce(self, self._results.banner.announcement())       # it finished away from the focus
 
     def _show_board(self, board):
         """Show a structural PCB result (fibre and/or ink in one view, merged
@@ -511,6 +513,7 @@ class MainWindow(QMainWindow):
         self._export_ready = False
         self._set_slicing(False)
         self._results.set_error(msg)
+        announce(self, self._results.banner.announcement(), assertive=True)
         marked = self._controls.mark_problems(msg)
         hint = f" (see the red setting{'s' if len(marked) > 1 else ''})" if marked else ""
         self._status_lbl.setText(f"Failed: {msg[:80]}{hint}")

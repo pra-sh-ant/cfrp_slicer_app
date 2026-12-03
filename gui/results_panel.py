@@ -65,6 +65,7 @@ class IssuesPanel(QWidget):
         super().__init__(parent)
         self._issues: list[Issue] = []
         self._buttons: dict[int, QPushButton] = {}
+        self._said = ""
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
         lay.setSpacing(2)
@@ -126,6 +127,10 @@ class IssuesPanel(QWidget):
 
     def toggle_text(self) -> str:
         return self._toggle.text()
+
+    def announcement(self) -> str:
+        """What a screen reader says when the slice comes back (task 3.5)."""
+        return self._said
 
     def summary_text(self) -> str:
         return self._summary.text()
@@ -218,6 +223,7 @@ class IssuesPanel(QWidget):
         self._summary.setText((first[:160] + ("…" if len(first) > 160 else "")) + more)
         self._toggle.setText(_count(n, len(notes) + len(info)))
         self._toggle.setChecked(n > 0)
+        self._said = f"Slice finished: {status}" + (f", {self._toggle.text()}" if self._toggle.text() else "")
 
     def set_error(self, msg):
         self._clear()
@@ -226,6 +232,7 @@ class IssuesPanel(QWidget):
         self._set_pill("Error")
         self._summary.setText(msg.splitlines()[0][:200] if msg else "Error")
         self._toggle.setText(_count(1, 0))
+        self._said = f"Slice failed: {msg.splitlines()[0][:200]}" if msg else "Slice failed"
         self._toggle.setChecked(True)
 
     def clear_status(self):
@@ -234,6 +241,7 @@ class IssuesPanel(QWidget):
         self._set_pill("")
         self._summary.setText("No slice yet.")
         self._toggle.setText("")
+        self._said = ""
 
 
 def _count(issues: int, notes: int) -> str:

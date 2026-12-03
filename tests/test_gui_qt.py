@@ -1275,6 +1275,44 @@ def test_stale_badge_when_settings_change_after_a_slice(win, app):
     assert not banner.is_stale()
 
 
+# --- Screen-reader announcements (remake plan task 3.5) -----------------------------
+@pytest.fixture
+def heard(monkeypatch):
+    """What reaches the screen reader: the accessibility events Qt is given."""
+    from PySide6.QtGui import QAccessible
+
+    import gui.announce as an
+    if an.QAccessibleAnnouncementEvent is None:
+        pytest.skip("Qt before 6.8 has no announcement event")
+    got = []
+
+    def catch(event):
+        if event.type() == QAccessible.Event.Announcement:
+            got.append((event.object(), event.message(), event.politeness()))
+    monkeypatch.setattr(QAccessible, "updateAccessibility", catch)
+    return got
+
+
+def test_a_finished_slice_is_announced(win, heard):
+    from PySide6.QtGui import QAccessible
+
+    from cfrp_core import from_legacy_dict, slice_part
+    result = slice_part(from_legacy_dict(win._controls.get_params(), layup=win._controls.get_layup()))
+    win._on_finished(result)
+    status = result.validation["status"]
+    assert len(heard) == 1
+    who, said, politeness = heard[0]
+    assert who is win and said.startswith(f"Slice finished: {status}")
+    assert said == f"Slice finished: {status}, {win._results.banner.toggle_text()}"     # the counts, as shown
+    assert politeness == QAccessible.AnnouncementPoliteness.Polite      # waits for the reader to finish
+
+
+def test_a_failed_slice_is_announced_at_once(win, heard):
+    from PySide6.QtGui import QAccessible
+    win._on_failed("Track Gap must be above zero." + chr(10) + "more detail")
+    assert heard == [(win, "Slice failed: Track Gap must be above zero.", QAccessible.AnnouncementPoliteness.Assertive)]
+
+
 # --- Preview tools (remake plan task 3.3) -------------------------------------------
 def _sliced_panel(layers=3):
     from cfrp_core import ProcessConfig, slice_part
