@@ -33,6 +33,13 @@ outputs identical are listed under "Internal".
 - Write files shows one row per file (waiting, slicing…, written with its
   name, or failed / not written) and a bar counting the files; the list
   stays until the next edit.
+- Test prints > Calibrate: each card says which setting its coupon measures
+  ("Measures: Min Bend Radius (mm)") and has a field for the value read off
+  the print (empty until typed; Save checks the setting's range). Save to
+  material sets it, as an undoable edit, and keeps it in the user's fibre &
+  resin preset: the chosen copy, or "<name> (calibrated)" made from a
+  built-in preset, which later measurements also go to. The card says where
+  it went.
 
 ### Changed (controls audit, docs/AUDIT_CONTROLS_2026-12.md: tasks C1 to C9)
 - Ctrl+S saves the project (part settings, board, specimen job), not only
@@ -175,7 +182,9 @@ outputs identical are listed under "Internal".
   the GUI can redraw it in theme colours. `tests/test_gui_specimens.py`
   covers tasks 4.1 and 4.2. `make_specimen_job(progress=...)` reports each
   file as it starts and ends; `file_levels(job)` lists the files' level
-  codes before slicing.
+  codes before slicing. `cfrp_core.calibration.MEASURES` maps each coupon
+  to the setting it measures; `cfrp_app.presets.record_measurement` and
+  `PresetPicker.record` keep a measured value in the user's material copy.
 - `cfrp_app.presets` stores the user's Part presets as the Library's saved
   parts (`cfrp_core.library.my_parts`, `save_part`); `PresetPicker` takes
   `save_values` and emits `list_changed`. `gui/print_tests_page.py` is the

@@ -13,6 +13,9 @@ resin and the Machine (remake plan task 2.3). No Qt.
   the parts folder (`cfrp_core.library.parts_dir`), so they keep a drawn
   outline and the STL file too. Part presets an older version saved as JSON
   move there the first time the list is read.
+- **Measured values** (Calibrate, remake plan task 4.3) go to the user's
+  material copy: `record_measurement` updates the chosen copy, or makes
+  "<built-in name> (calibrated)" from a built-in preset and keeps using it.
 
 Values are stored as parameter files store them (`schema.to_param`), by
 setting key. A preset holds only its kind's keys, so a machine preset never
@@ -188,6 +191,27 @@ def save_copy(kind: str, name: str, values: dict, parent: str = "", root=None) -
     return Preset(kind, name, keep, parent=parent)
 
 
+CALIBRATED = "{name} (calibrated)"     # the user's copy a built-in material gets its measured values in
+
+
+def record_measurement(key: str, value, current: Preset, root=None) -> Preset:
+    """Save a value measured with a calibration coupon (remake plan task
+    4.3) in the user's material copy: `current` itself when it is the
+    user's, else "<name> (calibrated)", made from the built-in preset the
+    first time and kept for later measurements. Only `key` changes."""
+    if key not in KEYS["material"]:
+        raise ValueError(f"{key!r} is not a fibre & resin setting.")
+    if current.kind != "material":
+        raise ValueError("A measured value is saved in a fibre & resin preset.")
+    if not current.bundled:
+        return save_copy("material", current.name, dict(current.values, **{key: value}), parent=current.parent,
+                         root=root)
+    name = CALIBRATED.format(name=current.name)
+    mine = next((p for p in user("material", root) if p.name == name), None)
+    values = dict(mine.values if mine else current.values, **{key: value})
+    return save_copy("material", name, values, parent=current.name, root=root)
+
+
 def delete(kind: str, name: str, root=None) -> None:
     if is_bundled_name(kind, name):
         raise ValueError(f"{name!r} is a built-in preset and cannot be deleted.")
@@ -212,5 +236,5 @@ def changes(preset: Preset, values: dict) -> list[str]:
     return [k for k, v in preset.values.items() if k in values and not _same(v, values[k])]
 
 
-__all__ = ["KEYS", "LABELS", "PRESET_KINDS", "Preset", "bundled", "changes", "default", "delete", "get",
-           "is_bundled_name", "presets", "save_copy", "user", "user_dir"]
+__all__ = ["CALIBRATED", "KEYS", "LABELS", "PRESET_KINDS", "Preset", "bundled", "changes", "default", "delete", "get",
+           "is_bundled_name", "presets", "record_measurement", "save_copy", "user", "user_dir"]

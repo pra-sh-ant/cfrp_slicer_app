@@ -29,6 +29,10 @@ STEP_MM = 0.5
 LINE_MM = 40.0
 
 COUPONS = ("pump_floor", "bend_radius", "pressure_advance", "track_gap")
+# The setting each coupon measures (a parameter key; all are fibre / resin
+# settings, so a measured value belongs in the material preset).
+MEASURES = {"pump_floor": "pump_stall_floor", "bend_radius": "min_radius", "pressure_advance": "p_advance",
+            "track_gap": "track_gap"}
 
 _INSTRUCTIONS = {
     "pump_floor": (

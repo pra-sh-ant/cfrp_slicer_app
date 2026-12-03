@@ -161,6 +161,15 @@ class PresetPicker(QWidget):
         self.list_changed.emit()
         return preset
 
+    def record(self, key: str, value) -> store.Preset:
+        """Keep a measured value (Calibrate) in the user's copy of the chosen
+        preset and choose that copy; the settings in use are not reloaded."""
+        preset = store.record_measurement(key, value, self._current, root=self._root)
+        self.refresh(select=preset.name)
+        self.chosen.emit(preset.name)
+        self.list_changed.emit()
+        return preset
+
     def save_as(self):
         suggestion = "" if self._current.bundled else self._current.name
         name, ok = QInputDialog.getText(self, f"Save {store.LABELS[self.kind].lower()} preset", "Name:",

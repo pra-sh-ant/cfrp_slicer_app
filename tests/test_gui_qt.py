@@ -880,6 +880,29 @@ def test_calibrate_page_lists_every_coupon_with_how_to_read_it(win, monkeypatch)
     assert asked == [COUPONS[0]]
 
 
+
+def test_calibrate_cards_say_what_they_measure_and_save_it_to_the_material(win):
+    """Remake plan task 4.3: a measured min bend radius ends up in the user's material copy."""
+    from cfrp_app import presets as P
+    from cfrp_core.calibration import COUPONS
+    win.show_workspace("calibrate")
+    page = win._calibrate
+    assert set(page.fields) == set(COUPONS)
+    assert "Min Bend Radius" in page.measures_text("bend_radius")
+    field, save = page.fields["bend_radius"], page.save_buttons["bend_radius"]
+    assert field.text() == "" and field.placeholderText() and not save.isEnabled()   # empty, no fake zero
+    field.setText("2.5")
+    assert save.isEnabled()
+    save.click()
+    picker = win._controls.presets["material"]
+    assert win._controls.setting("min_radius") == pytest.approx(2.5)
+    assert not picker.current().bundled and not picker.is_modified()
+    assert P.get("material", picker.current().name).values["min_radius"] == pytest.approx(2.5)
+    assert picker.current().name in page.saved_text("bend_radius")
+    win._controls.undo_settings()                            # the change is an ordinary, undoable edit
+    assert win._controls.setting("min_radius") != pytest.approx(2.5)
+
+
 # --- settings pane from the schema (remake plan task 2.2) ------------------------
 def _listed(panel):
     return [k for k in panel.setting_keys() if panel.row_shown(k)]

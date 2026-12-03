@@ -1,12 +1,16 @@
-"""The Calibrate workspace (remake plan task 2.1): coupons that measure the
-machine and the material, written with the settings in use. Each coupon's
-G-code header says how to read the print and which setting to change."""
+"""The Calibrate workspace (remake plan tasks 2.1 and 4.3): coupons that
+measure the material, written with the settings in use. Each card says
+which setting its coupon measures and how to read the print, writes the
+G-code, and takes the measured value: `measured(key, value)` asks the
+window to set it and keep it in the user's material preset."""
 from __future__ import annotations
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtWidgets import QFrame, QGridLayout, QLabel, QPushButton, QVBoxLayout, QWidget
+from PySide6.QtCore import QLocale, Qt, Signal
+from PySide6.QtGui import QDoubleValidator
+from PySide6.QtWidgets import QFrame, QGridLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QVBoxLayout, QWidget
 
-from cfrp_core.calibration import COUPONS, coupon_instructions
+from cfrp_app import schema
+from cfrp_core.calibration import COUPONS, MEASURES, coupon_instructions
 
 _TITLES = {
     "pump_floor": "Pump-stall floor",
@@ -19,6 +23,7 @@ _TITLES = {
 class CalibratePage(QWidget):
     write_all = Signal()            # every fibre coupon and the ink flow coupon, into a folder
     write_one = Signal(str)         # one fibre coupon (its kind)
+    measured = Signal(str, float)   # a measured value: setting key, value
 
     def __init__(self, parent=None):
         super().__init__(parent)
@@ -28,8 +33,9 @@ class CalibratePage(QWidget):
         title = QLabel("Calibrate")
         title.setObjectName("title")
         outer.addWidget(title)
-        intro = QLabel("Print these coupons with the settings in use, read them as each file's header says, and "
-                       "set the value they measure. Do it for a new machine, a new tow or a new resin.")
+        intro = QLabel("Print these coupons with the settings in use and read each one as its card says. Type the "
+                       "value you read and Save to material: it is set and kept in your fibre & resin preset. Do it "
+                       "for a new machine, a new tow or a new resin.")
         intro.setObjectName("hint")
         intro.setWordWrap(True)
         outer.addWidget(intro)
@@ -42,12 +48,20 @@ class CalibratePage(QWidget):
         grid.setHorizontalSpacing(16)
         grid.setVerticalSpacing(8)
         self.buttons: dict[str, QPushButton] = {}
+        self.fields: dict[str, QLineEdit] = {}
+        self.save_buttons: dict[str, QPushButton] = {}
+        self._measures: dict[str, QLabel] = {}
+        self._saved: dict[str, QLabel] = {}
         for row, kind in enumerate(COUPONS):
             card = QFrame()
             card.setObjectName("card")
             lay = QVBoxLayout(card)
             name = QLabel(_TITLES.get(kind, kind.replace("_", " ").capitalize()))
             name.setObjectName("title")
+            setting = schema.BY_KEY[MEASURES[kind]]
+            unit = f" ({setting.unit})" if setting.unit else ""
+            measures = QLabel(f"Measures: {setting.label}{unit}")
+            self._measures[kind] = measures
             how = QLabel(" ".join(coupon_instructions(kind)))
             how.setWordWrap(True)
             how.setObjectName("hint")
@@ -56,9 +70,56 @@ class CalibratePage(QWidget):
             btn.setToolTip(f"Write the G-code of the {name.text().lower()} to a file")
             btn.clicked.connect(lambda _=False, k=kind: self.write_one.emit(k))
             self.buttons[kind] = btn
+            # The value read off the print: empty until typed (no fake zero; 0 is a real value for some).
+            field = QLineEdit()
+            field.setPlaceholderText(f"Measured{', ' + setting.unit if setting.unit else ''}")
+            field.setAccessibleName(f"Measured {setting.label}")
+            field.setToolTip(f"The {setting.label} read off the printed coupon ({setting.lo:g} to {setting.hi:g})")
+            check = QDoubleValidator(setting.lo, setting.hi, setting.decimals, field)
+            check.setNotation(QDoubleValidator.StandardNotation)
+            check.setLocale(QLocale.c())
+            field.setValidator(check)
+            save = QPushButton("Save to material")
+            save.setAccessibleName(f"Save the measured {setting.label} to the material preset")
+            save.setToolTip(f"Set {setting.label} and keep it in your fibre & resin preset (a built-in one is "
+                            "copied first)")
+            save.setEnabled(False)
+            field.textChanged.connect(lambda _t, f=field, b=save: b.setEnabled(f.hasAcceptableInput()))
+            field.returnPressed.connect(save.click)
+            save.clicked.connect(lambda _=False, k=kind: self._save(k))
+            self.fields[kind], self.save_buttons[kind] = field, save
+            saved = QLabel()
+            saved.setObjectName("hint")
+            saved.setWordWrap(True)
+            saved.setVisible(False)
+            self._saved[kind] = saved
+            entry = QHBoxLayout()
+            entry.addWidget(field, 1)
+            entry.addWidget(save)
             lay.addWidget(name)
+            lay.addWidget(measures)
             lay.addWidget(how)
             lay.addWidget(btn, 0, Qt.AlignLeft)
+            lay.addLayout(entry)
+            lay.addWidget(saved)
             grid.addWidget(card, row // 2, row % 2)
         outer.addLayout(grid)
         outer.addStretch(1)
+
+    def _save(self, kind: str):
+        field = self.fields[kind]
+        if field.hasAcceptableInput():
+            self.measured.emit(MEASURES[kind], float(field.text()))
+
+    def show_saved(self, key: str, text: str):
+        """Say under the card measuring `key` where its value went."""
+        for kind, k in MEASURES.items():
+            if k == key:
+                self._saved[kind].setText(text)
+                self._saved[kind].setVisible(bool(text))
+
+    def measures_text(self, kind: str) -> str:
+        return self._measures[kind].text()
+
+    def saved_text(self, kind: str) -> str:
+        return self._saved[kind].text()

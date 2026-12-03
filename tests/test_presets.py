@@ -83,3 +83,30 @@ def test_unknown_kind_and_names_are_refused(tmp_path):
         P.get("part", "nope", root=tmp_path)
     with pytest.raises(ValueError):
         P.save_copy("part", "  ", {"width": 10.0}, root=tmp_path)
+
+
+# --- remake plan task 4.3: a measured value goes to the user's material copy ---------------
+def test_a_measurement_on_a_built_in_material_makes_a_calibrated_copy(tmp_path):
+    built = P.default("material")
+    copy = P.record_measurement("min_radius", 2.5, built, root=tmp_path)
+    assert not copy.bundled and copy.parent == built.name and copy.name == f"{built.name} (calibrated)"
+    assert copy.values["min_radius"] == 2.5
+    assert P.changes(built, copy.values) == ["min_radius"]                # only the measured value differs
+    assert P.get("material", copy.name, root=tmp_path).values["min_radius"] == 2.5
+    assert P.default("material").values["min_radius"] == built.values["min_radius"]   # built-in untouched
+
+
+def test_a_second_measurement_goes_to_the_same_copy(tmp_path):
+    built = P.default("material")
+    first = P.record_measurement("min_radius", 2.5, built, root=tmp_path)
+    again = P.record_measurement("track_gap", 1.1, built, root=tmp_path)   # from the built-in again
+    assert again.name == first.name
+    assert again.values["min_radius"] == 2.5 and again.values["track_gap"] == 1.1
+    mine = P.save_copy("material", "Lab tow", dict(built.values), parent=built.name, root=tmp_path)
+    kept = P.record_measurement("p_advance", 0.0, mine, root=tmp_path)    # a user copy is updated in place
+    assert kept.name == "Lab tow" and kept.values["p_advance"] == 0.0 and kept.parent == built.name
+
+
+def test_a_measurement_must_be_a_material_setting(tmp_path):
+    with pytest.raises(ValueError):
+        P.record_measurement("bed_x", 200.0, P.default("material"), root=tmp_path)

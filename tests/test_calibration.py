@@ -79,3 +79,12 @@ def test_seam_stagger_spreads_revolve_seams():
 
 def test_seam_stagger_default_is_aligned():
     assert from_legacy_dict(base_revolve_config()).seam_stagger_deg == 0.0
+
+
+# --- remake plan task 4.3: what each coupon measures ---------------------------------------
+def test_every_coupon_measures_one_material_setting():
+    from cfrp_core.calibration import MEASURES
+    from cfrp_core.profiles import KINDS
+    assert set(MEASURES) == set(COUPONS)
+    assert MEASURES["bend_radius"] == "min_radius"
+    assert all(key in KINDS["material"] for key in MEASURES.values())    # a measurement goes to the material

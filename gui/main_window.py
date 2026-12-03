@@ -156,6 +156,7 @@ class MainWindow(QMainWindow):
         self._calibrate = CalibratePage()
         self._calibrate.write_all.connect(self._generate_calibration)
         self._calibrate.write_one.connect(self._write_coupon)
+        self._calibrate.measured.connect(self._save_measurement)
         from .print_tests_page import PrintTestsPage
         self._tests = PrintTestsPage(self._specimens, self._calibrate)   # one workspace (audit C9)
 
@@ -592,6 +593,22 @@ class MainWindow(QMainWindow):
             return
         self._status_lbl.setText(f"Calibration coupon written: {pathlib.Path(path).name}. "
                                  "Its header says how to read the print.")
+
+    def _save_measurement(self, key: str, value: float):
+        """Calibrate > Save to material: set the measured value (an ordinary,
+        undoable edit) and keep it in the user's fibre & resin preset."""
+        from cfrp_app import schema
+        setting = schema.BY_KEY[key]
+        try:
+            self._controls.set_setting(key, value)
+            value = self._controls.setting(key)            # as the field rounds it
+            preset = self._controls.presets["material"].record(key, value)
+        except (ValueError, OSError) as exc:
+            QMessageBox.warning(self, "Not saved", str(exc))
+            return
+        said = f"Saved: {setting.label} {value:g} {setting.unit} in {preset.name}.".replace("  ", " ")
+        self._calibrate.show_saved(key, said)
+        self._status_lbl.setText(said)
 
     def _generate_calibration(self):
         """Write the fibre calibration coupons and the ink flow coupon."""
