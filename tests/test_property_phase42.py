@@ -30,6 +30,10 @@ def _plate(w, h, *holes):
 # between them and the next ring took the other side, crossing it.
 @example(shape=_plate(56, 30, (16, 18, 3), (30, 10, 6)), pattern=CORNER, gap=1.0, r_min=3.0, layers=2,
          centre=False, keep=False)
+# Fill Centre after an inward Corner-Step Spiral: the ring bit into the
+# hollow, the nearest fill line was shifted, and the fill started on its far
+# line by 0.02 mm, so the way in crossed the lines below.
+@example(shape=_plate(48, 30), pattern=CORNER, gap=1.484375, r_min=3.0, layers=1, centre=True, keep=False)
 @settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(shape=outline(), pattern=st.sampled_from(PATTERNS), gap=st.floats(0.9, 1.8), r_min=st.floats(1.0, 3.5),
        layers=st.integers(1, 2), centre=st.booleans(), keep=st.booleans())

@@ -5,6 +5,13 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Fixed
+- Fill Centre after an inward Corner-Step Spiral (or Archimedean) could
+  start on the far line of the centre fill when that corner was nearer by
+  a hair, so the way in crossed the fill's own lines (found on a 48 x 30
+  plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
+  in crosses nothing, then the nearest; other parts slice as before.
+
 ### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
 - The top tabs and the toolbar are replaced by one workspace bar: Prepare,
   Preview, Specimens, Board and Calibrate (Ctrl+1 to Ctrl+5), with Slice

@@ -747,6 +747,9 @@ def centre_fill(path, region, gap, at_end=True, anchor=None, line=None):
             pts = (list(rotate(LineString(zz), ang, origin=pivot).coords) if len(zz) > 1
                    else [rotate(Point(zz[0]), ang, origin=pivot).coords[0]])
             options.append(pts)
+    # The way between the fill and `target` crossing none of the fill's own
+    # lines first, then the nearest (a corner nearer by a hair could be on
+    # the far line, the way in then cut across the lines before it).
     if forward:
-        return min(options, key=lambda p: math.dist(p[0], target))
-    return min(options, key=lambda p: math.dist(p[-1], target))
+        return min(options, key=lambda p: (count_crossings([tuple(target)] + p), math.dist(p[0], target)))
+    return min(options, key=lambda p: (count_crossings(p + [tuple(target)]), math.dist(p[-1], target)))
