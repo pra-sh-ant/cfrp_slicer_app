@@ -11,7 +11,7 @@ Request (2026-11-16), in short:
 
 This plan assumes Phases 46–49 (workspaces, tools and curing, reliability,
 sensor output) land first or alongside; where a phase here depends on one of
-those it says so. Settings-panel findings are in `AUDIT_SETTINGS_2026-11.md`.
+those it says so. Settings-panel findings are in `archive/AUDIT_SETTINGS_2026-11.md`.
 
 ## Status
 

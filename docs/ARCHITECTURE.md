@@ -3,7 +3,7 @@
 Status: **Phase 45 + wind turbine parts** (layers package, per-layer plan with
 solid skins, layer recipe, strict bend radius, UV dose cap, blade / hub / kit,
 holds and pauses; the PySide6 desktop app is the only front end; see
-CHANGELOG.md for the history and `docs/AUDIT_SETTINGS_2026-11.md` for the
+CHANGELOG.md for the history and `docs/archive/AUDIT_SETTINGS_2026-11.md` for the
 settings panel layout).
 
 ## 1. Layout

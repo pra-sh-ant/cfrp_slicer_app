@@ -1,0 +1,91 @@
+"""Screenshots of every workspace of the app, rendered offscreen (no window
+opens). Used at each checkpoint of docs/PLAN_REMAKE_2026-12.md to compare
+the UI before and after a change.
+
+    python tools/ui_snapshots.py OUT_DIR [--slice-wait 25]
+
+Writes into OUT_DIR:
+    01_part_settings.png      Part workspace, Settings, before slicing
+    02_part_sliced.png        the same after the default part is sliced
+    03_part_library.png       the Library with the D7264 bar selected
+    04_specimens.png          the Test Specimens page
+    05_pcb.png                the Structural PCB editor
+    06_small_1280x720.png     Part workspace in a small window
+
+Settings and profiles go to a temporary folder, so the user's own are not
+touched. The OpenGL viewer draws nothing offscreen; judge it on a real
+screen. Fonts come from the system font folder (offscreen Qt has none and
+would draw every letter as a box).
+"""
+from __future__ import annotations
+
+import argparse
+import os
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def main(argv=None) -> int:
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--slice-wait", type=float, default=25.0, help="seconds to wait for the slice")
+    args = ap.parse_args(argv)
+    args.out.mkdir(parents=True, exist_ok=True)
+
+    os.environ["QT_QPA_PLATFORM"] = "offscreen"
+    if sys.platform == "win32":
+        os.environ.setdefault("QT_QPA_FONTDIR", os.path.join(os.environ.get("WINDIR", r"C:\Windows"), "Fonts"))
+    tmp = tempfile.mkdtemp(prefix="cfrp_ui_")
+    os.environ["CFRP_PROFILE_DIR"] = os.path.join(tmp, "profiles")
+    os.environ["CFRP_PARTS_DIR"] = os.path.join(tmp, "parts")
+    sys.path[:0] = [str(ROOT / "src"), str(ROOT)]
+
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication
+
+    app = QApplication([])
+    import gui.main_window as mw
+    from gui.theme import STYLE
+
+    app.setStyleSheet(STYLE)
+    mw.QSettings = lambda *a: QSettings(os.path.join(tmp, "settings.ini"), QSettings.IniFormat)
+    w = mw.MainWindow()
+    w._quiet = True
+    w.resize(1600, 950)
+    w.show()
+
+    def snap(name):
+        for _ in range(20):
+            app.processEvents()
+        path = args.out / f"{name}.png"
+        w.grab().save(str(path))
+        print(path)
+
+    snap("01_part_settings")
+    w._slice()
+    end = time.time() + args.slice_wait
+    while time.time() < end:
+        app.processEvents()
+        time.sleep(0.05)
+    snap("02_part_sliced")
+    w._left.setCurrentWidget(w._library)
+    w._library.select("D7264-FLEX-32")
+    snap("03_part_library")
+    w._modes.setCurrentWidget(w._specimens)
+    snap("04_specimens")
+    w._modes.setCurrentWidget(w._editor)
+    snap("05_pcb")
+    w.resize(1280, 720)
+    w._modes.setCurrentIndex(0)
+    w._left.setCurrentIndex(0)
+    snap("06_small_1280x720")
+    w._timer.stop()
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

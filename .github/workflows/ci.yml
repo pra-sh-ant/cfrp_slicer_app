@@ -27,6 +27,10 @@ jobs:
         shell: pwsh
         run: python -m ruff check .
 
+      - name: Docs - every link and path resolves
+        shell: pwsh
+        run: python tools/check_doc_links.py
+
       - name: Tests (including golden characterization tests)
         shell: pwsh
         env:

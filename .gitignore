@@ -21,3 +21,9 @@ validation_sweep.json
 graphify-out/.graphify_python
 graphify-out/.graphify_root
 graphify-out/.graphify_uncached.txt
+
+# Print outputs: never in the repo (samples/outputs keeps local ones)
+/*.gcode
+samples/outputs/
+# graphify: the AST cache is local (graph.html and GRAPH_REPORT.md are committed)
+graphify-out/cache/
