@@ -714,6 +714,102 @@ class ControlsPanel(QWidget):
         pattern that does not apply to this setup."""
         self._apply_states()
 
+    # ------------------------------------------------------------------
+    # Settings by key (the test API; widget attribute names may change)
+    # ------------------------------------------------------------------
+    def setting_keys(self) -> list[str]:
+        """Every setting row, in panel order."""
+        return list(self._rows)
+
+    def sections(self) -> dict[str, list[str]]:
+        """Section title -> its setting keys, in panel order."""
+        out = {sec.title: [] for sec in self._sections}
+        for key, (_lbl, _w, sec) in self._rows.items():
+            out[sec.title].append(key)
+        return out
+
+    def _widget(self, key: str):
+        if key == "stl_path":
+            return self.stl_path_edit
+        if key not in self._rows:
+            raise KeyError(f"Unknown setting {key!r}")
+        return self._rows[key][1]
+
+    def setting(self, key: str):
+        """A setting as its field shows it (number, bool, choice text or text)."""
+        w = self._widget(key)
+        if isinstance(w, (QDoubleSpinBox, QSpinBox)):
+            return w.value()
+        if isinstance(w, QCheckBox):
+            return w.isChecked()
+        if isinstance(w, QComboBox):
+            return w.currentText()
+        if isinstance(w, QLineEdit):
+            return w.text()
+        raise TypeError(f"{key!r} is not a single field")
+
+    def set_setting(self, key: str, value) -> None:
+        """Set a field as a user would (its signals fire): a number, a bool,
+        a choice's text, or text. A choice that is not in the list, or a
+        number out of range, raises ValueError instead of being clamped."""
+        w = self._widget(key)
+        if isinstance(w, (QDoubleSpinBox, QSpinBox)):
+            if not w.minimum() <= value <= w.maximum():
+                raise ValueError(f"{key}: {value} is outside {w.minimum()} to {w.maximum()}")
+            w.setValue(value)
+        elif isinstance(w, QCheckBox):
+            w.setChecked(bool(value))
+        elif isinstance(w, QComboBox):
+            i = w.findText(str(value))
+            if i < 0:
+                raise ValueError(f"{key}: {value!r} is not one of the choices")
+            w.setCurrentIndex(i)
+        elif isinstance(w, QLineEdit):
+            w.setText(str(value))
+            w.editingFinished.emit()
+        else:
+            raise TypeError(f"{key!r} is not a single field")
+
+    def setting_enabled(self, key: str) -> bool:
+        return self._widget(key).isEnabled()
+
+    def setting_label(self, key: str) -> str:
+        lbl, w, _ = self._rows[key]
+        return lbl.text() or (w.text() if isinstance(w, QCheckBox) else "")
+
+    def setting_tooltip(self, key: str) -> str:
+        return self._widget(key).toolTip()
+
+    def setting_marked(self, key: str) -> bool:
+        """True while the row is outlined as a problem (mark_problems)."""
+        return self._rows[key][0].property("problem") == "true"
+
+    def section_open(self, key: str) -> bool:
+        return self._rows[key][2].is_open()
+
+    def choices(self, key: str) -> dict[str, bool]:
+        """A choice field's items -> whether each can be picked now."""
+        w = self._widget(key)
+        model = w.model()
+        return {w.itemText(i): model.item(i).isEnabled() for i in range(w.count())}
+
+    def row_visible(self, key: str) -> bool:
+        """Whether the form actually lists the row now (should equal row_shown)."""
+        lbl, _w, sec = self._rows[key]
+        return sec.form.isRowVisible(lbl)
+
+    def search_settings(self, text: str) -> None:
+        """Type into the settings search box."""
+        self._search.setText(text)
+
+    def section_header(self, title: str) -> str:
+        """A section's header text, with its "n not used here" count."""
+        return next(sec._header.text() for sec in self._sections if sec.title == title)
+
+    def pattern_caution(self) -> str:
+        """The caution under the pattern choice, or "" when none is shown."""
+        return "" if self.infill_hint.isHidden() else self.infill_hint.text()
+
     def row_shown(self, key: str) -> bool:
         """True when the row is listed for the current part (it may still be
         greyed out) and passes the settings search."""

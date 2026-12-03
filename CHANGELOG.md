@@ -33,6 +33,13 @@ outputs identical are listed under "Internal".
   against what the core slices. Files stay `.cfrpproj`; `tests/test_project.py`
   round-trips the sample project, a board file and every golden parameter
   file. Not yet used by the GUI (phase 2).
+- Test API: `ControlsPanel.setting(key)`, `set_setting(key, value)` (as a
+  user would: signals fire, undo records it; a choice not in the list or a
+  number out of range raises), `setting_enabled`, `setting_label`,
+  `setting_tooltip`, `setting_marked`, `choices`, `sections`,
+  `search_settings`, `pattern_caution`; `MainWindow.setting` /
+  `set_setting`. The GUI tests use setting keys, not widget attribute
+  names (a test keeps it so), so the panel can be rebuilt in phase 2.
 - `gui/design/`: `tokens.py` (colour roles of both themes, spacing, type and
   size scales, WCAG contrast check; no Qt), `style.py` (style sheet from the
   tokens), `runtime.py` (theme manager, `color(role)`, `set_tone`,

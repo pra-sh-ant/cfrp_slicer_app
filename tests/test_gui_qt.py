@@ -19,8 +19,7 @@ def panel(app):
 
 
 def _enabled(panel, key):
-    lbl, widget, _ = panel._rows[key]
-    return widget.isEnabled()
+    return panel.setting_enabled(key)
 
 
 def test_flat_rectangle_greys_out_shell_and_mushroom_settings(panel):
@@ -34,14 +33,12 @@ def test_flat_rectangle_greys_out_shell_and_mushroom_settings(panel):
     # Archimedean has no fibre angle; one layer has no transitions.
     assert not _enabled(panel, "layup_seq")
     assert not _enabled(panel, "transition_angle")
-    lbl, widget, _ = panel._rows["layup_seq"]
-    assert "Not used here" in widget.toolTip()
+    assert "Not used here" in panel.setting_tooltip("layup_seq")
 
 
 def test_revolve_greys_out_zigzags_in_the_pattern_list(panel):
-    panel.shape_cb.setCurrentText("Hollow Cylinder (Z)")
-    model = panel.infill_cb.model()
-    enabled = {panel.infill_cb.itemText(i): model.item(i).isEnabled() for i in range(panel.infill_cb.count())}
+    panel.set_setting("shape", "Hollow Cylinder (Z)")
+    enabled = panel.choices("infill_type")
     assert enabled["Archimedean (Concentric Spiral)"]
     assert not enabled["Oriented Serpentine"] and not enabled["Corner-Step Spiral"]
     assert not _enabled(panel, "layers") and _enabled(panel, "tracks_per_layer")
@@ -49,32 +46,32 @@ def test_revolve_greys_out_zigzags_in_the_pattern_list(panel):
 
 
 def test_unavailable_current_pattern_is_replaced(panel):
-    panel.infill_cb.setCurrentText("Oriented Serpentine")
-    panel.shape_cb.setCurrentText("Hollow Cylinder (Z)")
-    assert panel.infill_cb.currentText() == "Archimedean (Concentric Spiral)"
+    panel.set_setting("infill_type", "Oriented Serpentine")
+    panel.set_setting("shape", "Hollow Cylinder (Z)")
+    assert panel.setting("infill_type") == "Archimedean (Concentric Spiral)"
 
 
 def test_zigzag_greys_out_tracks_and_shows_a_caution(panel):
-    panel.infill_cb.setCurrentText("Oriented Serpentine")
+    panel.set_setting("infill_type", "Oriented Serpentine")
     assert not _enabled(panel, "tracks_per_layer")
     assert _enabled(panel, "layup_seq")
     # New projects have Strict Bend Radius on: the caution says how zigzags keep it.
-    assert not panel.infill_hint.isHidden() and "Strict Bend Radius" in panel.infill_hint.text()
-    panel.strict_chk.setChecked(False)
-    assert not panel.infill_hint.isHidden() and "U-turns" in panel.infill_hint.text()
+    assert "Strict Bend Radius" in panel.pattern_caution()
+    panel.set_setting("strict_bend_radius", False)
+    assert "U-turns" in panel.pattern_caution()
 
 
 def test_fill_solid_greys_out_track_count(panel):
-    panel.fill_chk.setChecked(True)
+    panel.set_setting("fill_solid", True)
     assert not _enabled(panel, "tracks_per_layer")
     assert panel.get_params()["fill_solid"] is True
 
 
 def test_mushroom_keeps_only_its_own_speeds(panel):
-    panel.shape_cb.setCurrentText("3D Overhang (Mushroom)")
+    panel.set_setting("shape", "3D Overhang (Mushroom)")
     for key in ("v_z", "v_overhang", "dwell", "disc_radius", "stem_height", "v_max"):
         assert _enabled(panel, key) and panel.row_shown(key), key
-    assert panel._rows["stem_height"][0].text() == "Stem Top (abs. Z)"
+    assert panel.setting_label("stem_height") == "Stem Top (abs. Z)"
     assert not panel.row_shown("width") and not panel.row_shown("layup_seq")
     for key in ("accel", "infill_type", "tracks_per_layer", "layers"):
         assert not _enabled(panel, key), key
@@ -83,35 +80,34 @@ def test_mushroom_keeps_only_its_own_speeds(panel):
 
 def test_section_headers_count_unused_settings(panel):
     # Only rows that are listed count: the Archimedean default greys out Layup Angles.
-    titles = {sec.title: sec._header.text() for sec in panel._sections}
-    assert "not used here" in titles["Fibre Path"]
-    assert "not used here" not in titles["Holds & Pauses"]
+    assert "not used here" in panel.section_header("Fibre Path")
+    assert "not used here" not in panel.section_header("Holds & Pauses")
 
 
 def test_sections_follow_the_profiles(panel):
     from cfrp_core.profiles import KINDS
-    by_section = {sec.title: {k for k, (_l, _w, s) in panel._rows.items() if s is sec} for sec in panel._sections}
+    by_section = {title: set(keys) for title, keys in panel.sections().items()}
     assert by_section["Fibre & Resin"] | by_section["Speed"] == set(KINDS["material"])
     assert by_section["Machine"] == set(KINDS["machine"])
 
 
 def test_search_filters_rows(panel):
-    panel._search.setText("radius")
-    form_rows = {key: sec.form.isRowVisible(lbl) for key, (lbl, _, sec) in panel._rows.items()}
+    panel.search_settings("radius")
+    form_rows = {key: panel.row_visible(key) for key in panel.setting_keys()}
     assert form_rows["min_radius"]
     assert not form_rows["base_radius"]            # matches, but belongs to Z shells
     assert not form_rows["purge_f"]
-    panel._search.setText("")
-    assert all(sec.form.isRowVisible(lbl) == panel.row_shown(key) for key, (lbl, _, sec) in panel._rows.items())
+    panel.search_settings("")
+    assert all(panel.row_visible(key) == panel.row_shown(key) for key in panel.setting_keys())
     assert all(panel.row_shown(k) for k in ("width", "infill_type", "min_radius", "purge_f"))
 
 
 def test_sub_settings_hide_until_their_switch_is_on(panel):
     assert not panel.row_shown("clean_every_m") and not panel.row_shown("clean_pause_s")
-    panel.clean_dist_chk.setChecked(True)
+    panel.set_setting("clean_by_distance", True)
     assert panel.row_shown("clean_every_m") and panel.row_shown("clean_pause_s")
     assert not panel.row_shown("zigzag_respect_radius")      # Strict Bend Radius covers it
-    panel.strict_chk.setChecked(False)
+    panel.set_setting("strict_bend_radius", False)
     assert panel.row_shown("zigzag_respect_radius")
 
 
@@ -124,9 +120,9 @@ def test_first_layer_solid_loads_as_one_bottom_skin(panel):
 
 
 def test_reset_restores_every_default(panel):
-    panel.shape_cb.setCurrentText("Wind Turbine Hub")
-    panel.hub_blades_spin.setValue(5)
-    panel.clean_dist_chk.setChecked(True)
+    panel.set_setting("shape", "Wind Turbine Hub")
+    panel.set_setting("hub_blades", 5)
+    panel.set_setting("clean_by_distance", True)
     panel.reset()
     p = panel.get_params()
     assert p["shape"] == "Square/Rectangle" and p["hub_blades"] == 3 and p["clean_by_distance"] is False
@@ -313,7 +309,7 @@ def test_editor_greys_out_diw_settings_that_do_not_apply(editor):
 
 def test_every_setting_has_plain_help(panel):
     from gui.settings_help import DIW_HELP, HELP
-    for key in panel._rows:
+    for key in panel.setting_keys():
         assert len(HELP.get(key, "")) > 20, key
     assert all(len(v) > 20 for v in DIW_HELP.values())
 
@@ -434,14 +430,14 @@ def test_editor_crossover_wire_level_current_and_pin1(editor):
 def test_failed_slice_marks_the_setting_it_names(panel):
     keys = panel.mark_problems("Layer Height must be greater than 0 mm (got 0).")
     assert keys == ["layer_height"]                       # not "height": the longer label wins
-    lbl, w, sec = panel._rows["layer_height"]
-    assert lbl.property("problem") == "true" and "Problem:" in w.toolTip() and sec.is_open()
+    assert panel.setting_marked("layer_height") and "Problem:" in panel.setting_tooltip("layer_height")
+    assert panel.section_open("layer_height")
     assert panel.mark_problems("Track Gap must be greater than 0 mm.\nMin Bend Radius cannot be negative.") == \
         ["min_radius", "track_gap"]
-    assert panel._rows["layer_height"][0].property("problem") != "true"      # the earlier marks are cleared
+    assert not panel.setting_marked("layer_height")      # the earlier marks are cleared
     assert panel.mark_problems("geometry.width_mm: Input should be a valid number") == ["width"]
     panel.clear_problems()
-    assert panel._rows["width"][1].property("problem") != "true"
+    assert not panel.setting_marked("width")
     assert panel.mark_problems("Something else went wrong.") == []
 
 
@@ -465,13 +461,13 @@ def win(app, tmp_path, monkeypatch):
 
 
 def test_settings_undo_and_redo(panel):
-    gap0 = panel.gap_spin.value()
-    panel.gap_spin.setValue(gap0 + 0.3)
-    panel.layers_spin.setValue(4)
+    gap0 = panel.setting("track_gap")
+    panel.set_setting("track_gap", gap0 + 0.3)
+    panel.set_setting("layers", 4)
     assert panel.undo_settings()                       # the pending change is recorded first
-    assert panel.gap_spin.value() == pytest.approx(gap0) and panel.layers_spin.value() == 1
+    assert panel.setting("track_gap") == pytest.approx(gap0) and panel.setting("layers") == 1
     assert panel.redo_settings()
-    assert panel.gap_spin.value() == pytest.approx(gap0 + 0.3) and panel.layers_spin.value() == 4
+    assert panel.setting("track_gap") == pytest.approx(gap0 + 0.3) and panel.setting("layers") == 4
     assert not panel.redo_settings()
     assert panel.undo_settings() and not panel.undo_settings()
 
@@ -479,14 +475,14 @@ def test_settings_undo_and_redo(panel):
 def test_loading_reports_settings_this_version_does_not_use(panel):
     ignored = panel.load_params({"track_gap": 1.4, "layers": 2, "warp_drive": True, "old_knob": 3})
     assert ignored == ["old_knob", "warp_drive"]
-    assert panel.gap_spin.value() == pytest.approx(1.4)
+    assert panel.setting("track_gap") == pytest.approx(1.4)
     assert panel.load_params(panel.get_params()) == []                   # what we write, we read
 
 
 def test_project_saves_and_opens_everything(win, tmp_path):
     from cfrp_core.diw import DiwConfig, Trace
-    win._controls.gap_spin.setValue(1.5)
-    win._controls.bed_x_spin.setValue(300.0)
+    win.set_setting("track_gap", 1.5)
+    win.set_setting("bed_x", 300.0)
     d = win._editor.design
     win._editor.commit(d.model_copy(update=dict(traces=d.traces + (
         Trace(points=((36, 22), (36, 34)), width_mm=1.0, net="X", level=2),))))
@@ -500,8 +496,8 @@ def test_project_saves_and_opens_everything(win, tmp_path):
     win._editor.load_diw_config(DiwConfig())
     win._editor.set_print_mode("structural")
     win._open_project(path)
-    assert win._controls.gap_spin.value() == pytest.approx(1.5)
-    assert win._controls.bed_x_spin.value() == pytest.approx(300.0)
+    assert win.setting("track_gap") == pytest.approx(1.5)
+    assert win.setting("bed_x") == pytest.approx(300.0)
     assert win._editor.design == design
     assert win._editor.diw_config() == DiwConfig(layer_wait_s=9.0, spread_factor=1.2)
     assert win._editor.print_mode() == "embedded"
@@ -510,14 +506,14 @@ def test_project_saves_and_opens_everything(win, tmp_path):
 
 def test_profiles_from_the_panel(win, tmp_path):
     c = win._controls
-    c.bed_x_spin.setValue(250.0)
+    c.set_setting("bed_x", 250.0)
     c.machine_profile.save("Big bed")
-    c.bed_x_spin.setValue(180.0)
-    c.gap_spin.setValue(1.3)
+    c.set_setting("bed_x", 180.0)
+    c.set_setting("track_gap", 1.3)
     assert c.machine_profile.combo.findText("Big bed") > 0
     c.machine_profile.load("Big bed")
-    assert c.bed_x_spin.value() == pytest.approx(250.0)
-    assert c.gap_spin.value() == pytest.approx(1.3)                       # a machine profile leaves the part alone
+    assert c.setting("bed_x") == pytest.approx(250.0)
+    assert c.setting("track_gap") == pytest.approx(1.3)                       # a machine profile leaves the part alone
     c.material_profile.save("CF 1k")
     assert (tmp_path / "profiles" / "material" / "CF 1k.json").is_file()
     ed = win._editor
@@ -531,10 +527,10 @@ def test_profiles_from_the_panel(win, tmp_path):
 
 def test_undo_from_the_window_follows_the_tab(win):
     c = win._controls
-    gap0 = c.gap_spin.value()
-    c.gap_spin.setValue(gap0 + 0.2)
+    gap0 = c.setting("track_gap")
+    c.set_setting("track_gap", gap0 + 0.2)
     win._undo()
-    assert c.gap_spin.value() == pytest.approx(gap0)
+    assert c.setting("track_gap") == pytest.approx(gap0)
     win._modes.setCurrentWidget(win._editor)
     n = len(win._editor.design.traces)
     win._editor.new_design()
@@ -600,9 +596,9 @@ def test_strict_bend_radius_on_for_new_projects_off_for_old_files(panel):
     assert panel.get_params()["strict_bend_radius"] is False
     assert panel.load_params(dict(old, strict_bend_radius=True)) == []
     assert panel.get_params()["strict_bend_radius"] is True
-    panel.infill_cb.setCurrentText("Oriented Serpentine")
+    panel.set_setting("infill_type", "Oriented Serpentine")
     assert not _enabled(panel, "zigzag_respect_radius")       # strict already keeps zigzag turns
-    panel.shape_cb.setCurrentText("Hollow Cylinder (Z)")
+    panel.set_setting("shape", "Hollow Cylinder (Z)")
     assert not _enabled(panel, "strict_bend_radius")
 
 
@@ -621,18 +617,18 @@ def test_viewer_shows_cavities_apart_from_mesh_problems(app):
 
 
 def test_fill_pockets_greyed_out_unless_auto_with_layers(panel):
-    panel.infill_cb.setCurrentText("Archimedean (Concentric Spiral)")
+    panel.set_setting("infill_type", "Archimedean (Concentric Spiral)")
     assert not _enabled(panel, "fill_pockets")
-    panel.infill_cb.setCurrentText("Auto (Best Fit)")
-    panel.layers_spin.setValue(4)
+    panel.set_setting("infill_type", "Auto (Best Fit)")
+    panel.set_setting("layers", 4)
     assert _enabled(panel, "fill_pockets")
 
 
 def test_layer_recipe_fields(panel):
-    panel.infill_cb.setCurrentText("Archimedean (Concentric Spiral)")
+    panel.set_setting("infill_type", "Archimedean (Concentric Spiral)")
     assert not _enabled(panel, "edge_rings") and not _enabled(panel, "wrap_holes")
-    panel.infill_cb.setCurrentText("Oriented Serpentine")
-    panel.layers_spin.setValue(2)
+    panel.set_setting("infill_type", "Oriented Serpentine")
+    panel.set_setting("layers", 2)
     assert _enabled(panel, "edge_rings")
     assert not _enabled(panel, "wrap_holes")                  # a rectangle has no holes
     panel.load_params({"edge_rings": 2, "wrap_holes": True, "hole_rings": 3, "bolt_holes": [1, 3],
@@ -650,12 +646,12 @@ def test_slicing_the_board_carries_its_hole_marks(win, monkeypatch):
     design = BoardDesign(outline=((0, 0), (50, 0), (50, 30), (0, 30)),
                          holes=(Hole(x=8, y=8, fibre="drill"), Hole(x=42, y=8, fibre="bolt", rings=4)))
     monkeypatch.setattr(win, "_slice", lambda *a, **k: None)      # the settings only, no worker thread
-    win._controls.bolt_edit.setText("1")
+    win.set_setting("bolt_holes", "1")
     win._slice_board(design, win._editor.diw_config(), "structural")
     p = win._controls.get_params()
     assert (p["bolt_holes"], p["drill_holes"], p["hole_ring_counts"]) == ("2", "1", [0, 4])
     # nothing marked: the typed lists stay
-    win._controls.bolt_edit.setText("1")
+    win.set_setting("bolt_holes", "1")
     win._controls.set_hole_marks()
     p = win._controls.get_params()
     assert p["bolt_holes"] == "1" and "hole_ring_counts" not in p
@@ -764,7 +760,7 @@ def test_specimens_page_previews_the_bed_without_slicing(app, tmp_path):
 
 
 def test_main_window_library_loads_parts_and_adds_specimens(win):
-    win._controls.v_max_spin.setValue(17.0) if hasattr(win._controls, "v_max_spin") else win._controls.vmax_spin.setValue(17.0)
+    win.set_setting("v_max", 17.0)
     win._library.select("disc-60")
     win._library.run_primary()
     p = win._controls.get_params()
@@ -780,3 +776,39 @@ def test_main_window_library_loads_parts_and_adds_specimens(win):
     win._library.run_primary()
     assert win._modes.currentWidget() is win._specimens
     assert win._specimens.form.template.currentData() == "D150-DIEL-50"
+
+
+# --- the test API (remake plan task 1.5) -----------------------------------------------
+
+def test_settings_by_key_read_write_and_refuse_bad_values(panel):
+    panel.set_setting("track_gap", 1.4)
+    panel.set_setting("strict_bend_radius", False)
+    panel.set_setting("infill_type", "Oriented Serpentine")
+    panel.set_setting("layup_seq", "0, 90")
+    assert (panel.setting("track_gap"), panel.setting("strict_bend_radius"), panel.setting("infill_type"),
+            panel.setting("layup_seq")) == (pytest.approx(1.4), False, "Oriented Serpentine", "0, 90")
+    p = panel.get_params()
+    assert p["track_gap"] == pytest.approx(1.4) and p["layup_seq"] == "0, 90"
+    with pytest.raises(ValueError, match="not one of the choices"):
+        panel.set_setting("infill_type", "Spaghetti")
+    with pytest.raises(ValueError, match="outside"):
+        panel.set_setting("track_gap", 99.0)
+    with pytest.raises(KeyError):
+        panel.setting("no_such_setting")
+    assert panel.setting_keys()[0] == "shape" and len(panel.setting_keys()) == 92
+
+
+def test_window_sets_settings_like_a_user(win):
+    win.set_setting("v_max", 14.0)
+    assert win.setting("v_max") == pytest.approx(14.0)
+    win._undo()
+    assert win.setting("v_max") == pytest.approx(10.0)       # recorded for undo, as an edit
+
+
+def test_gui_tests_use_setting_keys_not_panel_widget_names():
+    import re
+    from pathlib import Path
+    src = Path(__file__).read_text(encoding="utf-8")
+    widget = re.compile(r"\b(?:panel|c|_controls)\.\w+_(?:spin|chk|cb|edit|hint)\b|\._rows\b")
+    found = [ln.strip() for ln in src.splitlines() if widget.search(ln) and "re.compile" not in ln]
+    assert found == []

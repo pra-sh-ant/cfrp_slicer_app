@@ -731,6 +731,16 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # About dialog
     # ------------------------------------------------------------------
+    # --- settings by key (the test API; see ControlsPanel.set_setting) ------
+    def setting(self, key: str):
+        """A fibre setting as its field shows it."""
+        return self._controls.setting(key)
+
+    def set_setting(self, key: str, value) -> None:
+        """Set a fibre setting as a user would (it is recorded for undo and
+        starts the auto-slice timer like an edit)."""
+        self._controls.set_setting(key, value)
+
     def set_theme(self, choice: str, save: bool = True):
         """System, dark or light; applies at once, no restart."""
         theme_manager().set_choice(choice, self._settings, save=save)

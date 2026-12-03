@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 in progress (1.1 to 1.4 done 2026-12-03); phases 2 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phases 2 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -344,7 +344,7 @@ when the bug is fixed.
 | 1.2 (done) | Visible checkbox and switch indicators; three button variants; 24 px minimum height | Every checkbox shows its box in snapshots | S |
 | 1.3 (done) | `cfrp_app/schema.py`: the 92 rows as data, each with config path and level (simple / advanced / expert) | A test compares the schema with today's panel keys: none lost | M |
 | 1.4 (done) | `cfrp_app/project.py` + `history.py`: Project document (one outline, the stage stack of section 4a, fibre settings, ink settings, board design) and undo commands, no Qt | Unit tests: edit, undo, redo, dirty flag; save and load round trip of every project and board file in `tests/`; a fibre-only project has a one-stage stack | M |
-| 1.5 | A small test API on the window (`win.set_setting("v_max", 17)`, `win.setting(...)`) and move the GUI tests to it | GUI tests no longer use widget attribute names | S |
+| 1.5 (done) | A small test API on the window (`win.set_setting("v_max", 17)`, `win.setting(...)`) and move the GUI tests to it | GUI tests no longer use widget attribute names | S |
 
 **Checkpoint 1:** suite green; screenshots show visible switches and the
 fixed contrast; no behaviour change.
