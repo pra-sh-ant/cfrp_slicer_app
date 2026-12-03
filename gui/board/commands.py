@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import dataclass
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import (
@@ -14,6 +15,7 @@ from PySide6.QtWidgets import (
 )
 from shapely.geometry import Point, Polygon
 
+from cfrp_app.history import History
 from cfrp_core.diw import (
     BoardDesign,
     Hole,
@@ -32,6 +34,21 @@ from .common import (
 )
 
 
+@dataclass
+class _BoardStep:
+    """One board step: the design before and after (designs are immutable)."""
+    label: str
+    editor: object
+    old: BoardDesign
+    new: BoardDesign
+
+    def do(self, _project) -> None:
+        self.editor.show_design(self.new)
+
+    def undo(self, _project) -> None:
+        self.editor.show_design(self.old)
+
+
 class BoardCommands:
     """PcbEditor methods: editing the board: tools, selection, mouse and keys, undo, copy, routing."""
 
@@ -44,34 +61,33 @@ class BoardCommands:
     def commit(self, design: BoardDesign):
         if design == self.design:
             return
-        self._undo.append(self.design)
-        self._undo = self._undo[-200:]
-        self._redo.clear()
-        self.design = design
+        old, self.design = self.design, design
+        self._hist.record(_BoardStep("Edit board", self, old, design))
         self._preview = None
         self.redraw()
         self._diw_states()                          # e.g. crossover settings follow level-2 wires
         self.design_changed.emit(design)
 
+    def use_history(self, history: History) -> None:
+        """Keep board steps in `history` (the window's, shared with the settings)."""
+        self._hist = history
+
+    def show_design(self, design: BoardDesign) -> None:
+        """Undo / redo of a board step: show `design` without recording it."""
+        self.design = design
+        self._sel = None
+        self._preview = None
+        self.redraw()
+        self._show_props()
+        self._diw_states()
+        self.design_changed.emit(self.design)
+
     def undo(self):
-        if self._undo:
-            self._redo.append(self.design)
-            self.design = self._undo.pop()
-            self._sel = None
-            self.redraw()
-            self._show_props()
-            self._diw_states()
-            self.design_changed.emit(self.design)
+        """The last step of the history (a board step, or, shared, a settings one)."""
+        self._hist.undo(None)
 
     def redo(self):
-        if self._redo:
-            self._undo.append(self.design)
-            self.design = self._redo.pop()
-            self._sel = None
-            self.redraw()
-            self._show_props()
-            self._diw_states()
-            self.design_changed.emit(self.design)
+        self._hist.redo(None)
 
     def set_tool(self, key):
         self._tool = key

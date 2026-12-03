@@ -903,6 +903,32 @@ def test_calibrate_cards_say_what_they_measure_and_save_it_to_the_material(win):
     assert win._controls.setting("min_radius") != pytest.approx(2.5)
 
 
+
+def test_one_undo_for_board_and_part_edits(win):
+    """Remake plan task 5.2: Ctrl+Z takes back the last edit, board or settings, from any workspace."""
+    ed, panel = win._editor, win._controls
+    board0, gap0 = ed.design, panel.setting("track_gap")         # the editor opens on the example board
+    assert board0.pads
+    win.show_workspace("board")
+    ed.new_design()                                          # 1: a board edit
+    empty = ed.design
+    win.show_workspace("prepare")
+    panel.commit_setting("track_gap", gap0 + 0.5)            # 2: a part setting
+    win.show_workspace("board")
+    ed.load_example()                                        # 3: a board edit
+    win.show_workspace("prepare")
+    win._undo()
+    assert ed.design == empty and panel.setting("track_gap") == pytest.approx(gap0 + 0.5)
+    win._undo()
+    assert panel.setting("track_gap") == pytest.approx(gap0) and ed.design == empty
+    win._undo()
+    assert ed.design == board0 and "board" in win._status_lbl.text()
+    win._redo()
+    win._redo()
+    assert ed.design == empty and panel.setting("track_gap") == pytest.approx(gap0 + 0.5)
+    win._redo()
+    assert ed.design == board0
+
 # --- settings pane from the schema (remake plan task 2.2) ------------------------
 def _listed(panel):
     return [k for k in panel.setting_keys() if panel.row_shown(k)]

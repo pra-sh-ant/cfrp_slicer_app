@@ -31,9 +31,9 @@ from PySide6.QtWidgets import (
     QWidgetAction,
 )
 
+from cfrp_app.history import History
 from cfrp_core.diw import (
     FOOTPRINTS,
-    BoardDesign,
     example_board,
 )
 
@@ -66,8 +66,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
     def __init__(self, parent=None):
         super().__init__(parent)
         self.design = example_board()
-        self._undo: list[BoardDesign] = []
-        self._redo: list[BoardDesign] = []
+        self._hist = History()               # board steps; the window shares one with the settings (task 5.2)
         self._tool = "select"
         self._place_key = None
         self._draft: list[tuple[float, float]] = []

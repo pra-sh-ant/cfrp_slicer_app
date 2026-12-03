@@ -15,6 +15,8 @@ file. Three preset pickers sit on top (Part, Fibre & resin, Machine):
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
+
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
@@ -37,6 +39,7 @@ from PySide6.QtWidgets import (
 )
 
 from cfrp_app import schema, text_tables
+from cfrp_app.history import History
 from cfrp_app.schema import (
     MUSHROOM,
 )
@@ -195,6 +198,21 @@ class _Section(QWidget):
         self._header.setText(self.title.replace("&", "&&") + (f"   ·  {n} not used here" if n else ""))
 
 
+@dataclass
+class _SettingsStep:
+    """One settings step: every widget's value before and after."""
+    label: str
+    panel: ControlsPanel
+    old: dict
+    new: dict
+
+    def do(self, _project) -> None:
+        self.panel._go_to(self.new)
+
+    def undo(self, _project) -> None:
+        self.panel._go_to(self.old)
+
+
 class ControlsPanel(QWidget):
     params_changed = Signal()
     open_editor_requested = Signal()
@@ -241,9 +259,9 @@ class ControlsPanel(QWidget):
         self._vbox.addStretch()
         scroll.setWidget(inner)
 
-        # Settings undo: a snapshot of every widget once changes pause.
-        self._history: list[dict] = []
-        self._future: list[dict] = []
+        # Settings undo: a snapshot of every widget once changes pause, kept as
+        # a step in a History (the window shares one with the board, task 5.2).
+        self._hist = History()
         self._restoring = False
         self._hist_timer = QTimer(self)
         self._hist_timer.setSingleShot(True)
@@ -369,40 +387,41 @@ class ControlsPanel(QWidget):
     def _record(self):
         cur = self.snapshot()
         if cur != self._last:
-            self._history.append(self._last)
-            del self._history[:-100]
-            self._future.clear()
+            self._hist.record(_SettingsStep("Change settings", self, self._last, cur))
         self._last = cur
+
+    def _go_to(self, snap: dict) -> None:
+        """Undo / redo of a settings step."""
+        self._last = snap
+        self.restore(snap)
+
+    def use_history(self, history: History) -> None:
+        """Keep settings steps in `history` (the window's, shared with the board)."""
+        self._hist = history
+
+    def flush_history(self) -> None:
+        """Record the edit still being typed, so it is a step before an undo."""
+        if self._hist_timer.isActive():
+            self._hist_timer.stop()
+            self._record()
 
     def start_history(self) -> None:
         """The settings now are where undo stops (e.g. after start-up)."""
         self._hist_timer.stop()
-        self._history.clear()
-        self._future.clear()
+        self._hist.clear()
         self._last = self.snapshot()
 
     def can_undo(self) -> bool:
-        return bool(self._history) or (self._hist_timer.isActive() and self.snapshot() != self._last)
+        return self._hist.can_undo or (self._hist_timer.isActive() and self.snapshot() != self._last)
 
     def undo_settings(self) -> bool:
-        """Back to the settings before the last change. False if none."""
-        if self._hist_timer.isActive():
-            self._hist_timer.stop()
-            self._record()
-        if not self._history:
-            return False
-        self._future.append(self._last)
-        self._last = self._history.pop()
-        self.restore(self._last)
-        return True
+        """Back to before the last change (in a shared history: the last step,
+        settings or board). False if none."""
+        self.flush_history()
+        return self._hist.undo(None) is not None
 
     def redo_settings(self) -> bool:
-        if not self._future:
-            return False
-        self._history.append(self._last)
-        self._last = self._future.pop()
-        self.restore(self._last)
-        return True
+        return self._hist.redo(None) is not None
 
     def known_keys(self) -> set[str]:
         """Setting keys this version reads from a parameters file (and the

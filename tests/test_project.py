@@ -221,3 +221,24 @@ def test_the_embedded_stack_matches_what_the_core_prints():
     upper = {q["layer"] for q in r.fibre_upper.trajectory}
     assert stack[0].layers == len(lower) and stack[-1].layers == len(upper)
     assert sum(s.layers for s in stack if s.process == "ink") == len(r.diw.layers)
+
+
+# --- remake plan task 5.2: a step the UI already made is recorded, not redone ---------------
+def test_record_keeps_a_step_that_is_already_done():
+    done = []
+
+    class Step:
+        label = "Edit board"
+
+        def do(self, _project):
+            done.append("do")
+
+        def undo(self, _project):
+            done.append("undo")
+
+    h = History()
+    h.record(Step())
+    assert done == [] and h.can_undo and h.undo_label == "Edit board" and not h.is_clean
+    assert h.undo(None) == "Edit board" and h.redo(None) == "Edit board" and done == ["undo", "do"]
+    h.record(Step())
+    assert not h.can_redo                                               # a new step drops the redo list

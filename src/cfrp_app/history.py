@@ -86,6 +86,11 @@ class History:
     def push(self, cmd, project) -> None:
         """Do `cmd` and record it; the redo list is dropped."""
         cmd.do(project)
+        self.record(cmd)
+
+    def record(self, cmd) -> None:
+        """Keep `cmd`, a step already made (by a widget), for undo: like
+        push without doing it (remake plan task 5.2)."""
         if self._clean is not None and self._clean > len(self._done):
             self._clean = None                 # the saved state was in the redo list
         self._undone.clear()

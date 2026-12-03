@@ -22,6 +22,7 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cfrp_app.history import History
 from cfrp_core.machine import DEFAULT_MACHINE
 
 from .announce import announce
@@ -146,6 +147,10 @@ class MainWindow(QMainWindow):
         self._editor = PcbEditor()
         self._editor.slice_requested.connect(self._slice_board)
         self._editor.design_changed.connect(self._board_changed)
+        # One undo for the app (remake plan task 5.2): board and settings steps in one history.
+        self._history = History()
+        self._controls.use_history(self._history)
+        self._editor.use_history(self._history)
         self._controls.open_editor_requested.connect(self._show_editor)
         self._board = None            # (BoardDesign, DiwConfig) while a PCB is being sliced
         self._specimen_job = None     # last Test Specimens job (SpecimenJob), saved in the project
@@ -771,16 +776,17 @@ class MainWindow(QMainWindow):
         self._report_ignored(ignored, path)
 
     def _undo(self):
-        if self.workspace() == "board":
-            self._editor.undo()
-        elif self._controls.undo_settings():
-            self._status_lbl.setText("Undid the last settings change.")
+        """One undo for the app (task 5.2): the last step, board or settings,
+        whichever workspace is shown."""
+        self._controls.flush_history()
+        label = self._history.undo(None)
+        if label:
+            self._status_lbl.setText(f"Undid: {label.lower()}.")
 
     def _redo(self):
-        if self.workspace() == "board":
-            self._editor.redo()
-        elif self._controls.redo_settings():
-            self._status_lbl.setText("Redid the settings change.")
+        label = self._history.redo(None)
+        if label:
+            self._status_lbl.setText(f"Redid: {label.lower()}.")
 
     def _reset_params(self):
         self._controls.reset()

@@ -16,6 +16,12 @@ outputs identical are listed under "Internal".
   plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
   in crosses nothing, then the nearest; other parts slice as before.
 
+### Changed (phase 5 of docs/PLAN_REMAKE_2026-12.md: Board)
+- One undo for the app: Ctrl+Z / Ctrl+Y take back the last edit, board or
+  settings, in the order they were made and from any workspace. Before,
+  Undo in Board went through board edits only and elsewhere settings only.
+  The status bar says what was undone ("Undid: edit board.").
+
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
   bars, 1.6 mm thick. The summary under the form names the machine in use
@@ -176,6 +182,10 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_app.history.History.record(cmd)` keeps a step a widget already
+  made. `ControlsPanel` and `PcbEditor` record their steps in a `History`
+  (`use_history`); the main window gives both the same one (task 5.2).
+  `PcbEditor.show_design` shows a design without recording it.
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none
