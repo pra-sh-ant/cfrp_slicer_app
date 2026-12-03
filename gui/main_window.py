@@ -86,6 +86,14 @@ class MainWindow(QMainWindow):
         level = str(self._settings.value("view/settingsLevel", "simple"))
         self._controls = ControlsPanel(level=level if level in ("simple", "advanced", "expert") else "simple")
         self._controls.level_changed.connect(lambda lv: self._settings.setValue("view/settingsLevel", lv))
+        # The fibre & resin and machine in use carry over to the next start (a part starts new).
+        for kind in ("material", "machine"):
+            picker = self._controls.presets[kind]
+            saved = str(self._settings.value(f"presets/{kind}", "") or "")
+            if saved and saved != picker.current().name and saved in picker.names():
+                picker.select(saved)
+            picker.chosen.connect(lambda name, k=kind: self._settings.setValue(f"presets/{k}", name))
+        self._controls.start_history()
         self._controls.setMinimumWidth(370)
         self._controls.setMaximumWidth(520)
 

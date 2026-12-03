@@ -160,6 +160,13 @@ QToolButton#resetBtn {{ background: transparent; border: 1px solid transparent; 
                         color: {t.info}; padding: 0; }}
 QToolButton#resetBtn:hover {{ background: {t.hover}; border-color: {t.border_control}; }}
 QToolButton#resetBtn:focus {{ border-color: {t.accent}; }}
+QToolButton#presetMenu {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
+                          color: {t.text}; font-weight: bold; padding: 0; }}
+QToolButton#presetMenu:hover {{ background: {t.hover}; border-color: {t.border_control}; }}
+QToolButton#presetMenu:focus {{ border-color: {t.accent}; }}
+QToolButton#presetMenu::menu-indicator {{ image: none; width: 0; }}
+QLabel#presetStatus {{ color: {t.info}; font-size: {small}px; }}
+#presetBox {{ border-bottom: 1px solid {t.border}; }}
 QGroupBox#step {{ border: 1px solid {t.border}; border-radius: 6px; margin-top: 14px; padding: 6px;
                   font-weight: bold; color: {t.text_strong}; }}
 QGroupBox#step::title {{ subcontrol-origin: margin; left: 8px; top: 2px; }}

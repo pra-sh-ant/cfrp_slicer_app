@@ -23,6 +23,14 @@ outputs identical are listed under "Internal".
 - One label column for every section; labels wrap instead of being cut
   off at 360 px. A switch shows its short name in the label column (click
   the name to flip it); the explanation in brackets is in its tooltip.
+- Three preset pickers on top of the settings: Part, Fibre & resin and
+  Machine. Built-in presets (Plate 135 x 25, Starting values, Default bed
+  180 x 220, CFRP printer 180 x 180) are read-only; change a value and the
+  picker says "Modified from …: Track Gap" with a reset button; ⋯ > Save
+  as… makes your copy (it remembers which preset it came from). Profiles
+  saved by earlier versions appear as your presets. The Fibre & resin and
+  Machine choices are remembered for the next start. The Profile rows in
+  the Fibre & Resin and Machine sections are gone.
 
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,
@@ -36,6 +44,9 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_app/presets.py` (no Qt) with the built-in presets in
+  `cfrp_app/preset_data/`; `gui/preset_picker.py`. Part / Fibre & resin /
+  Machine split every single-value setting with no overlap (tested).
 - The settings panel builds its rows from `cfrp_app.schema` (one loop, in
   schema order) instead of eight hand-written sections; the schema gained
   text-field placeholders and a switch's short name. Widget attribute

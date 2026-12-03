@@ -508,17 +508,21 @@ def test_project_saves_and_opens_everything(win, tmp_path):
     assert win._recent_paths()[0] == path
 
 
-def test_profiles_from_the_panel(win, tmp_path):
+def test_presets_from_the_panel(win, tmp_path):
     c = win._controls
+    machine = c.presets["machine"]
     c.set_setting("bed_x", 250.0)
-    c.machine_profile.save("Big bed")
+    assert machine.is_modified() and "Bed Width (X)" in machine.status_text()
+    machine.save_named("Big bed")
+    assert not machine.is_modified() and machine.current().name == "Big bed"
+    assert machine.current().parent == "Default bed 180 x 220"
     c.set_setting("bed_x", 180.0)
     c.set_setting("track_gap", 1.3)
-    assert c.machine_profile.combo.findText("Big bed") > 0
-    c.machine_profile.load("Big bed")
+    machine.select("Big bed")
     assert c.setting("bed_x") == pytest.approx(250.0)
-    assert c.setting("track_gap") == pytest.approx(1.3)                       # a machine profile leaves the part alone
-    c.material_profile.save("CF 1k")
+    assert c.setting("track_gap") == pytest.approx(1.3)                       # a machine preset leaves the part alone
+    assert win._settings.value("presets/machine") == "Big bed"
+    c.presets["material"].save_named("CF 1k")
     assert (tmp_path / "profiles" / "material" / "CF 1k.json").is_file()
     ed = win._editor
     from cfrp_core.diw import DiwConfig
@@ -940,3 +944,52 @@ def test_labels_are_never_cut_off_at_360_px(panel, shape):
 def test_window_remembers_the_settings_level(win):
     win._controls.set_level("advanced")
     assert win._settings.value("view/settingsLevel") == "advanced"
+
+
+# --- preset pickers (remake plan task 2.3) ---------------------------------------
+def test_pickers_start_on_the_built_ins_and_track_changes(panel, tmp_path, monkeypatch):
+    monkeypatch.setenv("CFRP_PROFILE_DIR", str(tmp_path))
+    part, mat, mach = (panel.presets[k] for k in ("part", "material", "machine"))
+    assert not part.is_modified() and not mat.is_modified() and not mach.is_modified()
+    assert mat.current().bundled and not mat.delete_action.isEnabled()
+    panel.set_setting("track_gap", 1.6)
+    assert mat.is_modified() and mat.changed_keys() == ["track_gap"] and not part.is_modified()
+    assert mat.status_text().startswith("Modified from Starting values: Track Gap")
+    mat.reset()
+    assert panel.setting("track_gap") == pytest.approx(1.2) and not mat.is_modified()
+    mach.select("CFRP printer 180 x 180")
+    assert panel.setting("bed_y") == pytest.approx(180.0) and not mach.is_modified()
+    assert panel.undo_settings() and panel.setting("bed_y") == pytest.approx(220.0)    # picking is undoable
+    with pytest.raises(ValueError):
+        mach.save_named("CFRP printer 180 x 180")
+
+
+def test_a_part_preset_round_trips_converted_settings(panel, tmp_path, monkeypatch):
+    monkeypatch.setenv("CFRP_PROFILE_DIR", str(tmp_path))
+    part = panel.presets["part"]
+    panel.set_setting("first_layer_infill", "Oriented Serpentine")
+    panel.set_setting("first_layer_min_coverage", 80.0)
+    panel.set_setting("width", 60.0)
+    part.save_named("Coupon 60")
+    part.select("Plate 135 x 25")
+    assert panel.setting("width") == pytest.approx(135.0)
+    assert panel.setting("first_layer_infill") == "Same as other layers"
+    part.select("Coupon 60")
+    assert panel.setting("first_layer_min_coverage") == pytest.approx(80.0)
+    assert panel.setting("first_layer_infill") == "Oriented Serpentine" and not part.is_modified()
+    part.delete_named("Coupon 60")
+    assert part.current().name == "Plate 135 x 25" and "Coupon 60" not in part.names()
+
+
+def test_window_restores_the_machine_preset_at_start(win, tmp_path, monkeypatch):
+    import gui.main_window as mw
+    win._controls.presets["machine"].select("CFRP printer 180 x 180")
+    again = mw.MainWindow()                       # same (temporary) settings file
+    try:
+        assert again._controls.presets["machine"].current().name == "CFRP printer 180 x 180"
+        assert again._controls.setting("bed_y") == pytest.approx(180.0)
+        assert not again._controls.can_undo()                     # start-up is not an undo step
+    finally:
+        again._timer.stop()
+        again.close()
+        again.deleteLater()

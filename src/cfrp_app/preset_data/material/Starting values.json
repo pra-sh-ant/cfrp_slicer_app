@@ -1,0 +1,17 @@
+{
+  "needle_dia": 0.8,
+  "e_mult": 1.6,
+  "density": 0.00115,
+  "weight": 0.004489,
+  "track_gap": 1.2,
+  "min_radius": 3.0,
+  "layer_height": 0.2,
+  "v_max": 10.0,
+  "v_min": 5.0,
+  "accel": 25.0,
+  "decel": 15.0,
+  "p_advance": 3.0,
+  "pump_stall_floor": 5.0,
+  "pa_table": "",
+  "uv_dose": 0.0
+}

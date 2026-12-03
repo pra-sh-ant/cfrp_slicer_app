@@ -9,8 +9,9 @@ to another kind of part (shell sizes on a flat plate, say) are hidden; rows
 that do not apply to the current setup are greyed out with the reason as
 tooltip, and patterns that do not apply are greyed in the Infill
 drop-down; the rules come from `cfrp_core.capabilities`, not from this
-file. The sections follow the saved profiles: "Fibre & Resin" + "Speed"
-are the material profile, "Machine" the machine profile.
+file. Three preset pickers sit on top (Part, Fibre & resin, Machine):
+"Fibre & Resin" + "Speed" are the fibre & resin preset's settings,
+"Machine" the machine preset's, the rest the part's (cfrp_app.presets).
 """
 from __future__ import annotations
 
@@ -245,6 +246,7 @@ class ControlsPanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(4)
+        outer.addWidget(self._preset_box())
         outer.addLayout(self._level_switch())
         outer.addWidget(self._search)
         outer.addWidget(scroll)
@@ -256,6 +258,35 @@ class ControlsPanel(QWidget):
         self._defaults = dict(self.get_params(), layup_seq=self.layup_edit.text(),
                               bed_x=self.bed_x_spin.value(), bed_y=self.bed_y_spin.value(),
                               z_max=self.z_max_spin.value(), bed_margin=self.margin_spin.value())
+
+    def _preset_box(self):
+        """The three preset pickers: Part, Fibre & resin, Machine."""
+        from cfrp_app.presets import PRESET_KINDS
+
+        from .preset_picker import PresetPicker
+        box = QWidget()
+        box.setObjectName("presetBox")
+        col = QVBoxLayout(box)
+        col.setContentsMargins(4, 4, 4, 4)
+        col.setSpacing(4)
+        self.presets: dict[str, PresetPicker] = {}
+        for kind in PRESET_KINDS:
+            picker = PresetPicker(kind, self.preset_values, self.load_params)
+            self._labels.append(picker.label)
+            self.presets[kind] = picker
+            col.addWidget(picker)
+        self.params_changed.connect(self._update_presets)
+        return box
+
+    def preset_values(self) -> dict:
+        """Every single-value setting as a preset stores it (`schema.to_param`)."""
+        return {s.key: schema.to_param(s, self.setting(s.key)) for s in schema.SETTINGS
+                if s.kind not in ("file", "outline")}
+
+    def _update_presets(self):
+        values = self.preset_values()
+        for picker in self.presets.values():
+            picker.update_status(values)
 
     def _level_switch(self):
         """Simple | Advanced | Expert: how many settings are listed."""
@@ -333,6 +364,13 @@ class ControlsPanel(QWidget):
             del self._history[:-100]
             self._future.clear()
         self._last = cur
+
+    def start_history(self) -> None:
+        """The settings now are where undo stops (e.g. after start-up)."""
+        self._hist_timer.stop()
+        self._history.clear()
+        self._future.clear()
+        self._last = self.snapshot()
 
     def can_undo(self) -> bool:
         return bool(self._history) or (self._hist_timer.isActive() and self.snapshot() != self._last)
@@ -561,17 +599,9 @@ class ControlsPanel(QWidget):
 
     def _build_from_schema(self):
         """Every section and row, in schema order. The Fibre & Resin and
-        Machine sections start with their saved-profile picker."""
-        from .profiles_ui import ProfileRow
+        Machine sections are the settings of those two presets."""
         for title in schema.SECTIONS:
             sec = self._section(title)
-            if title == "Fibre & Resin":
-                self.material_profile = ProfileRow("material", self.snapshot, self.load_params)
-                self.material_profile.setToolTip("Saved fibre / resin profiles: this section and Speed together.")
-                sec.form.addRow(self._plain_label("Profile"), self.material_profile)
-            elif title == "Machine":
-                self.machine_profile = ProfileRow("machine", self.snapshot, self.load_params)
-                sec.form.addRow(self._plain_label("Profile"), self.machine_profile)
             for s in schema.SETTINGS:
                 if s.section != title:
                     continue
