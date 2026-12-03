@@ -36,6 +36,8 @@ from cfrp_core.library import (
     specimen_part_note,
 )
 
+from .design.runtime import color as theme_color
+
 _ACTIONS = {"specimen": "Add to bed", "calibration": "Write G-code…", "sample": "Load", "mine": "Load"}
 _EMPTY_MINE = "No saved parts yet: set up a part, then Save current as part…"
 _ROLE = Qt.UserRole
@@ -73,7 +75,7 @@ class LibraryPanel(QWidget):
         lay.addWidget(self.tree, 1)
 
         self.title = QLabel()
-        self.title.setStyleSheet("font-weight: bold; color: #e4e6ff;")
+        self.title.setObjectName("title")
         self.title.setWordWrap(True)
         self.detail = QLabel()
         self.detail.setObjectName("hint")
@@ -138,7 +140,7 @@ class LibraryPanel(QWidget):
             if kind == "mine" and not items:
                 hint = QTreeWidgetItem([_EMPTY_MINE])
                 hint.setFlags(Qt.ItemIsEnabled)
-                hint.setForeground(0, Qt.gray)
+                hint.setForeground(0, theme_color("text_muted"))
                 head.addChild(hint)
             head.setExpanded(bool(text) or kind in ("specimen", "sample", "mine"))
         if not self.tree.topLevelItemCount():

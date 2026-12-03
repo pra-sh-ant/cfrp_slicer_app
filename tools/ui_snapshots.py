@@ -2,9 +2,9 @@
 opens). Used at each checkpoint of docs/PLAN_REMAKE_2026-12.md to compare
 the UI before and after a change.
 
-    python tools/ui_snapshots.py OUT_DIR [--slice-wait 25]
+    python tools/ui_snapshots.py OUT_DIR [--slice-wait 25] [--theme dark|light|both]
 
-Writes into OUT_DIR:
+Writes into OUT_DIR (one sub-folder per theme with --theme both):
     01_part_settings.png      Part workspace, Settings, before slicing
     02_part_sliced.png        the same after the default part is sliced
     03_part_library.png       the Library with the D7264 bar selected
@@ -33,6 +33,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("out", type=Path)
     ap.add_argument("--slice-wait", type=float, default=25.0, help="seconds to wait for the slice")
+    ap.add_argument("--theme", choices=("dark", "light", "both"), default="dark")
     args = ap.parse_args(argv)
     args.out.mkdir(parents=True, exist_ok=True)
 
@@ -49,21 +50,23 @@ def main(argv=None) -> int:
 
     app = QApplication([])
     import gui.main_window as mw
-    from gui.theme import STYLE
-
-    app.setStyleSheet(STYLE)
     mw.QSettings = lambda *a: QSettings(os.path.join(tmp, "settings.ini"), QSettings.IniFormat)
     w = mw.MainWindow()
     w._quiet = True
     w.resize(1600, 950)
     w.show()
+    themes = ("dark", "light") if args.theme == "both" else (args.theme,)
 
     def snap(name):
-        for _ in range(20):
-            app.processEvents()
-        path = args.out / f"{name}.png"
-        w.grab().save(str(path))
-        print(path)
+        for theme in themes:
+            w.set_theme(theme, save=False)
+            for _ in range(20):
+                app.processEvents()
+            out = args.out / theme if len(themes) > 1 else args.out
+            out.mkdir(parents=True, exist_ok=True)
+            path = out / f"{name}.png"
+            w.grab().save(str(path))
+            print(path)
 
     snap("01_part_settings")
     w._slice()

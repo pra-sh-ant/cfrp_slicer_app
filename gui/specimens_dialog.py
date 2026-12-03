@@ -51,6 +51,8 @@ from cfrp_core.specimens import (
     serpentine_pad,
 )
 
+from .design.runtime import css, set_tone
+
 
 def _spin(lo, hi, value, step, decimals=2, suffix=" mm"):
     s = QDoubleSpinBox()
@@ -366,7 +368,7 @@ class SpecimenForm(QWidget):
             per_file = n * len(job.levels) if one_bed else n
             lines.append(f"{files} file(s), {per_file} specimen(s) each, on a {machine.bed_x_mm:g} x "
                          f"{machine.bed_y_mm:g} mm bed (Machine settings).")
-            self.plan_lbl.setStyleSheet("")
+            set_tone(self.plan_lbl, None)
             self.plan_lbl.setText("\n".join(lines))
             warn = sum(line.startswith("  !") for line in lines)
             self._set_summary(f"{files} file(s) x {per_file} specimen(s): ready"
@@ -375,7 +377,7 @@ class SpecimenForm(QWidget):
             self.write_btn.setEnabled(self._worker is None)
         except ValueError as exc:
             self.pages, self.error = [], str(exc).split("\n")[0]
-            self.plan_lbl.setStyleSheet("color: #e06c5f;")
+            set_tone(self.plan_lbl, "error")
             self.plan_lbl.setText("Cannot print this: " + self.error)
             self._set_summary("Cannot print this: " + self.error, ok=False)
             self.write_btn.setEnabled(False)
@@ -386,7 +388,7 @@ class SpecimenForm(QWidget):
     def _set_summary(self, text: str, ok: bool):
         """One line in the footer (the whole text as its tooltip); red when
         the job cannot print."""
-        self.summary.setStyleSheet("" if ok else "color: #e06c5f;")
+        set_tone(self.summary, None if ok else "error")
         width = max(self.footer.width() - 8, 280)
         self.summary.setText(self.summary.fontMetrics().elidedText(text, Qt.ElideRight, width))
         self.summary.setToolTip(text)
@@ -486,7 +488,7 @@ class BedPreview(QWidget):
         lay = QVBoxLayout(self)
         head = QHBoxLayout()
         self.title = QLabel("Bed preview")
-        self.title.setStyleSheet("font-weight: bold; color: #e4e6ff;")
+        self.title.setObjectName("title")
         self.files = QComboBox()
         self.files.setAccessibleName("File to preview")
         self.files.currentIndexChanged.connect(self._show)
@@ -494,7 +496,7 @@ class BedPreview(QWidget):
         head.addWidget(self.files)
         lay.addLayout(head)
         self.svg = QSvgWidget()
-        self.svg.setStyleSheet("background: #f4f4f0; border-radius: 4px;")
+        self.svg.setStyleSheet(f"background: {css('preview_paper')}; border-radius: 4px;")
         self.svg.setMinimumSize(320, 320)
         self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)
         lay.addWidget(self.svg, 1)
@@ -522,7 +524,7 @@ class BedPreview(QWidget):
         self.files.setVisible(False)
         self.svg.load(QByteArray())
         self.title.setText("Bed preview")
-        self.note.setStyleSheet("color: #e06c5f;")
+        set_tone(self.note, "error")
         self.note.setText(message)
 
     def _show(self, *_):
@@ -532,7 +534,7 @@ class BedPreview(QWidget):
         self.svg.load(QByteArray(svg.encode("utf-8")))
         self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)      # load() resets it
         self.title.setText(f"Bed preview: {n} specimen(s)")
-        self.note.setStyleSheet("")
+        set_tone(self.note, None)
         self.note.setText(f"{name}\nSolid = specimen, dashed = slot with fibre pad; the front of the bed is at "
                           "the bottom. Write files slices the bed and saves this map with it.")
 

@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
-from PySide6.QtGui import QColor, QIcon, QPainter, QPixmap, QPolygonF
+from PySide6.QtGui import QIcon, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
     QCheckBox,
     QComboBox,
@@ -39,6 +39,8 @@ from PySide6.QtWidgets import (
 from cfrp_core.capabilities import field_states, first_enabled, infill_states
 from cfrp_core.config import BLADE, HUB, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 
+from .design.runtime import color as theme_color
+from .design.runtime import set_problem
 from .settings_help import HELP
 
 _FLAT_SPECIALTY = SPECIALTY_SHAPES - REVOLVE_SHAPES  # just Mushroom now
@@ -97,10 +99,10 @@ def _caution_icon(size=14):
     pm.fill(Qt.transparent)
     p = QPainter(pm)
     p.setRenderHint(QPainter.Antialiasing)
-    p.setBrush(QColor("#f5b942"))
+    p.setBrush(theme_color("warn"))
     p.setPen(Qt.NoPen)
     p.drawPolygon(QPolygonF([QPointF(size / 2, 1), QPointF(size - 1, size - 1), QPointF(1, size - 1)]))
-    p.setPen(QColor("#1b1b28"))
+    p.setPen(theme_color("on_warn"))
     f = p.font()
     f.setBold(True)
     f.setPixelSize(int(size * 0.7))
@@ -179,7 +181,7 @@ class ControlsPanel(QWidget):
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._scroll = scroll
-        self._problems: dict[str, tuple[str, str, str]] = {}    # key -> (label css, widget css, tooltip)
+        self._problems: dict[str, str] = {}    # key -> tooltip before the problem was marked
 
         inner = QWidget()
         inner.setSizePolicy(QSizePolicy.Ignored, QSizePolicy.Preferred)
@@ -349,9 +351,9 @@ class ControlsPanel(QWidget):
                 keys.append(key)
         for key in keys:
             lbl, w, sec = self._rows[key]
-            self._problems[key] = (lbl.styleSheet(), w.styleSheet(), w.toolTip())
-            lbl.setStyleSheet("color: #f87171; font-weight: bold;")
-            w.setStyleSheet(w.styleSheet() + "border: 1px solid #f87171; border-radius: 3px;")
+            self._problems[key] = w.toolTip()
+            set_problem(lbl, True)
+            set_problem(w, True)
             w.setToolTip(f"<b>Problem:</b> {message}<br><br>{w.toolTip()}")
             sec.set_open(True)
         if keys:
@@ -359,10 +361,10 @@ class ControlsPanel(QWidget):
         return keys
 
     def clear_problems(self):
-        for key, (lbl_css, w_css, tip) in self._problems.items():
+        for key, tip in self._problems.items():
             lbl, w, _ = self._rows[key]
-            lbl.setStyleSheet(lbl_css)
-            w.setStyleSheet(w_css)
+            set_problem(lbl, False)
+            set_problem(w, False)
             w.setToolTip(tip)
         self._problems = {}
 

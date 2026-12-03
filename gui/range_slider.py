@@ -2,8 +2,10 @@
 from __future__ import annotations
 
 from PySide6.QtCore import QRectF, Qt, Signal
-from PySide6.QtGui import QColor, QPainter, QPen
+from PySide6.QtGui import QPainter, QPen
 from PySide6.QtWidgets import QSizePolicy, QWidget
+
+from .design.runtime import color as theme_color
 
 
 class RangeSlider(QWidget):
@@ -65,18 +67,18 @@ class RangeSlider(QWidget):
         p.setRenderHint(QPainter.Antialiasing)
         t = self._track()
         p.setPen(Qt.NoPen)
-        p.setBrush(QColor("#2a2a40"))
+        p.setBrush(theme_color("track"))
         p.drawRoundedRect(t, 3, 3)
         y_lo, y_hi = self._y(self._lo), self._y(self._hi)
-        p.setBrush(QColor("#5b8def"))
+        p.setBrush(theme_color("accent"))
         p.drawRoundedRect(QRectF(t.left(), y_hi, t.width(), y_lo - y_hi), 3, 3)
         fm = p.fontMetrics()
         for v, y in ((self._hi, y_hi), (self._lo, y_lo)):
-            p.setBrush(QColor("#e8ecff"))
-            p.setPen(QPen(QColor("#5b8def"), 2))
+            p.setBrush(theme_color("handle"))
+            p.setPen(QPen(theme_color("accent"), 2))
             p.drawEllipse(QRectF(t.center().x() - 7, y - 7, 14, 14))
             text = self.labels(v) if self.labels else str(v)
-            p.setPen(QColor("#c8d0f0"))
+            p.setPen(theme_color("text"))
             w = fm.horizontalAdvance(text)
             p.drawText(int(t.left() - 8 - w), int(y + fm.ascent() / 2 - 1), text)
         p.end()

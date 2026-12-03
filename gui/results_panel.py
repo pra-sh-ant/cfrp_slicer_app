@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 
 from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QColor, QFont
+from PySide6.QtGui import QFont
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
@@ -24,15 +24,11 @@ from PySide6.QtWidgets import (
 from cfrp_core.hints import fix_hint
 from cfrp_core.machine import MachineProfile
 
+from .design.runtime import color as theme_color
+from .design.runtime import repolish, set_tone
 from .viewer_gl import ViewerGL
 
-_STATUS_STYLE = {
-    "Pass": ("#143d22", "#4ade80"),
-    "Warning": ("#3d3014", "#fbbf24"),
-    "Fail": ("#3d1414", "#f87171"),
-    "Error": ("#3d1414", "#f87171"),
-    "": ("#2d2d40", "#9090a0"),
-}
+_KIND_ROLE = {"error": "error", "warning": "warn", "info": "info", "ok": "ok"}
 
 
 def layers_in(message: str) -> list[int]:
@@ -78,10 +74,9 @@ class IssuesPanel(QWidget):
         self._set_pill("")
 
     def _set_pill(self, status):
-        bg, fg = _STATUS_STYLE.get(status, _STATUS_STYLE[""])
-        self._pill.setText(f"  {status or '—'}  ")
-        self._pill.setStyleSheet(f"background:{bg};color:{fg};border-radius:9px;padding:2px 6px;"
-                                 f"font-weight:bold;")
+        self._pill.setText(status or "—")
+        self._pill.setProperty("status", status)          # coloured by the style sheet
+        repolish(self._pill)
 
     def _show_list(self, on):
         self._toggle.setArrowType(Qt.UpArrow if on else Qt.DownArrow)
@@ -89,12 +84,11 @@ class IssuesPanel(QWidget):
 
     def _add(self, kind, text):
         icon = {"error": "✖", "warning": "⚠", "info": "ℹ", "ok": "✔"}[kind]
-        color = {"error": "#f87171", "warning": "#fbbf24", "info": "#93c5fd", "ok": "#4ade80"}[kind]
         layers = layers_in(text)
         suffix = "   → click to show layer" if layers else ""
         hint = fix_hint(text) if kind in ("error", "warning") else ""
         item = QListWidgetItem(f"{icon}  {text}{suffix}" + (f"\n      How to fix: {hint}" if hint else ""))
-        item.setForeground(QColor(color))
+        item.setForeground(theme_color(_KIND_ROLE[kind]))
         item.setData(Qt.UserRole, layers[0] if layers else None)
         item.setToolTip(text + (f"\n\nHow to fix: {hint}" if hint else ""))
         self._list.addItem(item)
@@ -213,7 +207,7 @@ class DashboardTab(QScrollArea):
             if key.startswith("─"):
                 sep = QLabel()
                 sep.setFixedHeight(1)
-                sep.setStyleSheet("background: #2e2e44; margin: 4px 0;")
+                sep.setObjectName("separator")
                 self._layout.addWidget(sep)
                 self._labels.append(sep)
                 continue
@@ -233,7 +227,8 @@ class DashboardTab(QScrollArea):
         for note in list(constraint_notes) + list(info_notes):
             lbl = QLabel(f"ℹ  {note}")
             lbl.setWordWrap(True)
-            lbl.setStyleSheet("color: #93c5fd; padding: 4px;")
+            lbl.setContentsMargins(4, 4, 4, 4)
+            set_tone(lbl, "info")
             self._layout.addWidget(lbl)
             self._labels.append(lbl)
 

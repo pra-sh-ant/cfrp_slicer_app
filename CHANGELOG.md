@@ -5,6 +5,29 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
+- Light theme next to the dark one: View > Theme > System / Dark / Light,
+  applied at once and remembered. System follows the Windows setting.
+- Unchecked check boxes now show their box (they were invisible on the dark
+  background); check boxes, radio buttons and spin-box arrows have drawn
+  indicators; every control is at least 24 px high.
+- Contrast raised to WCAG AA: the primary button (white on blue was 3.2:1,
+  now 5.5:1), input borders (1.6:1, now 3.6:1 on the window, 3.2:1 on a field)
+  and muted text.
+- The style sheet is set on the application, so dialogs and pop-ups match.
+
+### Internal
+- `gui/design/`: `tokens.py` (colour roles of both themes, spacing, type and
+  size scales, WCAG contrast check; no Qt), `style.py` (style sheet from the
+  tokens), `runtime.py` (theme manager, `color(role)`, `set_tone`,
+  `set_problem`), `icons/`. `gui/theme.py` kept as a shim.
+- No colour literal left in `gui/` outside `gui/design/`: status pills, issue
+  lists, problem marks, the viewer legend and background, the range slider
+  and the PCB canvas take theme roles and repaint on a switch.
+- `tests/test_design_tokens.py`: contrast of every declared pair in both
+  themes, the literal scan, visible unchecked indicators, 24 px controls,
+  theme switch. `tools/ui_snapshots.py --theme both`.
+
 ### Internal (repo cleanup, phase 0 of docs/PLAN_REMAKE_2026-12.md)
 - `docs/PLAN_REMAKE_2026-12.md`: UI audit of the running app (screenshots,
   contrast measured from the theme), code and file audit, and the plan to

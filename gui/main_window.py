@@ -6,7 +6,7 @@ import math
 import pathlib
 
 from PySide6.QtCore import QByteArray, QSettings, Qt, QTimer
-from PySide6.QtGui import QKeySequence, QShortcut
+from PySide6.QtGui import QActionGroup, QKeySequence, QShortcut
 from PySide6.QtWidgets import (
     QFileDialog,
     QLabel,
@@ -24,9 +24,10 @@ from PySide6.QtWidgets import (
 from cfrp_core.machine import DEFAULT_MACHINE
 
 from .controls_panel import ControlsPanel
+from .design.runtime import CHOICES as THEME_CHOICES
+from .design.runtime import manager as theme_manager
 from .results_panel import ResultsPanel
 from .slicer_worker import SlicerWorker
-from .theme import STYLE
 
 _DEBOUNCE_MS = 500
 _MAX_RECENT = 8
@@ -178,6 +179,18 @@ class MainWindow(QMainWindow):
         act_spec.setToolTip("Standard test specimens (flexure, short-beam, tensile, ...) as a bed in one stroke")
         act_spec.triggered.connect(self._test_specimens)
 
+        view_menu = mb.addMenu("View")
+        theme_menu = view_menu.addMenu("Theme")
+        self._theme_group = QActionGroup(self)
+        self._theme_actions = {}
+        for choice in THEME_CHOICES:
+            act = theme_menu.addAction(choice.capitalize())
+            act.setCheckable(True)
+            act.setToolTip("System follows the light or dark setting of Windows")
+            act.triggered.connect(lambda _=False, c=choice: self.set_theme(c))
+            self._theme_group.addAction(act)
+            self._theme_actions[choice] = act
+
         help_menu = mb.addMenu("Help")
         act_about = help_menu.addAction("About CFRP Slicer Pro…")
         act_about.triggered.connect(self._show_about)
@@ -239,8 +252,8 @@ class MainWindow(QMainWindow):
         sb.addPermanentWidget(self._cancel_btn)
         self.setStatusBar(sb)
 
-        # --- theme ----------------------------------------------------------
-        self.setStyleSheet(STYLE)
+        # --- theme: on the application, so dialogs and pop-ups match --------
+        self.set_theme(theme_manager().load(self._settings), save=False)
 
         # --- debounce timer -------------------------------------------------
         self._timer = QTimer()
@@ -718,6 +731,12 @@ class MainWindow(QMainWindow):
     # ------------------------------------------------------------------
     # About dialog
     # ------------------------------------------------------------------
+    def set_theme(self, choice: str, save: bool = True):
+        """System, dark or light; applies at once, no restart."""
+        theme_manager().set_choice(choice, self._settings, save=save)
+        for c, act in self._theme_actions.items():
+            act.setChecked(c == choice)
+
     def _show_about(self):
         import sys
 

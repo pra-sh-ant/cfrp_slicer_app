@@ -78,6 +78,9 @@ from cfrp_core.diw.design import crossovers, pad_shape, trace_shape
 from cfrp_core.diw.presets import DIELECTRIC_PRESETS, INK_PRESETS, apply_preset
 from cfrp_core.diw.router import ratsnest as ed_ratsnest
 
+from .design.runtime import color as theme_color
+from .design.runtime import css
+from .design.runtime import manager as theme_manager
 from .settings_help import DIW_HELP
 
 MODES = (("Structural: fibre + electronics", "structural"), ("Fibre board only", "fibre"),
@@ -125,15 +128,17 @@ Carbon fibre conducts electricity: the slicer puts an insulating layer under eve
 
 _HOLE_ROLES = {"steer": "Steer round", "bolt": "Bolt hole (wrap first)", "drill": "Drill after curing"}
 
-_COL = {
-    "board": QColor("#2b2f38"), "board_edge": QColor("#8d96b8"), "hole": QColor("#0d0d12"),
-    "hole_bolt": QColor("#e8b04a"), "hole_drill": QColor("#d9534f"),
-    "trace": QColor("#c9cdd8"), "pad": QColor("#e2c26a"), "zone_conductor": QColor(201, 205, 216, 90),
-    "zone_dielectric": QColor(76, 200, 150, 70), "zone_keepout": QColor(240, 90, 90, 60),
-    "sel": QColor("#5b8def"), "draft": QColor("#f5b942"), "grid": QColor(255, 255, 255, 18),
-    "grid10": QColor(255, 255, 255, 38), "label": QColor("#9aa3c8"),
-    "trace2": QColor("#e7a7ff"), "bridge": QColor(76, 200, 150, 150), "pin1": QColor("#ff7a59"),
-}
+_COL: dict[str, QColor] = {}       # canvas colours of the current theme (filled in place)
+_COL_ROLES = ("board", "board_edge", "hole", "hole_bolt", "hole_drill", "trace", "trace2", "pad", "pin1",
+              "zone_conductor", "zone_dielectric", "zone_keepout", "bridge", "sel", "sel_fill", "draft",
+              "link", "grid", "grid10", "label", "vertex", "bg")
+
+
+def _refresh_colours(_theme=None):
+    _COL.update({k: theme_color("pcb_" + k) for k in _COL_ROLES})
+
+
+_refresh_colours()
 
 WIDTHS = (("Thin (0.6 mm)", 0.6), ("Normal (1.0 mm)", 1.0), ("Wide - power (2.0 mm)", 2.0))
 
@@ -158,7 +163,7 @@ class _Canvas(QGraphicsView):
         self.grid = 1.0
         self._pan = None
         self._space = False
-        self.setBackgroundBrush(QColor("#15151f"))
+        self.setBackgroundBrush(_COL["bg"])
 
     def drawBackground(self, painter, rect):
         super().drawBackground(painter, rect)
@@ -305,6 +310,7 @@ class PcbEditor(QWidget):
 
         self.scene = QGraphicsScene(self)
         self.canvas = _Canvas(self.scene)
+        theme_manager().changed.connect(self._theme_changed)
         self.canvas.pressed.connect(self._press)
         self.canvas.moved.connect(self._move)
         self.canvas.released.connect(self._release)
@@ -1330,6 +1336,11 @@ class PcbEditor(QWidget):
     # ------------------------------------------------------------------
     # Drawing
     # ------------------------------------------------------------------
+    def _theme_changed(self, _theme=None):
+        _refresh_colours()
+        self.canvas.setBackgroundBrush(_COL["bg"])
+        self.redraw()
+
     def redraw(self, live=False):
         self.scene.clear()
         d = self._preview or self.design
@@ -1402,16 +1413,16 @@ class PcbEditor(QWidget):
             pts, _ = ed._points(d, vt)
             for px, py in pts:
                 self.scene.addRect(QRectF(px - r, py - r, 2 * r, 2 * r), QPen(_COL["sel"], 0.08),
-                                   QBrush(QColor("#e8ecff")))
+                                   QBrush(_COL["vertex"]))
         if self.show_links.isChecked():
-            pen_l = QPen(QColor(245, 185, 66, 200), 0.12, Qt.DashLine)
+            pen_l = QPen(_COL["link"], 0.12, Qt.DashLine)
             for link in ed_ratsnest(d):
                 self.scene.addLine(link["a"][0], link["a"][1], link["b"][0], link["b"][1], pen_l)
         if getattr(self, "_band", None):
             x0, y0 = self._band
             x1, y1 = self._cursor
             self.scene.addRect(QRectF(min(x0, x1), min(y0, y1), abs(x1 - x0), abs(y1 - y0)),
-                               QPen(_COL["sel"], 0.1, Qt.DashLine), QBrush(QColor(91, 141, 239, 30)))
+                               QPen(_COL["sel"], 0.1, Qt.DashLine), QBrush(_COL["sel_fill"]))
         pen = QPen(_COL["draft"], 0.12, Qt.DashLine)
         if self._draft:
             pts = self._draft + [self._cursor]
@@ -1461,7 +1472,7 @@ class PcbEditor(QWidget):
         res = drc(self.design, self.diw_config())
         self.last_drc = res
         self.drc_list.clear()
-        color = {"Pass": "#4ade80", "Warning": "#fbbf24", "Fail": "#f87171"}[res["status"]]
+        color = css({"Pass": "ok", "Warning": "warn", "Fail": "error"}[res["status"]])
         plain = {"Pass": "All good: nothing touches, everything fits on the board.",
                  "Warning": "Printable, but check the yellow notes below.",
                  "Fail": "Fix the red problems below before printing."}[res["status"]]
@@ -1478,12 +1489,12 @@ class PcbEditor(QWidget):
             self.drc_list.addItem(it)
         for n in res.get("notes", ()):
             it = QListWidgetItem("ℹ " + n)
-            it.setForeground(QColor("#93c5fd"))
+            it.setForeground(theme_color("info"))
             self.drc_list.addItem(it)
         for t in res["traces"]:
             it = QListWidgetItem(f"ℹ {t['name']}: {t['length_mm']:.1f} mm long, about {_ohms(t['resistance_ohm'])}, "
                                  f"up to {t['capacity_a']:.2g} A" + (" (level 2)" if t.get("level") == 2 else ""))
-            it.setForeground(QColor("#93c5fd"))
+            it.setForeground(theme_color("info"))
             self.drc_list.addItem(it)
 
     # ------------------------------------------------------------------

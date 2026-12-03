@@ -435,13 +435,13 @@ def test_failed_slice_marks_the_setting_it_names(panel):
     keys = panel.mark_problems("Layer Height must be greater than 0 mm (got 0).")
     assert keys == ["layer_height"]                       # not "height": the longer label wins
     lbl, w, sec = panel._rows["layer_height"]
-    assert "f87171" in lbl.styleSheet() and "Problem:" in w.toolTip() and sec.is_open()
+    assert lbl.property("problem") == "true" and "Problem:" in w.toolTip() and sec.is_open()
     assert panel.mark_problems("Track Gap must be greater than 0 mm.\nMin Bend Radius cannot be negative.") == \
         ["min_radius", "track_gap"]
-    assert "f87171" not in panel._rows["layer_height"][0].styleSheet()      # the earlier marks are cleared
+    assert panel._rows["layer_height"][0].property("problem") != "true"      # the earlier marks are cleared
     assert panel.mark_problems("geometry.width_mm: Input should be a valid number") == ["width"]
     panel.clear_problems()
-    assert "f87171" not in panel._rows["width"][1].styleSheet()
+    assert panel._rows["width"][1].property("problem") != "true"
     assert panel.mark_problems("Something else went wrong.") == []
 
 

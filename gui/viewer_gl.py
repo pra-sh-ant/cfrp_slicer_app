@@ -44,6 +44,8 @@ except Exception:          # pragma: no cover - environment without OpenGL
 from cfrp_core.machine import MachineProfile
 
 from . import toolpath_mesh as tm
+from .design.runtime import color as theme_color
+from .design.runtime import manager as theme_manager
 
 MAX_DRAW_POINTS = 400_000
 
@@ -286,7 +288,7 @@ class Legend(QWidget):
             p.setPen(Qt.NoPen)
             p.setBrush(grad)
             p.drawRoundedRect(QRectF(x0, 5, x1 - x0, 11), 3, 3)
-            p.setPen(QColor("#b8bcd8"))
+            p.setPen(theme_color("viewer_text"))
             p.drawText(8, 15, lo)
             p.drawText(int(x1 + 6), 15, hi)
             for t, text in lg.get("ticks", []):
@@ -294,7 +296,7 @@ class Legend(QWidget):
                 p.drawLine(int(x), 16, int(x), 19)
                 p.drawText(int(x - fm.horizontalAdvance(text) / 2), h - 1, text)
             if lg.get("note"):
-                p.setPen(QColor("#f5b942") if "below" in lg["note"] else QColor("#6fd39a"))
+                p.setPen(theme_color("warn" if "below" in lg["note"] else "ok"))
                 p.drawText(int(self.width() - fm.horizontalAdvance(lg["note"]) - 8), 15, lg["note"])
         else:
             x = 8
@@ -302,7 +304,7 @@ class Legend(QWidget):
                 p.setPen(Qt.NoPen)
                 p.setBrush(QColor.fromRgbF(*map(float, rgb)))
                 p.drawRoundedRect(QRectF(x, 8, 12, 12), 2, 2)
-                p.setPen(QColor("#c0c4dc"))
+                p.setPen(theme_color("viewer_text"))
                 p.drawText(x + 17, 18, label)
                 x += 17 + fm.horizontalAdvance(label) + 16
                 if x > self.width() - 40:
@@ -427,7 +429,8 @@ class ViewerGL(QWidget):
             fmt.setSamples(4)
             fmt.setDepthBufferSize(24)
             self._view.setFormat(fmt)
-            self._view.setBackgroundColor('#15151f')
+            self._view.setBackgroundColor(theme_color("viewer_bg"))
+            theme_manager().changed.connect(self._theme_changed)
             self._view.setCameraPosition(distance=300, elevation=30, azimuth=-50)
             self._view.clicked.connect(self._pick)
             self._view.key_view.connect(lambda n: self.fit() if n == "fit" else self.set_view(n))
@@ -955,6 +958,11 @@ class ViewerGL(QWidget):
 
     def view_top(self):
         self.set_view("top")
+
+    def _theme_changed(self, _theme=None):
+        if self._view is not None:
+            self._view.setBackgroundColor(theme_color("viewer_bg"))
+        self.legend.update()
 
     def fit(self):
         if self._view is None:
