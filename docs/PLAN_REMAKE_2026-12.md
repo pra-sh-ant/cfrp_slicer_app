@@ -380,6 +380,8 @@ setting ignored and no slice error. Review with Prashant still to do.
 | 3.4 | Export G-code as the primary action; report and CSV in the same menu | One export menu | S |
 | 3.5 | Accessibility announcement when a slice finishes (Qt 6.8+ `QAccessibleAnnouncementEvent`; skipped on older Qt) | Test sees the event | XS |
 
+Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.md) reviews every clickable control; its tasks C1 to C9 extend 3.4 (C1), add C2 and C3 to phase 3, and fold the rest into 4.x, 5.x and 6.1.
+
 ### Phase 4: Specimens and Calibrate
 
 | # | Task | Acceptance | Size |
