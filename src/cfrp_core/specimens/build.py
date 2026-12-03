@@ -31,7 +31,7 @@ from ..geometry._common import local_bend_radii
 from ..geometry.serpentine import zigzag_fits
 from ..machine import MachineProfile
 from ..pipeline import SliceResult, slice_part
-from .layout import layout
+from .layout import DoesNotFit, layout
 from .naming import JobName, check_level, check_project, trace_id
 from .templates import SpecimenTemplate, get_template
 
@@ -399,6 +399,27 @@ def preview_job(job: SpecimenJob, base: ProcessConfig | None = None, machine: Ma
     return out
 
 
+def fitting_job(job: SpecimenJob, base: ProcessConfig | None = None, machine: MachineProfile = SPECIMEN_MACHINE,
+                root=None) -> SpecimenJob | None:
+    """`job` with as many specimens per level as the bed holds (spares kept
+    while there is room for one test specimen besides them), or None when
+    not even one fits. A job that fits comes back as it is; other errors
+    (not about the bed's size) are raised as preview_job raises them."""
+    current = job
+    while True:
+        try:
+            preview_job(current, base, machine, root)
+            return current
+        except DoesNotFit as exc:
+            per_bed = len(current.levels) if current.mix_levels and len(current.levels) > 1 else 1
+            now = current.count_per_level + current.spare_per_level
+            per_level = min(exc.fits // per_bed, now - 1)      # always fewer: the loop ends
+            if per_level < 1:
+                return None
+            spares = min(current.spare_per_level, per_level - 1)
+            current = current.model_copy(update={"count_per_level": per_level - spares, "spare_per_level": spares})
+
+
 def _bed(job, template, levels, base, machine, date):
     """A bed of specimens in one stroke (steps S2, S3): the padded outlines
     as separate boxes of an STL, sliced with Print All Islands, so the
@@ -479,6 +500,10 @@ def _bed_header(plan, job, name, traces, roles):
     return "".join(f"; {line}\n" for line in lines)
 
 
+# The printed bed map's line colours (a viewer may swap them for its theme's).
+MAP_LINE, MAP_GUIDE = "#000", "#888"
+
+
 def bed_map_svg(machine: MachineProfile, plans, rows, title: str) -> str:
     """The bed seen from above, 1:1 in mm (print at 100 %): each specimen's
     nominal outline, padded slot and ID, the front edge at the bottom."""
@@ -489,21 +514,21 @@ def bed_map_svg(machine: MachineProfile, plans, rows, title: str) -> str:
            f'<text x="2" y="-6" font-size="3.2">{escape(title)}</text>',
            f'<text x="2" y="-2" font-size="2.4">Bed {bx:g} x {by:g} mm seen from above; front edge at the '
            f'bottom; solid = nominal specimen, dashed = slot with fibre pad.</text>',
-           f'<rect x="0" y="0" width="{bx:g}" height="{by:g}" fill="none" stroke="#000" stroke-width="0.4"/>']
+           f'<rect x="0" y="0" width="{bx:g}" height="{by:g}" fill="none" stroke="{MAP_LINE}" stroke-width="0.4"/>']
     for plan, row in zip(plans, rows, strict=True):
         cx, cy = plan.centre
         y = by - cy                                     # SVG y runs down; the bed's front is y = 0
         px, py = plan.x_mm / 2 + plan.pad_mm, plan.y_mm / 2 + plan.pad_mm
         if plan.template.outline == "disc":
-            out.append(f'<circle cx="{cx:.2f}" cy="{y:.2f}" r="{px:.2f}" fill="none" stroke="#888" '
+            out.append(f'<circle cx="{cx:.2f}" cy="{y:.2f}" r="{px:.2f}" fill="none" stroke="{MAP_GUIDE}" '
                        f'stroke-width="0.25" stroke-dasharray="1 1"/>')
-            out.append(f'<circle cx="{cx:.2f}" cy="{y:.2f}" r="{plan.x_mm / 2:.2f}" fill="none" stroke="#000" '
+            out.append(f'<circle cx="{cx:.2f}" cy="{y:.2f}" r="{plan.x_mm / 2:.2f}" fill="none" stroke="{MAP_LINE}" '
                        f'stroke-width="0.35"/>')
         else:
             out.append(f'<rect x="{cx - px:.2f}" y="{y - py:.2f}" width="{2 * px:.2f}" height="{2 * py:.2f}" '
-                       f'fill="none" stroke="#888" stroke-width="0.25" stroke-dasharray="1 1"/>')
+                       f'fill="none" stroke="{MAP_GUIDE}" stroke-width="0.25" stroke-dasharray="1 1"/>')
             out.append(f'<rect x="{cx - plan.x_mm / 2:.2f}" y="{y - plan.y_mm / 2:.2f}" width="{plan.x_mm:.2f}" '
-                       f'height="{plan.y_mm:.2f}" fill="none" stroke="#000" stroke-width="0.35"/>')
+                       f'height="{plan.y_mm:.2f}" fill="none" stroke="{MAP_LINE}" stroke-width="0.35"/>')
         size = max(1.6, min(4.0, plan.y_mm * 0.3))
         label = escape(specimen_label(row))
         out.append(f'<text x="{cx:.2f}" y="{y + size * 0.35:.2f}" font-size="{size:.2f}" '

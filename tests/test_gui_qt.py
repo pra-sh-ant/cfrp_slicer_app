@@ -683,7 +683,7 @@ def test_specimens_dialog_builds_the_job_and_plans_it(app, tmp_path):
     assert [lv.code for lv in job.levels] == ["L", "H"] and job.count_per_level == 12
     assert "L: 61.44 x 13 mm, 5 layers" in dlg.plan_lbl.text() and dlg.write_btn.isEnabled()
     dlg.template.setCurrentIndex(dlg.template.findData("D3039-T-0"))       # 250 mm: not on a 180 bed
-    assert "does not fit" in dlg.plan_lbl.text() and not dlg.write_btn.isEnabled()
+    assert "does not fit" in dlg.summary.toolTip() and not dlg.write_btn.isEnabled()   # said once, in the footer
 
 
 def test_specimens_dialog_writes_the_same_files_as_the_cli(app, tmp_path):
@@ -766,8 +766,9 @@ def test_specimens_page_previews_the_bed_without_slicing(app, tmp_path):
     page.form.spares.setValue(1)
     page.form.mix.setChecked(True)                              # both levels on one bed
     assert page.preview.files.count() == 1 and "14 specimen" in page.preview.title.text()
-    page.form.count.setValue(40)                                # does not fit: said, not drawn
-    assert "do not fit" in page.preview.note.text() and not page.form.write_btn.isEnabled()
+    page.form.count.setValue(40)                                # does not fit: said at Per level, what fits drawn
+    assert "Too many for the bed" in page.form.count_note.text() and not page.form.write_btn.isEnabled()
+    assert "fit" in page.preview.title.text() and page.preview.current_svg()
 
 
 def test_main_window_library_loads_parts_and_adds_specimens(win):

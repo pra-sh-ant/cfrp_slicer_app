@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phases 4 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 in progress (4.1 done 2026-12-03); phases 5 and 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -387,6 +387,8 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 | # | Task | Acceptance | Size |
 |---|---|---|---|
 | 4.1 | Specimens opens on a job that fits (D7264, 1.6 mm, 180 x 180 machine); one message at its cause with the fix; the bed drawn dark with the slots that fit | No red text on first open | S |
+
+4.1 done 2026-12-03. The page checks the bed of the machine in use, not a fixed 180 x 180 (the app's default bed is 180 x 220; the bundled machine preset "CFRP printer 180 x 180" is the specimen machine), and the summary names it. Too many specimens: one message at Per level with the counts and "Use N per level" (`specimens.fitting_job`, spares kept while there is room); the preview draws the slots that fit. The preview is drawn in theme colours; the saved map stays black on white. Found on the way: a Fill Centre GEOS crash (invalid buffer of the laid track), fixed with a Hypothesis example.
 | 4.2 | Optional Vf fields empty with a placeholder; a progress list per file while writing | No fake zeros | S |
 | 4.3 | Calibrate workspace: each coupon card says what it measures, writes its G-code, and has a field for the measured value that updates the material preset | A measured min bend radius ends up in the user's material copy | M |
 

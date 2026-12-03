@@ -6,11 +6,28 @@ outputs identical are listed under "Internal".
 ## [Unreleased]
 
 ### Fixed
+- Fill Centre could stop the slice with a GEOS "unable to assign free hole
+  to a shell" error (found on a heptagon, gap 1.07 mm, bend radius 2 mm):
+  the laid track buffered into an invalid polygon. It is repaired before
+  the centre's free area is worked out; other parts slice as before.
 - Fill Centre after an inward Corner-Step Spiral (or Archimedean) could
   start on the far line of the centre fill when that corner was nearer by
   a hair, so the way in crossed the fill's own lines (found on a 48 x 30
   plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
   in crosses nothing, then the nearest; other parts slice as before.
+
+### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
+- Test prints > Specimens opens on a job that fits the bed: D7264 flexure
+  bars, 1.6 mm thick. The summary under the form names the machine in use
+  and its bed size.
+- Too many specimens for the bed is said once, at Per level, with the
+  counts ("Too many for the bed: 14 fit (2 across x 7 down), 42 asked
+  for") and a button that sets as many as fit, keeping the spares ("Use
+  12 per level"). The bed preview draws the specimens that fit ("Bed
+  preview: 14 of 42 fit").
+  Other faults are one line under the form.
+- The bed preview is drawn in the app's colours (dark on the dark theme);
+  the map saved with the files stays black on white.
 
 ### Changed (controls audit, docs/AUDIT_CONTROLS_2026-12.md: tasks C1 to C9)
 - Ctrl+S saves the project (part settings, board, specimen job), not only
@@ -147,6 +164,11 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_core.specimens.layout.DoesNotFit` (a ValueError with the counts,
+  same message as before) and `fitting_job()` (the job cut down to what
+  the bed holds); `MAP_LINE` / `MAP_GUIDE` name the map's two colours so
+  the GUI can redraw it in theme colours. `tests/test_gui_specimens.py`
+  covers task 4.1.
 - `cfrp_app.presets` stores the user's Part presets as the Library's saved
   parts (`cfrp_core.library.my_parts`, `save_part`); `PresetPicker` takes
   `save_values` and emits `list_changed`. `gui/print_tests_page.py` is the

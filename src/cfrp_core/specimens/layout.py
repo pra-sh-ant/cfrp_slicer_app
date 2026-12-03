@@ -10,6 +10,16 @@ import random
 from dataclasses import dataclass
 
 
+class DoesNotFit(ValueError):
+    """Too many specimens for the bed. Carries the counts, so a caller can
+    say how many fit and lay out those (remake plan task 4.1)."""
+
+    def __init__(self, message: str, count: int, cols: int, rows: int):
+        super().__init__(message)
+        self.count, self.cols, self.rows = count, cols, rows
+        self.fits = cols * rows
+
+
 @dataclass(frozen=True)
 class Slot:
     index: int                    # 1-based, row by row from the front left
@@ -26,10 +36,10 @@ def grid(count, size_x, size_y, gap, bed_x, bed_y, margin):
     if count < 1:
         raise ValueError("A bed needs at least one specimen.")
     if cols * rows < count:
-        raise ValueError(
+        raise DoesNotFit(
             f"{count} specimens of {size_x:g} x {size_y:g} mm with {gap:g} mm gaps do not fit on a "
             f"{bed_x:g} x {bed_y:g} mm bed with a {margin:g} mm margin: {cols * rows} fit "
-            f"({cols} across x {rows} down).")
+            f"({cols} across x {rows} down).", count, cols, rows)
     rows = math.ceil(count / cols)
     span_x = cols * size_x + (cols - 1) * gap
     span_y = rows * size_y + (rows - 1) * gap
@@ -48,4 +58,4 @@ def layout(levels, count_per_level, size_x, size_y, gap, bed_x, bed_y, margin, r
     return [Slot(i + 1, c, code) for i, (c, code) in enumerate(zip(centres, codes, strict=True))]
 
 
-__all__ = ["Slot", "grid", "layout"]
+__all__ = ["DoesNotFit", "Slot", "grid", "layout"]

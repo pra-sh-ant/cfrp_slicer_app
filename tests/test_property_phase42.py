@@ -34,6 +34,13 @@ def _plate(w, h, *holes):
 # hollow, the nearest fill line was shifted, and the fill started on its far
 # line by 0.02 mm, so the way in crossed the lines below.
 @example(shape=_plate(48, 30), pattern=CORNER, gap=1.484375, r_min=3.0, layers=1, centre=True, keep=False)
+# Fill Centre on a heptagon: GEOS buffered the laid track into nested shells
+# (an invalid polygon) and the overlay with the hollow raised a TopologyException.
+@example(shape=([(45.314309937401696, 29.470650474813688), (31.487905459709953, 41.08504512843089),
+                 (31.394760504318505, 58.959811117955596), (45.820063363212164, 68.31349898592424),
+                 (60.98228575833389, 63.771350757828664), (70.2440884663857, 50.0),
+                 (62.01835045251633, 34.92946520841391)], []),
+         pattern=AUTO, gap=1.072265625, r_min=2.0, layers=2, centre=True, keep=False)
 @settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(shape=outline(), pattern=st.sampled_from(PATTERNS), gap=st.floats(0.9, 1.8), r_min=st.floats(1.0, 3.5),
        layers=st.integers(1, 2), centre=st.booleans(), keep=st.booleans())

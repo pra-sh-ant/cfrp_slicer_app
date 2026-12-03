@@ -689,6 +689,8 @@ def centre_fill(path, region, gap, at_end=True, anchor=None, line=None):
     target = anchor if anchor is not None else (path[-1] if at_end else path[0])
     point = Point(target)
     laid = LineString(path).buffer(gap * 0.98, join_style=1)
+    if not laid.is_valid:                 # GEOS can buffer a track into nested shells
+        laid = shapely.make_valid(laid)
     free = region.buffer(-gap / 2.0, join_style=1).difference(laid)
     comps = [g for g in getattr(free, 'geoms', [free]) if g.geom_type == 'Polygon' and g.area > 0.5 * gap * gap]
     if not comps:

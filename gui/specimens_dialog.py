@@ -40,8 +40,12 @@ from PySide6.QtWidgets import (
 
 from cfrp_core.legacy import parse_layup
 from cfrp_core.specimens import (
+    MAP_GUIDE,
+    MAP_LINE,
+    DoesNotFit,
     LevelSpec,
     SpecimenJob,
+    fitting_job,
     list_templates,
     make_specimen_job,
     plan_specimen,
@@ -52,6 +56,10 @@ from cfrp_core.specimens import (
 )
 
 from .design.runtime import css, set_tone
+from .design.runtime import manager as theme_manager
+
+# A new form opens on a job that fits the 180 x 180 printer (remake plan task 4.1).
+DEFAULT_TEMPLATE = "D7264-FLEX-32"
 
 
 def _spin(lo, hi, value, step, decimals=2, suffix=" mm"):
@@ -110,8 +118,11 @@ class SpecimenForm(QWidget):
         self._base, self._machine, self._root = base, machine, root
         self.files, self.job, self._worker = [], None, None
         self.pages, self.error = [], ""          # preview_job of the current job, or why it cannot print
+        self.asked = 0                           # specimens asked for per file (pages may hold fewer: those that fit)
+        self._fit: SpecimenJob | None = None     # the job cut down to what fits, while it does not
         lay = QVBoxLayout(self)
         form = QFormLayout()
+        self._form = form
         form.setFieldGrowthPolicy(QFormLayout.AllNonFixedFieldsGrow)
         form.setRowWrapPolicy(QFormLayout.DontWrapRows)
         lay.addLayout(form)
@@ -165,6 +176,20 @@ class SpecimenForm(QWidget):
         self.count.setValue(12)
         self.count.setToolTip("Specimens per level. 1 with no spares = a single specimen per file.")
         form.addRow("Per level", self.count)
+        # Too many for the bed: said here, at the cause, with the fix (one click).
+        self.count_note = QLabel()
+        self.count_note.setWordWrap(True)
+        set_tone(self.count_note, "error")
+        self.fit_btn = QPushButton("Use what fits")      # the number is filled in when it applies
+        self.fit_btn.setToolTip("Ask for as many as fit the bed (spares kept while there is room)")
+        self.fit_btn.clicked.connect(self.use_what_fits)
+        self._fit_box = QWidget()
+        fit_lay = QVBoxLayout(self._fit_box)
+        fit_lay.setContentsMargins(0, 0, 0, 0)
+        fit_lay.addWidget(self.count_note)
+        fit_lay.addWidget(self.fit_btn, 0, Qt.AlignLeft)
+        form.addRow("", self._fit_box)
+        form.setRowVisible(self._fit_box, False)
         self.spares = QSpinBox()
         self.spares.setRange(0, 50)
         self.spares.setValue(2)
@@ -242,6 +267,8 @@ class SpecimenForm(QWidget):
         else:
             self._add_level("L", 1.2, "")
             self._add_level("H", 0.6, "")
+            if DEFAULT_TEMPLATE in self._templates:       # 1.6 mm (the spin box's start) fits the bed
+                self.template.setCurrentIndex(list(self._templates).index(DEFAULT_TEMPLATE))
         self.template.currentIndexChanged.connect(self._update_plan)
         for w in (self.thickness, self.layer_h, self.count, self.spares, self.gap, self.margin, self.seed,
                   self.tex, self.density):
@@ -348,13 +375,17 @@ class SpecimenForm(QWidget):
 
     def _update_plan(self, *_):
         """What the job will print, before any slicing: sizes, pad, layers,
-        how many files, the template's warnings. Red, with Write off, when
-        the job cannot be printed."""
+        how many files, the template's warnings. A problem is said once, in
+        red, with Write off: too many for the bed at Per level (with the fix,
+        and the slots that fit drawn), anything else in the footer."""
         t = self._templates.get(self.template.currentData())
         if t is None:
             return
         self.about.setText(f"{t.standard}; checked: {t.edition_checked}." + "".join(f"\n{n}" for n in t.notes))
         machine = self._machine()
+        bed = f"{machine.name} ({machine.bed_x_mm:g} x {machine.bed_y_mm:g} mm bed)"
+        self._fit = None
+        self._form.setRowVisible(self._fit_box, False)
         try:
             job = self.current_job()
             r_min = self._base().min_radius_mm
@@ -365,29 +396,62 @@ class SpecimenForm(QWidget):
                              f"{'/'.join(f'{a:g}' for a in p.layup)}, pad "
                              f"{serpentine_pad(lv.track_gap_mm, r_min, job.pad):g} mm")
                 lines += [f"  ! {w}" for w in p.warnings if f"  ! {w}" not in lines]   # each warning once
-            self.pages = preview_job(job, self._base(), machine, self._root)   # the bed must lay out too
             n = job.count_per_level + job.spare_per_level
             one_bed = job.mix_levels and len(job.levels) > 1
             files = 1 if one_bed else len(job.levels)
             per_file = n * len(job.levels) if one_bed else n
-            lines.append(f"{files} file(s), {per_file} specimen(s) each, on a {machine.bed_x_mm:g} x "
-                         f"{machine.bed_y_mm:g} mm bed (Machine settings).")
+            self.asked = per_file
+            lines.append(f"{files} file(s), {per_file} specimen(s) each, on {bed} (Machine settings).")
             set_tone(self.plan_lbl, None)
             self.plan_lbl.setText("\n".join(lines))
+            try:
+                self.pages = preview_job(job, self._base(), machine, self._root)   # the bed must lay out too
+            except DoesNotFit as exc:
+                self._too_many(job, exc, machine)
+                return
             warn = sum(line.startswith("  !") for line in lines)
             self._set_summary(f"{files} file(s) x {per_file} specimen(s): ready"
-                              + (f"; {warn} warning(s), see the plan at the end of the form" if warn else ""),
-                              ok=True)
+                              + (f"; {warn} warning(s), see the plan at the end of the form" if warn else "")
+                              + f" · {bed}", ok=True)
             self.write_btn.setEnabled(self._worker is None)
         except ValueError as exc:
             self.pages, self.error = [], str(exc).split("\n")[0]
-            set_tone(self.plan_lbl, "error")
-            self.plan_lbl.setText("Cannot print this: " + self.error)
+            self.plan_lbl.setText("")
             self._set_summary("Cannot print this: " + self.error, ok=False)
             self.write_btn.setEnabled(False)
         else:
             self.error = ""
         self.changed.emit()
+
+    def _too_many(self, job, exc: DoesNotFit, machine):
+        """Say it at Per level, with the largest job that fits as the fix,
+        and lay out what fits so the bed shows it."""
+        self.error = str(exc).split("\n")[0]
+        self.write_btn.setEnabled(False)
+        try:
+            self._fit = fitting_job(job, self._base(), machine, self._root)
+        except ValueError:
+            self._fit = None
+        self.pages = preview_job(self._fit, self._base(), machine, self._root) if self._fit else []
+        said = f"Too many for the bed: {exc.fits} fit ({exc.cols} across x {exc.rows} down), {exc.count} asked for."
+        if self._fit is not None:
+            f = self._fit
+            spares = f" with {f.spare_per_level} spare(s)" if f.spare_per_level else ""
+            said += f" Use {f.count_per_level} per level{spares}, or a smaller Space between or Bed margin."
+            self.fit_btn.setText(f"Use {f.count_per_level} per level")
+        else:
+            said += " Not even one fits: choose a smaller specimen, a thinner part or a larger bed."
+        self.count_note.setText(said)
+        self.fit_btn.setVisible(self._fit is not None)
+        self._form.setRowVisible(self._fit_box, True)
+        self._set_summary("Too many for the bed: see Per level.", ok=True)
+        self.changed.emit()
+
+    def use_what_fits(self):
+        """The fix offered at Per level: as many as fit."""
+        if self._fit is not None:
+            self.count.setValue(self._fit.count_per_level)
+            self.spares.setValue(self._fit.spare_per_level)
 
     def _set_summary(self, text: str, ok: bool):
         """One line in the footer (the whole text as its tooltip); red when
@@ -502,7 +566,6 @@ class BedPreview(QWidget):
         head.addWidget(self.files)
         lay.addLayout(head)
         self.svg = QSvgWidget()
-        self.svg.setStyleSheet(f"background: {css('preview_paper')}; border-radius: 4px;")
         self.svg.setMinimumSize(320, 320)
         self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)
         lay.addWidget(self.svg, 1)
@@ -511,9 +574,19 @@ class BedPreview(QWidget):
         self.note.setWordWrap(True)
         lay.addWidget(self.note)
         self._pages: list[tuple[str, str, int]] = []
+        self._asked = 0
+        theme_manager().changed.connect(self._on_theme)
+        self._on_theme()
 
-    def show_pages(self, pages):
+    def _on_theme(self, *_):
+        # In the app the bed is drawn in the theme's colours; the written map stays black on white.
+        self.svg.setStyleSheet(f"background: {css('viewer_bg')}; border-radius: 4px;")
+        self._show()
+
+    def show_pages(self, pages, asked: int = 0):
+        """`asked`: specimens asked for per file, when the pages hold only those that fit."""
         self._pages = list(pages)
+        self._asked = asked
         self.files.blockSignals(True)
         self.files.clear()
         for name, _svg, n in self._pages:
@@ -530,22 +603,32 @@ class BedPreview(QWidget):
         self.files.setVisible(False)
         self.svg.load(QByteArray())
         self.title.setText("Bed preview")
-        set_tone(self.note, "error")
+        set_tone(self.note, None)                     # the form says what is wrong, once
         self.note.setText(message)
 
     def _show(self, *_):
         if not self._pages:
             return
-        name, svg, n = self._pages[max(self.files.currentIndex(), 0)]
-        self.svg.load(QByteArray(svg.encode("utf-8")))
+        name, _svg, n = self._pages[max(self.files.currentIndex(), 0)]
+        self.svg.load(QByteArray(self.shown_svg().encode("utf-8")))
         self.svg.renderer().setAspectRatioMode(Qt.KeepAspectRatio)      # load() resets it
-        self.title.setText(f"Bed preview: {n} specimen(s)")
+        short = self._asked and n < self._asked
+        self.title.setText(f"Bed preview: {n} of {self._asked} fit" if short else f"Bed preview: {n} specimen(s)")
         set_tone(self.note, None)
         self.note.setText(f"{name}\nSolid = specimen, dashed = slot with fibre pad; the front of the bed is at "
-                          "the bottom. Write files slices the bed and saves this map with it.")
+                          "the bottom. Write files slices the bed and saves this map with it."
+                          + ("\nOnly the specimens that fit are drawn." if short else ""))
 
     def current_svg(self) -> str:
+        """The bed map as written (black on white, for printing at 100 %)."""
         return self._pages[max(self.files.currentIndex(), 0)][1] if self._pages else ""
+
+    def shown_svg(self) -> str:
+        """The bed map as drawn in the app: the theme's text colours."""
+        svg = self.current_svg()
+        return (svg.replace(f'stroke="{MAP_LINE}"', f'stroke="{css("text")}"')
+                .replace(f'stroke="{MAP_GUIDE}"', f'stroke="{css("text_muted")}"')
+                .replace("<text ", f'<text fill="{css("text")}" '))
 
 
 class SpecimensPage(QWidget):
@@ -584,11 +667,12 @@ class SpecimensPage(QWidget):
         self.refresh_preview()
 
     def refresh_preview(self):
-        """The form's latest layout (it lays the bed out on every change)."""
-        if self.form.error or not self.form.pages:
-            self.preview.show_error("Cannot lay out this bed: " + (self.form.error or "no fibre level."))
+        """The form's latest layout (it lays the bed out on every change):
+        when too many are asked for, the ones that fit."""
+        if self.form.pages:
+            self.preview.show_pages(self.form.pages, asked=self.form.asked)
         else:
-            self.preview.show_pages(self.form.pages)
+            self.preview.show_error("Nothing to draw yet: the form says what is missing.")
 
 
 class SpecimensDialog(QDialog):

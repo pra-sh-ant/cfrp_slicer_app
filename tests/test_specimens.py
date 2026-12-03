@@ -402,3 +402,27 @@ def test_disc_specimens_single_and_on_a_bed():
         assert r["coverage_min"] > 0.9 and r["gauge_violations"] == 0
         assert abs(r["yarn_m"] - one) / one < 0.03
         assert r["trace_id"].endswith(("-W1", "-W2"))
+
+
+# --- remake plan task 4.1: a bed that does not fit says how many do ---------------------
+def test_does_not_fit_carries_the_counts_and_the_same_message():
+    from cfrp_core.specimens import DoesNotFit, grid
+    with pytest.raises(DoesNotFit) as info:
+        grid(11, 70, 25, 5, 180, 180, 10)
+    err = info.value
+    assert (err.count, err.fits, err.cols, err.rows) == (11, 10, 2, 5)
+    assert isinstance(err, ValueError) and "10 fit (2 across x 5 down)" in str(err)
+
+
+def test_fitting_job_keeps_as_many_specimens_and_spares_as_the_bed_holds():
+    from cfrp_core.specimens import DoesNotFit, fitting_job, preview_job
+    job = SpecimenJob(project="ML01", template_id="D150-DIEL-50", thickness_mm=1.6, layer_height_mm=0.32,
+                      levels=(LevelSpec(code="L", track_gap_mm=1.2),), count_per_level=12, spare_per_level=2)
+    with pytest.raises(DoesNotFit):
+        preview_job(job, machine=SPECIMEN_MACHINE)
+    fit = fitting_job(job, machine=SPECIMEN_MACHINE)
+    assert fit.spare_per_level == 2 and fit.count_per_level < 12
+    assert preview_job(fit, machine=SPECIMEN_MACHINE)
+    with pytest.raises(DoesNotFit):                                    # one more would not fit
+        preview_job(fit.model_copy(update={"count_per_level": fit.count_per_level + 1}), machine=SPECIMEN_MACHINE)
+    assert fitting_job(fit, machine=SPECIMEN_MACHINE) == fit           # a job that fits stays as it is
