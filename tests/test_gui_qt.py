@@ -182,15 +182,14 @@ def test_viewer_builds_ranges_and_modes(app):
 def test_worker_prepares_the_view_off_the_ui_thread(app):
     from cfrp_core.machine import DEFAULT_MACHINE
     from gui.main_window import _DEFAULTS
-    from gui.slicer_worker import SlicerWorker
+    from gui.slice_task import run
     from gui.toolpath_mesh import Prepared
     from gui.viewer_gl import MAX_DRAW_POINTS, ViewerGL
     v = ViewerGL(DEFAULT_MACHINE)
-    got = []
-    w = SlicerWorker(dict(_DEFAULTS), [0.0], DEFAULT_MACHINE, view=(MAX_DRAW_POINTS, v.wants_core()))
-    w.finished.connect(got.append)
-    w.run()                                       # synchronously, for the test
-    res = got[0]
+    steps = []
+    res = run({"params": dict(_DEFAULTS), "layup": [0.0], "machine": DEFAULT_MACHINE,
+               "view": (MAX_DRAW_POINTS, v.wants_core())}, steps.append)     # here, as the worker runs it
+    assert steps[:2] == ["Reading the settings", "Slicing"]
     pre = res.prepared_view
     assert isinstance(pre, Prepared) and pre.tube is not None and len(pre.data) <= len(res.trajectory)
     v.update_scene(res.trajectory, res.target_shapes, res.max_z, prepared=pre)
@@ -456,9 +455,7 @@ def win(app, tmp_path, monkeypatch):
     w._act_auto.setChecked(False)
     yield w
     w._timer.stop()
-    w._retire_worker()
-    for r in w._retired:
-        r.wait(5000)
+    w._runner.close()                # ends the slicing worker process
     w.close()
     w.deleteLater()                  # live windows make every style-sheet change slower
     QtWidgets.QApplication.sendPostedEvents(None, QtCore.QEvent.DeferredDelete)
@@ -1139,3 +1136,84 @@ def test_list_table_shows_text_it_cannot_read(panel):
     assert "Could not be read" in drill.message_text() and panel.setting("drill_holes") == "2, x"
     drill.add_row()
     assert panel.setting("drill_holes") == "1" and drill.message_text() == ""
+
+
+# --- slicing service (remake plan task 3.1) ----------------------------------------
+def _pump_until(app, done, timeout):
+    import time
+    end = time.monotonic() + timeout
+    while not done() and time.monotonic() < end:
+        app.processEvents()
+        time.sleep(0.01)
+    return done()
+
+
+def test_the_window_stays_responsive_while_a_job_runs(app):
+    import time
+
+    from PySide6.QtCore import QTimer
+
+    from gui.slice_runner import SliceRunner
+    runner = SliceRunner(target="tests.job_fakes:slow")
+    progress = []
+    runner.progress.connect(progress.append)
+    runner.start_job(60)
+    try:
+        assert _pump_until(app, lambda: progress, 30)          # the worker is up and working
+        ticks = []
+        tick = QTimer()
+        tick.timeout.connect(lambda: ticks.append(1))
+        tick.start(10)
+        t = time.monotonic()
+        _pump_until(app, lambda: time.monotonic() - t > 0.5, 1)
+        tick.stop()
+        assert len(ticks) >= 20                               # the event loop kept running
+        t = time.monotonic()
+        runner.cancel()
+        assert time.monotonic() - t < 1.0 and not runner.busy()
+    finally:
+        runner.close()
+
+
+def test_a_slice_comes_back_from_the_worker_process(win, app):
+    win._last_result = None
+    win._slice()
+    assert win._runner.busy()
+    assert _pump_until(app, lambda: win._last_result is not None, 120)
+    assert "fibre points" in win._status_lbl.text() and not win._runner.busy()
+
+
+def test_cancel_stops_a_long_slice_within_a_second(win, app):
+    import time
+
+    from cfrp_core.library import _SAMPLES
+    blade = next(p for key, _t, _d, p in _SAMPLES if key == "blade")      # about 8 s to slice
+    win._controls.load_params(dict(blade))
+    win._last_result = None
+    progress = []
+    win._runner.progress.connect(progress.append)
+    win._slice()
+    assert _pump_until(app, lambda: any("Slicing" in p for p in progress), 60)
+    t = time.monotonic()
+    win._cancel_slice()
+    assert time.monotonic() - t < 1.0 and not win._runner.busy()
+    assert win._status_lbl.text() == "Cancelled."
+    _pump_until(app, lambda: False, 0.3)
+    assert win._last_result is None                           # nothing arrives after a cancel
+
+
+@pytest.mark.parametrize(("target", "message"), [
+    ("tests.job_fakes:bad_input", "The part is larger than the bed."),
+    ("tests.job_fakes:broken", "Internal slicer error: KeyError: 'missing'"),
+])
+def test_slice_errors_arrive_as_the_messages_the_window_shows(app, target, message):
+    from gui.slice_runner import SliceRunner
+    runner = SliceRunner(target=target)
+    failed = []
+    runner.failed.connect(failed.append)
+    runner.start_job(None)
+    try:
+        assert _pump_until(app, lambda: failed, 30)
+        assert failed == [message] and not runner.busy()
+    finally:
+        runner.close()

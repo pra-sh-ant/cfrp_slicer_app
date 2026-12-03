@@ -12,6 +12,14 @@ outputs identical are listed under "Internal".
   plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
   in crosses nothing, then the nearest; other parts slice as before.
 
+### Changed (phase 3 of docs/PLAN_REMAKE_2026-12.md: Preview and slicing)
+- Slicing runs in a separate worker process. Cancel (or Esc) stops a slice
+  at once, also a long STL or blade slice (before, the window waited for it
+  to finish in the background). The status bar shows the step: Reading the
+  settings, Slicing, Building the 3D view. The worker stays started between
+  slices; a slice that crashes it is reported and the next slice gets a new
+  one.
+
 ### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
 - The top tabs and the toolbar are replaced by one workspace bar: Prepare,
   Preview, Specimens, Board and Calibrate (Ctrl+1 to Ctrl+5), with Slice
@@ -70,6 +78,13 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_app/jobs.py` (no Qt): `JobService` runs "module:function" jobs in
+  a warm spawn worker process; progress, results and `JobError`s
+  (config / input / internal / crashed) come back as `Message`s.
+  `gui/slice_task.py` is the slice it runs; `gui/slice_runner.py`
+  (`SliceRunner`) polls it for the window. `gui/slicer_worker.py` (the
+  QThread) is gone. `gui_app.py` calls `multiprocessing.freeze_support()`
+  and the PyInstaller spec lists `gui.slice_task`.
 - `cfrp_app/layer_stack.py` (no Qt): height-range text <-> groups and the
   edits (add, split, merge up, remove, change), using the core's parser;
   `gui/fibre_stack.py` (`LayerStackPanel`). `ControlsPanel.commit_setting`

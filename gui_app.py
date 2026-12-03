@@ -26,4 +26,6 @@ def main():
 
 
 if __name__ == "__main__":
+    import multiprocessing
+    multiprocessing.freeze_support()     # the built exe: let the slicing worker process start
     main()

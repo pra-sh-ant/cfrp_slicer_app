@@ -77,7 +77,7 @@ def win(app, tmp_path, monkeypatch):
     w._act_auto.setChecked(False)
     yield w
     w._timer.stop()
-    w._retire_worker()
+    w._runner.close()
     w.set_theme("dark", save=False)
 
 

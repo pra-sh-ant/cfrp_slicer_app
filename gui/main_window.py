@@ -29,7 +29,7 @@ from .controls_panel import ControlsPanel
 from .design.runtime import CHOICES as THEME_CHOICES
 from .design.runtime import manager as theme_manager
 from .results_panel import ResultsPanel
-from .slicer_worker import SlicerWorker
+from .slice_runner import SliceRunner
 
 _DEBOUNCE_MS = 500
 _MAX_RECENT = 8
@@ -76,8 +76,10 @@ class MainWindow(QMainWindow):
         self.setWindowTitle("CFRP Slicer Pro")
         self.resize(1400, 860)
         self._machine = DEFAULT_MACHINE
-        self._worker: SlicerWorker | None = None
-        self._retired: list[SlicerWorker] = []
+        self._runner = SliceRunner(parent=self)        # slices in a worker process (cfrp_app.jobs)
+        self._runner.finished.connect(self._on_finished)
+        self._runner.failed.connect(self._on_failed)
+        self._runner.progress.connect(lambda text: self._status_lbl.setText(f"{text}…"))
         self._settings = QSettings(_ORG, _APP)
 
         # --- central layout -------------------------------------------------
@@ -121,6 +123,7 @@ class MainWindow(QMainWindow):
         self._stack.set_open(bool(self._stack.groups()) if stack_open is None
                              else str(stack_open).lower() in ("true", "1"))
         self._stack.toggle.toggled.connect(lambda on: self._settings.setValue("view/layerStackOpen", on))
+        self._prepare_split = splitter                 # before `folded` can fire (reparenting restyles)
         self._stack.folded.connect(self._fit_stack)
         splitter.addWidget(self._stack)
         splitter.setStretchFactor(0, 0)
@@ -147,7 +150,6 @@ class MainWindow(QMainWindow):
 
         # Workspaces: one page each, chosen on the workspace bar. Prepare and
         # Preview share the one 3D view (moved to the page that is shown).
-        self._prepare_split = splitter
         self._preview_page = QWidget()
         QVBoxLayout(self._preview_page).setContentsMargins(0, 0, 0, 0)
         self._pages = QStackedWidget()
@@ -295,9 +297,7 @@ class MainWindow(QMainWindow):
 
     # ------------------------------------------------------------------
     def closeEvent(self, event):
-        self._retire_worker()
-        for w in self._retired:
-            w.wait(5000)
+        self._runner.close()
         self._settings.setValue("windowGeometry", self.saveGeometry())
         super().closeEvent(event)
 
@@ -308,22 +308,10 @@ class MainWindow(QMainWindow):
             self._status_lbl.setText("Settings changed: press Slice (F5).")
 
     def _retire_worker(self):
-        """Cancel the running worker and keep a reference until its thread
-        really ends: dropping the last reference to a running QThread makes Qt
-        abort the whole process ("QThread: Destroyed while thread is still
-        running")."""
-        worker = self._worker
-        self._worker = None
-        if worker is not None and worker.isRunning():
-            worker.cancel()
-            worker.finished.disconnect()
-            worker.failed.disconnect()
-            self._retired.append(worker)
-        self._retired = [w for w in self._retired if w.isRunning()]
+        """Stop the running slice, if any (its worker process is killed)."""
+        self._runner.cancel()
 
     def _slice(self):
-        self._retire_worker()
-
         params = self._controls.get_params()
         layup = self._controls.get_layup()
         self._status_lbl.setText("Slicing…")
@@ -338,10 +326,7 @@ class MainWindow(QMainWindow):
         from .viewer_gl import MAX_DRAW_POINTS
         viewer = self._results.viewer
         view = (MAX_DRAW_POINTS, viewer.wants_core()) if hasattr(viewer, "wants_core") else None
-        self._worker = SlicerWorker(params, layup, self._machine, board=board, view=view)
-        self._worker.finished.connect(self._on_finished)
-        self._worker.failed.connect(self._on_failed)
-        self._worker.start()
+        self._runner.start(params, layup, self._machine, board=board, view=view)   # replaces a running slice
 
     def _cancel_slice(self):
         self._retire_worker()

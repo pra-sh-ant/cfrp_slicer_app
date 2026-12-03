@@ -24,6 +24,7 @@ a = Analysis(
         (str(ROOT / 'gui'), 'gui'),
     ],
     hiddenimports=[
+        'gui.slice_task',          # the slicing worker imports it by name (cfrp_app.jobs)
         # PySide6 plugins that PyInstaller sometimes misses
         'PySide6.QtOpenGL',
         'PySide6.QtOpenGLWidgets',
