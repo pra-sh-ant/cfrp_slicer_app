@@ -426,3 +426,13 @@ def test_fitting_job_keeps_as_many_specimens_and_spares_as_the_bed_holds():
     with pytest.raises(DoesNotFit):                                    # one more would not fit
         preview_job(fit.model_copy(update={"count_per_level": fit.count_per_level + 1}), machine=SPECIMEN_MACHINE)
     assert fitting_job(fit, machine=SPECIMEN_MACHINE) == fit           # a job that fits stays as it is
+
+
+# --- remake plan task 4.2: progress per file while writing -------------------------------
+def test_make_specimen_job_reports_each_file_as_it_starts_and_ends():
+    seen = []
+    job = _job(levels=(LevelSpec(code="L", track_gap_mm=1.2), LevelSpec(code="H", track_gap_mm=0.6)))
+    files = make_specimen_job(job, progress=lambda i, n, levels, f: seen.append((i, n, levels, f)))
+    assert [(i, n, lv, f is None) for i, n, lv, f in seen] == [(0, 2, "L", True), (0, 2, "L", False),
+                                                                (1, 2, "H", True), (1, 2, "H", False)]
+    assert [f for *_, f in seen if f is not None] == files

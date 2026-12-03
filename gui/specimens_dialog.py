@@ -26,6 +26,7 @@ from PySide6.QtWidgets import (
     QInputDialog,
     QLabel,
     QLineEdit,
+    QListWidget,
     QMessageBox,
     QProgressBar,
     QPushButton,
@@ -45,6 +46,7 @@ from cfrp_core.specimens import (
     DoesNotFit,
     LevelSpec,
     SpecimenJob,
+    file_levels,
     fitting_job,
     list_templates,
     make_specimen_job,
@@ -60,6 +62,7 @@ from .design.runtime import manager as theme_manager
 
 # A new form opens on a job that fits the 180 x 180 printer (remake plan task 4.1).
 DEFAULT_TEMPLATE = "D7264-FLEX-32"
+NOT_SET = "Not set"           # an optional number left out (shown at the spin box's minimum)
 
 
 def _spin(lo, hi, value, step, decimals=2, suffix=" mm"):
@@ -92,6 +95,7 @@ class _SliceJob(QThread):
     """make_specimen_job off the UI thread."""
     done = Signal(object)          # list[SpecimenFile]
     failed = Signal(str)
+    step = Signal(int, int, str, object)   # index, total, level codes, SpecimenFile or None (started)
 
     def __init__(self, job, base, machine, root):
         super().__init__()
@@ -99,7 +103,7 @@ class _SliceJob(QThread):
 
     def run(self):
         try:
-            self.done.emit(make_specimen_job(*self._args))
+            self.done.emit(make_specimen_job(*self._args, progress=self.step.emit))
         except Exception as exc:                       # shown to the user, never lost
             self.failed.emit(str(exc))
 
@@ -222,11 +226,14 @@ class SpecimenForm(QWidget):
                             "Fill: solid to the outline; the turns lie outside it, so the part comes out larger.\n"
                             "The report gives each specimen's coverage; measure the printed part either way.")
         form.addRow("Outline pad", self.pad)
+        # Optional: both set gives the nominal Vf in the CSV; "Not set" leaves it blank (task 4.2: no fake zeros).
         self.tex = _spin(0, 100000, 0, 1, 1, " tex")
-        self.tex.setToolTip("Dry yarn linear density (g per km) for the nominal Vf; 0 leaves Vf blank.")
+        self.tex.setSpecialValueText(NOT_SET)
+        self.tex.setToolTip("Dry yarn linear density (g per km), for the nominal Vf. Optional.")
         form.addRow("Yarn", self.tex)
         self.density = _spin(0, 10, 0, 0.01, 2, " g/cm³")
-        self.density.setToolTip("Fibre density for the nominal Vf; 0 leaves Vf blank.")
+        self.density.setSpecialValueText(NOT_SET)
+        self.density.setToolTip("Fibre density, for the nominal Vf. Optional.")
         form.addRow("Fibre density", self.density)
 
         # The full plan: sizes, layers, pad, the template's warnings.
@@ -247,7 +254,14 @@ class SpecimenForm(QWidget):
         self.busy.setRange(0, 0)
         self.busy.setVisible(False)
         self.busy.setAccessibleName("Slicing the specimens")
+        self.busy.setFormat("%v of %m files")
         foot.addWidget(self.busy)
+        # One row per file while Write files runs, kept until the next edit.
+        self.progress_list = QListWidget()
+        self.progress_list.setAccessibleName("Specimen files")
+        self.progress_list.setVisible(False)
+        self.progress_list.setMaximumHeight(110)
+        foot.addWidget(self.progress_list)
         row = QHBoxLayout()
         self.write_btn = QPushButton("Write files…")
         self.write_btn.setObjectName("primary")
@@ -378,6 +392,7 @@ class SpecimenForm(QWidget):
         how many files, the template's warnings. A problem is said once, in
         red, with Write off: too many for the bed at Per level (with the fix,
         and the slots that fit drawn), anything else in the footer."""
+        self.progress_list.setVisible(self._worker is not None)   # the last write's list goes on an edit
         t = self._templates.get(self.template.currentData())
         if t is None:
             return
@@ -480,11 +495,32 @@ class SpecimenForm(QWidget):
         if not folder:
             return
         self._worker = _SliceJob(job, self._base(), self._machine(), self._root)
+        self._worker.step.connect(self._on_step)
         self._worker.done.connect(lambda files: self._written(job, files, folder))
         self._worker.failed.connect(self._failed)
         self.write_btn.setEnabled(False)
+        codes = file_levels(job)
+        self.progress_list.clear()
+        self.progress_list.addItems([f"{c}: waiting" for c in codes])
+        self.progress_list.setVisible(True)
+        self.busy.setRange(0, len(codes))
+        self.busy.setValue(0)
         self.busy.setVisible(True)
         self._worker.start()
+
+    def _set_row(self, index, state):
+        """Row `index` of the file list reads "<levels>: <state>"."""
+        item = self.progress_list.item(index)
+        if item is not None:
+            item.setText(f"{item.text().split(':')[0]}: {state}")
+
+    def _on_step(self, index, total, codes, file):
+        """A file started (file None) or was sliced."""
+        if file is None:
+            self._set_row(index, "slicing…")
+        else:
+            self._set_row(index, f"sliced, {file.stem}")
+            self.busy.setValue(index + 1)
 
     def _finish_worker(self):
         self.busy.setVisible(False)
@@ -492,9 +528,13 @@ class SpecimenForm(QWidget):
             self._worker.wait()
         self._worker = None
         self._update_plan()
+        self.progress_list.setVisible(True)        # the outcome stays until the next edit
 
     def _failed(self, msg):
         self._finish_worker()
+        for i in range(self.progress_list.count()):        # nothing is written when one file fails
+            failed = self.progress_list.item(i).text().endswith("slicing…")
+            self._set_row(i, "failed" if failed else "not written")
         QMessageBox.critical(self, "Specimens failed", msg)
 
     def _written(self, job, files, folder):
@@ -502,8 +542,12 @@ class SpecimenForm(QWidget):
         try:
             written = write_files(files, folder)
         except OSError as exc:
+            for i in range(self.progress_list.count()):
+                self._set_row(i, "not written")
             QMessageBox.critical(self, "Files not written", str(exc))
             return
+        for i, f in enumerate(files):
+            self._set_row(i, f"written, {f.stem}")
         self.files, self.job = files, job
         yarn = sum(r["yarn_m"] for f in files for r in f.rows)
         bad = sum(r["gauge_violations"] for f in files for r in f.rows)

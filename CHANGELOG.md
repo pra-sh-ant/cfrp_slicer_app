@@ -28,6 +28,11 @@ outputs identical are listed under "Internal".
   Other faults are one line under the form.
 - The bed preview is drawn in the app's colours (dark on the dark theme);
   the map saved with the files stays black on white.
+- Yarn and Fibre density, which only feed the nominal Vf, read "Not set"
+  until filled in, instead of "0.0 tex" and "0.00 g/cm³".
+- Write files shows one row per file (waiting, slicing…, written with its
+  name, or failed / not written) and a bar counting the files; the list
+  stays until the next edit.
 
 ### Changed (controls audit, docs/AUDIT_CONTROLS_2026-12.md: tasks C1 to C9)
 - Ctrl+S saves the project (part settings, board, specimen job), not only
@@ -168,7 +173,9 @@ outputs identical are listed under "Internal".
   same message as before) and `fitting_job()` (the job cut down to what
   the bed holds); `MAP_LINE` / `MAP_GUIDE` name the map's two colours so
   the GUI can redraw it in theme colours. `tests/test_gui_specimens.py`
-  covers task 4.1.
+  covers tasks 4.1 and 4.2. `make_specimen_job(progress=...)` reports each
+  file as it starts and ends; `file_levels(job)` lists the files' level
+  codes before slicing.
 - `cfrp_app.presets` stores the user's Part presets as the Library's saved
   parts (`cfrp_core.library.my_parts`, `save_part`); `PresetPicker` takes
   `save_values` and emits `list_changed`. `gui/print_tests_page.py` is the

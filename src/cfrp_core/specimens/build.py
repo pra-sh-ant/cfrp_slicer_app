@@ -592,22 +592,47 @@ def _report(job, plan, result, rows, slots, name) -> str:
     return "\n".join(lines).rstrip() + "\n"
 
 
+def _file_groups(job: SpecimenJob) -> list[tuple[LevelSpec, ...]]:
+    """The levels in each file make_specimen_job writes: all on one bed when
+    mixed, else one file per level."""
+    if job.mix_levels and len(job.levels) > 1:
+        return [tuple(job.levels)]
+    return [(level,) for level in job.levels]
+
+
+def file_levels(job: SpecimenJob) -> list[str]:
+    """The level codes of each file the job writes, in order ("L", "H", or
+    "L+H" for a mixed bed): what `progress` reports."""
+    return ["+".join(lv.code for lv in levels) for levels in _file_groups(job)]
+
+
 def make_specimen_job(job: SpecimenJob, base: ProcessConfig | None = None,
-                      machine: MachineProfile = SPECIMEN_MACHINE, root=None) -> list[SpecimenFile]:
+                      machine: MachineProfile = SPECIMEN_MACHINE, root=None, progress=None) -> list[SpecimenFile]:
     """One job file per level: a single specimen (S1) or, with more than one
     per level or spares, a bed of them in one stroke (S2). `base` gives the
     material, speeds and G-code settings (defaults when None); `root`, the
-    user template folder."""
+    user template folder. `progress(index, total, levels, file)`, when
+    given, is called as each file starts (file None) and ends (the
+    SpecimenFile); `levels` is the file's level codes joined by "+"."""
     base = base or ProcessConfig()
     template = get_template(job.template_id, root)
     date = job.date or dt.date.today()
-    if job.mix_levels and len(job.levels) > 1:
-        return [_bed(job, template, job.levels, base, machine, date)]
-    if job.count_per_level == 1 and not job.spare_per_level:
-        return [_single(job, template, level, base, machine, date) for level in job.levels]
-    return [_bed(job, template, (level,), base, machine, date) for level in job.levels]
+    groups, single = _file_groups(job), job.count_per_level == 1 and not job.spare_per_level
+    files = []
+    for i, levels in enumerate(groups):
+        codes = "+".join(lv.code for lv in levels)
+        if progress:
+            progress(i, len(groups), codes, None)
+        if single and len(levels) == 1:
+            f = _single(job, template, levels[0], base, machine, date)
+        else:
+            f = _bed(job, template, levels, base, machine, date)
+        files.append(f)
+        if progress:
+            progress(i, len(groups), codes, f)
+    return files
 
 
 __all__ = ["CSV_COLUMNS", "SPECIMEN_MACHINE", "LevelSpec", "SpecimenFile", "SpecimenJob", "SpecimenPlan",
-           "bed_map_svg", "make_specimen_job", "preview_job", "plan_specimen", "rows_to_csv", "serpentine_pad",
+           "bed_map_svg", "file_levels", "make_specimen_job", "preview_job", "plan_specimen", "rows_to_csv", "serpentine_pad",
            "specimen_config", "specimen_label", "specimen_row", "tight_turns"]
