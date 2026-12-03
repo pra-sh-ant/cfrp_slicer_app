@@ -846,10 +846,9 @@ def test_each_workspace_has_at_most_one_level_of_tabs(win):
 
 def test_prepare_and_preview_share_one_3d_view(win):
     win.show_workspace("prepare")
-    bar = win._results._tabs.tabBar()
-    assert win._prepare_split.isAncestorOf(win._results) and not bar.isVisibleTo(win._results)
+    assert win._prepare_split.isAncestorOf(win._results) and not win._results.side_shown()
     win.show_workspace("preview")
-    assert win._preview_page.isAncestorOf(win._results) and bar.isVisibleTo(win._results)
+    assert win._preview_page.isAncestorOf(win._results) and win._results.side_shown()   # details beside the view
     win.show_workspace("prepare")
     assert win._prepare_split.isAncestorOf(win._results)
 
@@ -1272,3 +1271,68 @@ def test_stale_badge_when_settings_change_after_a_slice(win, app):
     banner.slice_again()                                   # the badge's button slices
     assert _pump_until(app, lambda: win._last_result is not None, 120)
     assert not banner.is_stale()
+
+
+# --- Preview tools (remake plan task 3.3) -------------------------------------------
+def _sliced_panel(layers=3):
+    from cfrp_core import ProcessConfig, slice_part
+    from cfrp_core.config import GeometryConfig
+    from cfrp_core.machine import DEFAULT_MACHINE
+    from gui.results_panel import ResultsPanel
+    r = slice_part(ProcessConfig(layers=layers, geometry=GeometryConfig(width_mm=50, height_mm=25)))
+    panel = ResultsPanel(DEFAULT_MACHINE)
+    panel.show_result(r)
+    return panel, r
+
+
+def test_preview_toggles_are_labelled_toggle_buttons(app):
+    import re
+    panel, _r = _sliced_panel()
+    try:
+        assert panel.viewer.findChildren(QtWidgets.QCheckBox) == []        # toggle buttons, not check boxes
+        toggles = [b for b in panel.findChildren(QtWidgets.QAbstractButton) if b.isCheckable()]
+        assert len(toggles) >= 8
+        unlabelled = [b.objectName() for b in toggles
+                      if not re.search(r"[A-Za-z]{2}", b.text()) and not re.search(r"[A-Za-z]{2}", b.accessibleName())]
+        assert unlabelled == []
+    finally:
+        panel.deleteLater()
+
+
+def test_fibre_per_layer_chart_matches_the_slice_total(app):
+    import math
+    panel, r = _sliced_panel(layers=4)
+    try:
+        chart = panel.fibre_chart
+        assert len(chart.bars()) == 4
+        assert math.isclose(chart.total_mm(), r.stats["fiber_length_mm"], rel_tol=1e-9)
+        assert chart.table_rows() == [(layer, f"{mm / 1000:.3f}") for layer, mm in chart.bars()]
+        assert chart.tip_for(0).startswith("Layer 1:") and " m" in chart.tip_for(0)
+    finally:
+        panel.deleteLater()
+
+
+def test_preview_details_are_a_side_panel_not_tabs(app):
+    panel, _r = _sliced_panel()
+    try:
+        panel.set_preview_mode(True)
+        assert panel.findChildren(QtWidgets.QTabWidget) == []
+        assert panel.side_pages() == ["summary", "fibre", "gcode"]
+        for key in panel.side_pages():
+            panel.show_side(key)
+            assert panel.side_page() == key and panel.side_shown()
+        panel.show_layer(2)                                     # the 3D view stays in view beside it
+        assert panel.viewer.range.values() == (2, 2) and panel.side_shown()
+        panel.set_preview_mode(False)
+        assert not panel.side_shown()
+    finally:
+        panel.deleteLater()
+
+
+def test_prepare_and_preview_fit_a_1280_wide_screen(win):
+    # The board editor's one-row toolbar is still wider (Phase 5 task); the
+    # fibre workspaces, with Preview's details panel, must fit.
+    win._stack.set_open(True)                         # the widest Prepare: Layer Stack open
+    for key in ("prepare", "preview"):
+        win.show_workspace(key)
+        assert win._workspace_pages[key].minimumSizeHint().width() <= 1280, key

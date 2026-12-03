@@ -255,8 +255,11 @@ class LayerStackPanel(QWidget):
         outer.addStretch(0)                          # folded: the button stays at the top
 
         controls.params_changed.connect(self.refresh)
-        theme_manager().changed.connect(lambda _t: self.bar.update())
+        theme_manager().changed.connect(self._on_theme)   # bound: dropped with the widget
         self.refresh()
+
+    def _on_theme(self, _theme) -> None:
+        self.bar.update()
 
     @staticmethod
     def _mm_spin():

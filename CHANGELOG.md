@@ -25,6 +25,20 @@ outputs identical are listed under "Internal".
   hint sits under its issue. Issue icons are drawn (some fonts showed a box).
 - After a slice, changing a setting shows "Settings changed since this
   slice" with a "Slice again" button, until the next slice comes back.
+- Preview shows its details beside the 3D view instead of in tabs: a side
+  panel with Summary (was Dashboard), Fibre per layer and G-code. The part
+  stays in sight while you read the numbers; Prepare shows the 3D view only.
+- New Fibre per layer chart: one bar per layer, the metres of tow laid on
+  it, with the total; hover a bar for its value and share, or press Table
+  for the numbers. The layers add up to the slice's Fiber length.
+- The 3D view's display switches (Lower layers, Outlines, Resin, Part,
+  Measure, Travel, Problems, Cavities) are labelled toggle buttons on their
+  own "Show:" row instead of check boxes; Ortho is one too. Play reads
+  Pause while playing.
+- Prepare and Preview fit a 1280 px wide screen, also with the Layer Stack
+  open (the hover readout under the 3D view needs less width).
+- Summary notes start with a bullet; the info glyph showed as a box in some
+  fonts.
 
 ### Changed (phase 2 of docs/PLAN_REMAKE_2026-12.md: workspaces)
 - The top tabs and the toolbar are replaced by one workspace bar: Prepare,
@@ -84,6 +98,13 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- `cfrp_core.pipeline.fibre_per_layer(trajectory)`: mm of fibre per
+  layer, by the rule the Fiber length total uses (a layer change counts as
+  none). `gui/fibre_chart.py` (`FibreChart`) draws it. `ResultsPanel` has
+  `side_pages()`, `show_side(key)`, `side_page()`, `side_shown()` and a
+  public `show_layer(layer)`; no `QTabWidget` any more. Toggle buttons in
+  the viewer are `QToolButton#chip`. Theme-change hooks in the chart and
+  the Layer Stack are bound methods, so a deleted widget is not repainted.
 - `ResultsPanel.update(result)` is now `show_result(result)`: it hid Qt's
   own `QWidget.update()`, so a theme change failed on a top-level panel.
   `IssuesPanel` keeps its issues as `Issue` rows (`issues()`,

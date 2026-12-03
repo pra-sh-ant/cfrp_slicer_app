@@ -153,6 +153,11 @@ QToolButton#segRight {{ border-top-right-radius: 6px; border-bottom-right-radius
 QToolButton#segLeft:hover, QToolButton#segMid:hover, QToolButton#segRight:hover {{ background: {t.hover}; }}
 QToolButton#segLeft:checked, QToolButton#segMid:checked, QToolButton#segRight:checked {{
     background: {t.accent_fill}; color: {t.on_accent}; font-weight: bold; }}
+QToolButton#chip {{ background: {t.surface}; border: 1px solid {t.border_control}; border-radius: 10px;
+                    color: {t.text}; padding: 2px 10px; }}
+QToolButton#chip:hover {{ background: {t.hover}; }}
+QToolButton#chip:checked {{ background: {t.accent_fill}; border-color: {t.accent_fill}; color: {t.on_accent}; }}
+QLabel#chartTitle {{ font-weight: bold; color: {t.text_strong}; }}
 QLabel#settingLabel[modified="true"] {{ color: {t.info}; font-weight: bold; }}
 QLabel#levelBadge {{ color: {t.text_muted}; font-size: {small}px; border: 1px solid {t.border};
                      border-radius: 3px; }}

@@ -19,7 +19,6 @@ import numpy as np
 from PySide6.QtCore import QRectF, Qt, QTimer, Signal
 from PySide6.QtGui import QColor, QLinearGradient, QMatrix4x4, QPainter, QSurfaceFormat
 from PySide6.QtWidgets import (
-    QCheckBox,
     QComboBox,
     QFileDialog,
     QHBoxLayout,
@@ -27,6 +26,7 @@ from PySide6.QtWidgets import (
     QPushButton,
     QSizePolicy,
     QSlider,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -352,68 +352,83 @@ class ViewerGL(QWidget):
             bar.addWidget(b)
             return b
 
+        def _chip(label):
+            # a labelled toggle button (remake plan 3.3: no bare check boxes)
+            b = QToolButton()
+            b.setObjectName("chip")
+            b.setText(label)
+            b.setCheckable(True)
+            return b
+
         _btn("Iso", "Isometric view (0)", lambda: self.set_view("iso"))
         _btn("Top", "Top view (1)", lambda: self.set_view("top"))
         _btn("Front", "Front view (3)", lambda: self.set_view("front"))
         _btn("Side", "Right view (6)", lambda: self.set_view("right"))
         _btn("Fit", "Fit the part in view (F)", self.fit)
-        self.ortho_chk = QCheckBox("Ortho")
+        self.ortho_chk = _chip("Ortho")
         self.ortho_chk.setToolTip("Orthographic projection (no perspective)")
         self.ortho_chk.toggled.connect(self._set_ortho)
         bar.addWidget(self.ortho_chk)
         bar.addSpacing(10)
-        bar.addWidget(QLabel("Colour:"))
+        colour_lbl = QLabel("Colour:")
+        bar.addWidget(colour_lbl)
         self.mode_cb = QComboBox()
         self.mode_cb.addItems(list(tm.MODES))
         self.mode_cb.setToolTip("What the toolpath colour shows")
         self.mode_cb.currentTextChanged.connect(self._recolor)
+        colour_lbl.setBuddy(self.mode_cb)
         bar.addWidget(self.mode_cb)
-        self.ghost_chk = QCheckBox("Lower layers")
+        show = QHBoxLayout()
+        show.setSpacing(4)
+        show.addWidget(QLabel("Show:"))
+        self.ghost_chk = _chip("Lower layers")
         self.ghost_chk.setChecked(True)
         self.ghost_chk.setToolTip("Show layers below the range, dimmed")
         self.ghost_chk.toggled.connect(self._apply_range)
-        bar.addWidget(self.ghost_chk)
-        self.outline_chk = QCheckBox("Outlines")
+        show.addWidget(self.ghost_chk)
+        self.outline_chk = _chip("Outlines")
         self.outline_chk.setChecked(True)
         self.outline_chk.setToolTip("Show each layer's part outline")
         self.outline_chk.toggled.connect(self._apply_range)
-        bar.addWidget(self.outline_chk)
-        self.resin_chk = QCheckBox("Resin")
+        show.addWidget(self.outline_chk)
+        self.resin_chk = _chip("Resin")
         self.resin_chk.setChecked(True)
         self.resin_chk.setToolTip("Feature colours: draw the resin coat (amber, see-through) round the "
                                   "carbon fibre core")
         self.resin_chk.toggled.connect(self._recolor)
-        bar.addWidget(self.resin_chk)
-        self.part_chk = QCheckBox("Part")
+        show.addWidget(self.resin_chk)
+        self.part_chk = _chip("Part")
         self.part_chk.setToolTip("Show the part itself, see-through (STL model or the extruded outline)")
         self.part_chk.toggled.connect(self._show_part)
-        bar.addWidget(self.part_chk)
-        self.measure_chk = QCheckBox("Measure")
+        show.addWidget(self.part_chk)
+        self.measure_chk = _chip("Measure")
         self.measure_chk.setToolTip("Click two toolpath points to measure the distance between them")
         self.measure_chk.toggled.connect(self._reset_measure)
-        bar.addWidget(self.measure_chk)
-        self.travel_chk = QCheckBox("Travel")
+        show.addWidget(self.measure_chk)
+        self.travel_chk = _chip("Travel")
         self.travel_chk.setChecked(True)
         self.travel_chk.setToolTip("Show DIW travel moves (no ink)")
         self.travel_chk.toggled.connect(self._apply_range)
-        bar.addWidget(self.travel_chk)
-        self.problems_chk = QCheckBox("Problems")
+        show.addWidget(self.travel_chk)
+        self.problems_chk = _chip("Problems")
         self.problems_chk.setChecked(True)
         self.problems_chk.setToolTip("Red dots where the STL mesh is broken: open edges, gaps the slicer "
                                      "bridged, outlines it had to drop, empty slices")
         self.problems_chk.toggled.connect(self._show_problems)
         self.problems_chk.setVisible(False)
-        bar.addWidget(self.problems_chk)
-        self.cavities_chk = QCheckBox("Cavities")
+        show.addWidget(self.problems_chk)
+        self.cavities_chk = _chip("Cavities")
         self.cavities_chk.setChecked(True)
         self.cavities_chk.setToolTip("Orange dots where no layer lays fibre: a void through the whole "
                                      "laminate (the notes list each spot)")
         self.cavities_chk.toggled.connect(self._show_problems)
         self.cavities_chk.setVisible(False)
-        bar.addWidget(self.cavities_chk)
+        show.addWidget(self.cavities_chk)
         bar.addStretch()
         _btn("Save image…", "Save the view as PNG", self.save_screenshot, 90)
+        show.addStretch()
         outer.addLayout(bar)
+        outer.addLayout(show)
 
         # ---- GL view + range slider ------------------------------------------
         mid = QHBoxLayout()
@@ -449,9 +464,11 @@ class ViewerGL(QWidget):
         # ---- scrubber ------------------------------------------------------------
         bot = QHBoxLayout()
         bot.setSpacing(6)
-        self.play_btn = QPushButton("▶")
+        self.play_btn = QPushButton("Play")
         self.play_btn.setObjectName("viewBtn")
-        self.play_btn.setFixedSize(30, 24)
+        self.play_btn.setCheckable(True)
+        self.play_btn.setFixedHeight(24)
+        self.play_btn.setMinimumWidth(56)
         self.play_btn.setToolTip("Play the print (moves through the layers in time)")
         self.play_btn.clicked.connect(self._toggle_play)
         bot.addWidget(self.play_btn)
@@ -466,8 +483,8 @@ class ViewerGL(QWidget):
         bot.addWidget(self.scrub, 1)
         self.info = QLabel("")
         self.info.setObjectName("viewInfo")
-        self.info.setMinimumWidth(360)
-        bot.addWidget(self.info)
+        self.info.setMinimumWidth(240)                # Prepare with the Layer Stack open fits 1280 px
+        bot.addWidget(self.info, 2)
         outer.addLayout(bot)
 
         self._timer = QTimer(self)
@@ -792,7 +809,8 @@ class ViewerGL(QWidget):
 
     def _toggle_play(self):
         self._playing = not self._playing
-        self.play_btn.setText("❚❚" if self._playing else "▶")
+        self.play_btn.setText("Pause" if self._playing else "Play")
+        self.play_btn.setChecked(self._playing)
         if self._playing:
             a, b, _ = self._point_range()
             if self._cursor >= b:

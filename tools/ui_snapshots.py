@@ -11,6 +11,7 @@ Writes into OUT_DIR (one sub-folder per theme with --theme both):
     01c_tables.png            Hold Points and PA Table as tables (Expert)
     02_preview.png            Preview after the default part is sliced
     02b_preview_stale.png     Preview after a setting changed (the stale badge)
+    02c_fibre_per_layer.png   Preview's Fibre per layer chart (an 8-layer part)
     03_prepare_library.png    the Library with the D7264 bar selected
     04_specimens.png          the Specimens workspace
     05_board.png              the Board (circuit) editor
@@ -109,6 +110,19 @@ def main(argv=None) -> int:
     c.set_setting("track_gap", gap + 0.1)
     snap("02b_preview_stale")
     c.set_setting("track_gap", gap)
+    layers = c.setting("layers")
+    c.set_setting("layers", 8)
+    w.slice_now()
+    end = time.time() + args.slice_wait
+    while time.time() < end and w._runner.busy():
+        app.processEvents()
+        time.sleep(0.05)
+    for _ in range(20):
+        app.processEvents()
+    w._results.show_side("fibre")
+    snap("02c_fibre_per_layer")
+    w._results.show_side("summary")
+    c.set_setting("layers", layers)
     w.show_library()
     w._library.select("D7264-FLEX-32")
     snap("03_prepare_library")

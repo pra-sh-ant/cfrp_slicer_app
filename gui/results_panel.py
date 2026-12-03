@@ -6,16 +6,17 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 
-from PySide6.QtCore import Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtCore import QSize, Qt, Signal
+from PySide6.QtGui import QFont, QFontMetrics
 from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPlainTextEdit,
     QPushButton,
     QScrollArea,
+    QSplitter,
+    QStackedWidget,
     QStyle,
-    QTabWidget,
     QToolButton,
     QVBoxLayout,
     QWidget,
@@ -25,6 +26,7 @@ from cfrp_core.hints import fix_hint
 from cfrp_core.machine import MachineProfile
 
 from .design.runtime import repolish, set_tone
+from .fibre_chart import FibreChart
 from .viewer_gl import ViewerGL
 
 _KIND_ROLE = {"error": "error", "warning": "warn", "info": "info", "ok": "ok"}
@@ -319,7 +321,7 @@ class DashboardTab(QScrollArea):
             self._labels.append(w)
 
         for note in list(constraint_notes) + list(info_notes):
-            lbl = QLabel(f"ℹ  {note}")
+            lbl = QLabel(f"•  {note}")                  # not ℹ: missing from some fonts (a box)
             lbl.setWordWrap(True)
             lbl.setContentsMargins(4, 4, 4, 4)
             set_tone(lbl, "info")
@@ -454,6 +456,25 @@ class GcodeTab(QWidget):
                 })
 
 
+class _Segment(QToolButton):
+    """A segment of a segmented control. The checked one is drawn bold, so
+    its size is measured in bold (else its text is cut off)."""
+
+    def __init__(self, text: str):
+        super().__init__()
+        self.setText(text)
+
+    def sizeHint(self):
+        s = super().sizeHint()
+        bold = QFont(self.font())
+        bold.setBold(True)
+        extra = QFontMetrics(bold).horizontalAdvance(self.text()) - self.fontMetrics().horizontalAdvance(self.text())
+        return QSize(s.width() + max(0, extra) + 2, s.height())
+
+    def minimumSizeHint(self):
+        return self.sizeHint()
+
+
 class ResultsPanel(QWidget):
     def __init__(self, machine: MachineProfile, parent=None):
         super().__init__(parent)
@@ -464,23 +485,68 @@ class ResultsPanel(QWidget):
         self.banner = IssuesPanel()
         layout.addWidget(self.banner)
 
-        self._tabs = QTabWidget()
         self._viewer_tab = ViewerTab(machine)
         self._gcode_tab = GcodeTab()
         self._dash_tab = DashboardTab()
+        self.fibre_chart = FibreChart()
 
-        self._tabs.addTab(self._viewer_tab, "3D View")
-        self._tabs.addTab(self._dash_tab, "Dashboard")
-        self._tabs.addTab(self._gcode_tab, "G-code")
-        layout.addWidget(self._tabs, stretch=1)
-        self.banner.layer_requested.connect(self._show_layer)
+        # Details sit beside the 3D view (task 3.3): the part stays in sight
+        # while reading the numbers, and no second tab level appears.
+        self._side = QWidget()
+        self._side.setObjectName("previewSide")
+        side = QVBoxLayout(self._side)
+        side.setContentsMargins(0, 0, 0, 0)
+        side.setSpacing(4)
+        seg = QHBoxLayout()
+        seg.setSpacing(0)
+        self._side_stack = QStackedWidget()
+        self._side_buttons: dict[str, QToolButton] = {}
+        pages = (("summary", "Summary", self._dash_tab), ("fibre", "Fibre per layer", self.fibre_chart),
+                 ("gcode", "G-code", self._gcode_tab))
+        for i, (key, label, page) in enumerate(pages):
+            btn = _Segment(label)
+            btn.setCheckable(True)
+            btn.setAutoExclusive(True)
+            btn.setObjectName("segLeft" if i == 0 else "segRight" if i == len(pages) - 1 else "segMid")
+            btn.clicked.connect(lambda _c=False, k=key: self.show_side(k))
+            seg.addWidget(btn)
+            self._side_buttons[key] = btn
+            self._side_stack.addWidget(page)
+        seg.addStretch(1)
+        side.addLayout(seg)
+        side.addWidget(self._side_stack, 1)
+        self._side_keys = [k for k, _l, _p in pages]
+
+        self._split = QSplitter(Qt.Horizontal)
+        self._split.setChildrenCollapsible(False)
+        self._split.addWidget(self._viewer_tab)
+        self._split.addWidget(self._side)
+        self._split.setStretchFactor(0, 3)
+        self._split.setStretchFactor(1, 1)
+        self._split.setSizes([700, 320])
+        layout.addWidget(self._split, stretch=1)
+        self.show_side("summary")
+        self.banner.layer_requested.connect(self.show_layer)
 
     def set_preview_mode(self, on: bool) -> None:
-        """Preview shows the views as tabs (3D, Dashboard, G-code); Prepare
-        shows only the 3D view, with no tab bar (one tab level per workspace)."""
-        self._tabs.tabBar().setVisible(on)
-        if not on:
-            self._tabs.setCurrentWidget(self._viewer_tab)
+        """Preview shows the details panel beside the 3D view (Summary, Fibre
+        per layer, G-code); Prepare shows only the 3D view."""
+        self._side.setVisible(on)
+        self._split.updateGeometry()          # Qt skips this while the window is not yet shown
+
+    def side_pages(self) -> list[str]:
+        return list(self._side_keys)
+
+    def show_side(self, key: str) -> None:
+        i = self._side_keys.index(key)
+        self._side_stack.setCurrentIndex(i)
+        self._side_buttons[key].setChecked(True)
+
+    def side_page(self) -> str:
+        return self._side_keys[self._side_stack.currentIndex()]
+
+    def side_shown(self) -> bool:
+        return not self._side.isHidden()
 
     @property
     def viewer(self):
@@ -490,8 +556,8 @@ class ResultsPanel(QWidget):
     def gcode_tab(self):
         return self._gcode_tab
 
-    def _show_layer(self, layer):
-        self._tabs.setCurrentWidget(self._viewer_tab)
+    def show_layer(self, layer):
+        """Show one layer in the 3D view (the details panel stays as it is)."""
         self._viewer_tab.show_layer(layer)
 
     def show_result(self, result, extra=None, extra_rows=(), extra_notes=(), prepared=None):
@@ -503,6 +569,7 @@ class ResultsPanel(QWidget):
                                      shift=getattr(result, "bed_shift", (0.0, 0.0)), prepared=prepared,
                                      markers=getattr(result, "markers", ()))
         self._gcode_tab.set_gcode(result.gcode, result.config.layers, trajectory=result.trajectory)
+        self.fibre_chart.set_trajectory(result.trajectory)
         self._dash_tab.update_stats(
             result.trajectory, result.gcode,
             result.constraint_notes, result.info,

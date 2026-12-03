@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 in progress (3.1 and 3.2 done); phases 4 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 in progress (3.1 to 3.3 done); phases 4 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -392,7 +392,7 @@ setting ignored and no slice error. Review with Prashant still to do.
 
 | # | Task | Acceptance | Size |
 |---|---|---|---|
-| 5.1 | Split `pcb_editor.py` into `gui/board/` (canvas, palette, inspector, commands) without behaviour change | No module over 500 lines; PCB tests pass | M |
+| 5.1 | Split `pcb_editor.py` into `gui/board/` (canvas, palette, inspector, commands) without behaviour change | No module over 500 lines; PCB tests pass. Found in 3.3: the Board workspace needs 1611 px at its narrowest (its tool row is one line, 1037 px); make it fit 1280 like Prepare and Preview | M |
 | 5.2 | Board edits go through the Project history (one undo stack for the app) | Undo works across board and part edits | S |
 | 5.3a | One outline: the board reads and writes the Project's part outline and holes; Prepare and Board show the same shape | Changing a hole in Board changes the fibre slice; changing the plate size in Prepare moves the board edge | M |
 | 5.3b | Stages: the Layer Stack editor shows fibre and ink stages; choosing fibre only / structural / embedded adds or removes stages; settings shown follow the selected stage | Each of the core's four print modes reachable from the stack; the G-code equals `slice_structural_board` for the same inputs | M |

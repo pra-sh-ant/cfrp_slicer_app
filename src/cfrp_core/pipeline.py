@@ -19,6 +19,19 @@ from .specialty import specialty_shape
 from .validation import validate_trajectory
 
 
+def fibre_per_layer(trajectory: list[dict]) -> dict[int, float]:
+    """Fibre laid on each layer (mm), by the rule `_compute_stats` uses for
+    the total: every point's `dist` except a layer change's (is_transition).
+    The layers add up to stats["fiber_length_mm"]."""
+    out: dict[int, float] = {}
+    for pt in trajectory:
+        layer = int(pt.get("layer", 1))
+        out.setdefault(layer, 0.0)
+        if not pt.get("is_transition"):
+            out[layer] += float(pt.get("dist", 0.0))
+    return out
+
+
 def _compute_stats(trajectory: list[dict], config: ProcessConfig, target_shapes=()) -> dict:
     """Print time (s), fiber length (mm), fiber mass (g) from trajectory,
     plus area-weighted fibre coverage / overlap when layer outlines exist."""
