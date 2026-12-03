@@ -151,8 +151,17 @@ class MainWindow(QMainWindow):
         self._history = History()
         self._controls.use_history(self._history)
         self._editor.use_history(self._history)
+        # One outline (task 5.3a): a flat part is the board's edge; a board edit to the edge or the
+        # holes makes the part that Custom Outline. The view that follows joins the step that led.
+        self._linking = False
+        self._board_before = None          # the board before a part edit it follows, until that is a step
+        self._link_seen = self._editor.design
+        self._controls.params_changed.connect(self._part_to_board)
+        self._controls.step_recorded.connect(self._join_board_step)
+        self._editor.design_changed.connect(self._board_to_part)
         self._controls.open_editor_requested.connect(self._show_editor)
         self._board = None            # (BoardDesign, DiwConfig) while a PCB is being sliced
+        self._start_board_on_part()
         self._specimen_job = None     # last Test Specimens job (SpecimenJob), saved in the project
         from .specimens_dialog import SpecimensPage
         self._specimens = SpecimensPage(self._specimen_base, self._controls.get_machine)
@@ -404,6 +413,61 @@ class MainWindow(QMainWindow):
     def _board_changed(self, design):
         if self._board is not None:
             self._board = (design, self._editor.diw_config(), self._editor.print_mode())
+
+    # --- one outline (remake plan task 5.3a) ---------------------------------------------
+    def _start_board_on_part(self):
+        """At start the board is the part's shape (a new board on a flat part)."""
+        from cfrp_app.outline_link import board_for_part
+        from cfrp_core.diw import BoardDesign
+        board = board_for_part(self._controls.get_params(), BoardDesign())
+        if board is not None:
+            self._linking = True
+            try:
+                self._editor.show_design(board)
+            finally:
+                self._linking = False
+            self._editor.fit()
+
+    def _part_to_board(self):
+        """Prepare -> Board: the board's edge and holes follow a flat part."""
+        from cfrp_app.outline_link import board_for_part
+        if self._linking or self._history.replaying:
+            return
+        try:
+            new = board_for_part(self._controls.get_params(), self._editor.design)
+        except ValueError:
+            return                                       # a setting being typed: the next change tries again
+        if new is None or new is self._editor.design:
+            return
+        if self._board_before is None:
+            self._board_before = self._editor.design
+        self._linking = True
+        try:
+            self._editor.show_design(new)
+        finally:
+            self._linking = False
+
+    def _join_board_step(self, step):
+        """The part edit is now a step: the board change it led to is part of it."""
+        old, self._board_before = self._board_before, None
+        if old is not None and old != self._editor.design:
+            self._history.join(step, self._editor.board_step(old, self._editor.design))
+
+    def _board_to_part(self, design):
+        """Board -> Prepare: a change to the board's edge or holes is the part's outline."""
+        from cfrp_app.outline_link import part_for_board, same_outline
+        prev, self._link_seen = self._link_seen, design
+        if self._linking or self._history.replaying or same_outline(prev, design):
+            return
+        step = self._history.top                         # the board step this edit just made
+        values = part_for_board(design)
+        self._linking = True
+        try:
+            follow = self._controls.take_linked(lambda: self._controls.apply_part_outline(values, design.name))
+        finally:
+            self._linking = False
+        if follow is not None:
+            self._history.join(step, follow)
 
     def _slice_board(self, design, diw_cfg, mode="structural"):
         """Editor -> slicer: the outline becomes the Custom Outline part and
@@ -840,6 +904,7 @@ class MainWindow(QMainWindow):
         if key in ("specimens", "calibrate"):
             self._tests.show_section(key)
             key = "tests"
+        self._controls.flush_history()     # a settings edit being typed is a step before the next view's
         page = self._workspace_pages[key]
         if key == "prepare" and self._results.parent() is not self._prepare_split:
             sizes = self._prepare_split.sizes()

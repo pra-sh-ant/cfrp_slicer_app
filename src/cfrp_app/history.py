@@ -82,6 +82,7 @@ class History:
         self._done: list = []
         self._undone: list = []
         self._clean: int | None = 0            # len(_done) at the save point; None = no longer reachable
+        self.replaying = False                 # True while undo / redo run a step (linked views stay still)
 
     def push(self, cmd, project) -> None:
         """Do `cmd` and record it; the redo list is dropped."""
@@ -107,7 +108,11 @@ class History:
         if not self._done:
             return None
         cmd = self._done.pop()
-        cmd.undo(project)
+        self.replaying = True
+        try:
+            cmd.undo(project)
+        finally:
+            self.replaying = False
         self._undone.append(cmd)
         return cmd.label
 
@@ -115,9 +120,32 @@ class History:
         if not self._undone:
             return None
         cmd = self._undone.pop()
-        cmd.do(project)
+        self.replaying = True
+        try:
+            cmd.do(project)
+        finally:
+            self.replaying = False
         self._done.append(cmd)
         return cmd.label
+
+    def join(self, step, cmd) -> None:
+        """Make `cmd`, a change already made because of `step` (the other
+        view following an edit), part of that step: one undo takes back
+        both (remake plan task 5.3a). Recorded on its own if `step` is gone."""
+        for i in range(len(self._done) - 1, -1, -1):
+            here = self._done[i]
+            if here is step:
+                self._done[i] = Group(step.label, [step, cmd])
+                return
+            if isinstance(here, Group) and here.commands and here.commands[0] is step:
+                here.commands.append(cmd)
+                return
+        self.record(cmd)
+
+    @property
+    def top(self):
+        """The last step (None when there is none)."""
+        return self._done[-1] if self._done else None
 
     @property
     def can_undo(self) -> bool:

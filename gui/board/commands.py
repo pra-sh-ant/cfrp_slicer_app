@@ -65,6 +65,7 @@ class BoardCommands:
         self._hist.record(_BoardStep("Edit board", self, old, design))
         self._preview = None
         self.redraw()
+        self.show_board_size()
         self._diw_states()                          # e.g. crossover settings follow level-2 wires
         self.design_changed.emit(design)
 
@@ -72,12 +73,17 @@ class BoardCommands:
         """Keep board steps in `history` (the window's, shared with the settings)."""
         self._hist = history
 
+    def board_step(self, old: BoardDesign, new: BoardDesign) -> _BoardStep:
+        """A board step from `old` to `new` (the window joins one to a settings step it followed)."""
+        return _BoardStep("Edit board", self, old, new)
+
     def show_design(self, design: BoardDesign) -> None:
         """Undo / redo of a board step: show `design` without recording it."""
         self.design = design
         self._sel = None
         self._preview = None
         self.redraw()
+        self.show_board_size()
         self._show_props()
         self._diw_states()
         self.design_changed.emit(self.design)

@@ -216,6 +216,7 @@ class _SettingsStep:
 class ControlsPanel(QWidget):
     params_changed = Signal()
     open_editor_requested = Signal()
+    step_recorded = Signal(object)        # a settings step was kept for undo (the window joins the board to it)
     level_changed = Signal(str)
 
     def __init__(self, parent=None, level: str = "simple"):
@@ -386,9 +387,25 @@ class ControlsPanel(QWidget):
 
     def _record(self):
         cur = self.snapshot()
+        step = None
         if cur != self._last:
-            self._hist.record(_SettingsStep("Change settings", self, self._last, cur))
+            step = _SettingsStep("Change settings", self, self._last, cur)
+            self._hist.record(step)
         self._last = cur
+        if step is not None:
+            self.step_recorded.emit(step)
+
+    def take_linked(self, change) -> _SettingsStep | None:
+        """Run `change`, which follows a step made elsewhere (the board's,
+        task 5.3a), without making a step of its own; returns it so the
+        window can join it to that step (None when nothing changed)."""
+        self.flush_history()
+        old = self._last
+        change()
+        self._hist_timer.stop()
+        new = self.snapshot()
+        self._last = new
+        return _SettingsStep("Change settings", self, old, new) if new != old else None
 
     def _go_to(self, snap: dict) -> None:
         """Undo / redo of a settings step."""
@@ -990,6 +1007,19 @@ class ControlsPanel(QWidget):
         else:
             self._custom.pop("hole_ring_counts", None)
         self._emit()
+
+    def apply_part_outline(self, values: dict, name: str = "") -> None:
+        """The part from the board (one outline, task 5.3a): Custom Outline
+        with the board's outline, holes and their marks, exactly
+        (`cfrp_app.outline_link.part_for_board`)."""
+        for edit, key in ((self.bolt_edit, "bolt_holes"), (self.drill_edit, "drill_holes")):
+            edit.blockSignals(True)
+            edit.setText(values[key])
+            edit.blockSignals(False)
+        self.set_custom_outline(values["custom_outline"], values["custom_holes"], name)
+        if values["hole_ring_counts"]:
+            self._custom["hole_ring_counts"] = [int(k) for k in values["hole_ring_counts"]]
+            self._emit()
 
     def set_custom_outline(self, outline, holes=(), name: str = ""):
         """Outline (and holes) for the Custom Outline shape, in mm."""

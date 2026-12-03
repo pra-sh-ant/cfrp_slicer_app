@@ -907,10 +907,9 @@ def test_calibrate_cards_say_what_they_measure_and_save_it_to_the_material(win):
 def test_one_undo_for_board_and_part_edits(win):
     """Remake plan task 5.2: Ctrl+Z takes back the last edit, board or settings, from any workspace."""
     ed, panel = win._editor, win._controls
-    board0, gap0 = ed.design, panel.setting("track_gap")         # the editor opens on the example board
-    assert board0.pads
+    board0, gap0 = ed.design, panel.setting("track_gap")         # the board opens on the part (task 5.3a)
     win.show_workspace("board")
-    ed.new_design()                                          # 1: a board edit
+    ed.commit(board0.model_copy(update={"name": "renamed"}))  # 1: a board edit (not its outline)
     empty = ed.design
     win.show_workspace("prepare")
     panel.commit_setting("track_gap", gap0 + 0.5)            # 2: a part setting
@@ -927,7 +926,42 @@ def test_one_undo_for_board_and_part_edits(win):
     win._redo()
     assert ed.design == empty and panel.setting("track_gap") == pytest.approx(gap0 + 0.5)
     win._redo()
-    assert ed.design == board0
+    assert ed.design.pads and panel.setting("shape") == "Custom Outline"   # the example, and the part follows it
+
+
+def test_the_board_and_the_part_are_one_outline(win):
+    """Remake plan task 5.3a: a plate's size is the board's edge; a hole added in Board is in the
+    fibre slice; one Ctrl+Z takes back both views."""
+    from cfrp_core import from_legacy_dict
+    from cfrp_core.diw import Hole
+    from cfrp_core.geometry.outlines import base_polygon
+    ed, panel = win._editor, win._controls
+    assert panel.setting("shape") == "Square/Rectangle"
+    xs = lambda: max(p[0] for p in ed.design.outline)          # noqa: E731
+    assert xs() == pytest.approx(panel.setting("width"))       # Board opens on the part's shape
+    assert (ed.e_w.value(), ed.e_h.value()) == (round(panel.setting("width")), round(panel.setting("height")))
+    win.show_workspace("prepare")
+    panel.commit_setting("width", 90.0)
+    assert xs() == pytest.approx(90.0)                         # the plate size moved the board edge
+    assert ed.e_w.value() == 90
+    win.show_workspace("board")
+    area0 = base_polygon(from_legacy_dict(panel.get_params()).geometry, 0, 0).area
+    ed.commit(ed.design.model_copy(update={"holes": (Hole(x=45, y=12.5, d_mm=6, fibre="bolt"),)}))
+    params = panel.get_params()
+    assert params["shape"] == "Custom Outline" and len(params["custom_holes"]) == 1 and "1" in params["bolt_holes"]
+    area1 = base_polygon(from_legacy_dict(params).geometry, 0, 0).area
+    assert area1 == pytest.approx(area0 - 9 * 3.14159, rel=0.02)   # the fibre slice steers round the new hole
+    ed.commit(ed.design.model_copy(update={"name": "named"}))  # not the outline: the part stays as it is
+    assert panel.get_params()["custom_holes"] == params["custom_holes"]
+    win._undo()
+    win._undo()                                                # the hole and the part's Custom Outline together
+    assert panel.setting("shape") == "Square/Rectangle" and not ed.design.holes and xs() == pytest.approx(90.0)
+    win._undo()                                                # the width and the board edge together
+    assert panel.setting("width") != pytest.approx(90.0) and xs() == pytest.approx(panel.setting("width"))
+    win._redo()
+    win._redo()
+    assert panel.setting("shape") == "Custom Outline" and len(ed.design.holes) == 1
+
 
 # --- settings pane from the schema (remake plan task 2.2) ------------------------
 def _listed(panel):

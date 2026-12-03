@@ -157,6 +157,16 @@ class BoardPalette:
         v.addStretch()
         return w
 
+    def show_board_size(self):
+        """Step 1's Width and Height show the board in use (it may come from the part, task 5.3a)."""
+        if not hasattr(self, "e_w") or len(self.design.outline) < 3:
+            return
+        xs, ys = [p[0] for p in self.design.outline], [p[1] for p in self.design.outline]
+        for spin, size in ((self.e_w, max(xs) - min(xs)), (self.e_h, max(ys) - min(ys))):
+            spin.blockSignals(True)
+            spin.setValue(round(size))
+            spin.blockSignals(False)
+
     def make_board(self):
         r = 2.0 * self._min_radius if self.e_round.isChecked() else 0.0
         outline = ed.rectangle_outline(self.e_w.value(), self.e_h.value(), r)

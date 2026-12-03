@@ -21,6 +21,16 @@ outputs identical are listed under "Internal".
   settings, in the order they were made and from any workspace. Before,
   Undo in Board went through board edits only and elsewhere settings only.
   The status bar says what was undone ("Undid: edit board.").
+- One outline: the board and the part are the same shape. Board opens on
+  the part from Prepare (a flat part: plate, disc, hexagon, triangle or
+  custom outline), and changing its size or outline in Prepare moves the
+  board's edge and holes; Step 1 shows the board's size. Changing the
+  board's edge or holes in Board makes the part that Custom Outline, with
+  the holes and their bolt / drill / ring marks, so the fibre slice steers
+  round them. Pads and wires never change the part; a 3D or STL part leaves
+  the board alone. Each edit and the change it causes in the other view
+  are one undo step. Board no longer opens on the example circuit
+  (**Example** loads it).
 
 ### Changed (phase 4 of docs/PLAN_REMAKE_2026-12.md: Specimens)
 - Test prints > Specimens opens on a job that fits the bed: D7264 flexure
@@ -186,6 +196,12 @@ outputs identical are listed under "Internal".
   made. `ControlsPanel` and `PcbEditor` record their steps in a `History`
   (`use_history`); the main window gives both the same one (task 5.2).
   `PcbEditor.show_design` shows a design without recording it.
+- `cfrp_app.outline_link` (no Qt): `board_for_part`, `part_for_board`,
+  `same_outline`, `FLAT_SHAPES`. `History.join(step, cmd)` makes a change
+  that followed a step part of it; `History.replaying` is set while undo
+  and redo run; `History.top`. `ControlsPanel.take_linked`,
+  `apply_part_outline` and `step_recorded`; `PcbEditor.board_step` and
+  `show_board_size` (task 5.3a).
 - The board editor is the `gui/board/` package (remake plan task 5.1):
   `gui/pcb_editor.py` (1,804 lines) split by job into `editor`, `canvas`,
   `palette`, `inspector`, `commands`, `render`, `files` and `common`, none

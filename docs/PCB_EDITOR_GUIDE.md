@@ -6,6 +6,14 @@ You draw it in the **Board** workspace (Ctrl+3). Start in **Simple** (top of
 the left panel); switch to **Advanced** only when you need a tool or setting
 Simple hides. **How to…** above the board repeats these steps.
 
+The board and the part are one shape. Board opens on the part set in
+**Prepare** (a plate, disc, hexagon, triangle or custom outline), and
+changing its size there moves the board's edge. Changing the board's edge
+or holes here makes the part that outline (*Custom Outline*, with the holes
+and their bolt / drill marks), so the fibre steers round the holes you
+place. Moving parts and wires leaves the part alone. One **Ctrl+Z** takes
+back an edit in both places.
+
 ## The 6 steps (Simple)
 
 1. **Board.** Type the width and height, keep *Rounded corners* ticked (the

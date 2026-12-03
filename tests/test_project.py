@@ -242,3 +242,31 @@ def test_record_keeps_a_step_that_is_already_done():
     assert h.undo(None) == "Edit board" and h.redo(None) == "Edit board" and done == ["undo", "do"]
     h.record(Step())
     assert not h.can_redo                                               # a new step drops the redo list
+
+
+# --- remake plan task 5.3a: a change that follows a step is part of it ---------------------
+def test_join_makes_a_following_change_part_of_its_step():
+    seen = []
+
+    class Step:
+        def __init__(self, name):
+            self.label = name
+
+        def do(self, _p):
+            seen.append(("do", self.label))
+
+        def undo(self, _p):
+            seen.append(("undo", self.label, h.replaying))
+
+    h = History()
+    board, other = Step("Edit board"), Step("Change settings")
+    h.record(board)
+    h.record(other)
+    h.join(board, Step("part"))
+    h.join(board, Step("part follows"))                       # joined to its own step, not the top; twice is fine
+    assert h.undo(None) == "Change settings" and h.undo(None) == "Edit board"
+    assert seen == [("undo", "Change settings", True), ("undo", "part follows", True), ("undo", "part", True),
+                    ("undo", "Edit board", True)]
+    assert not h.replaying
+    h.join(Step("gone"), Step("orphan"))                      # a step no longer kept: recorded on its own
+    assert h.undo_label == "orphan"
