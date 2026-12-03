@@ -3,6 +3,7 @@ one searchable list. Each item has one main action, also on double-click
 and Enter:
 
     Test specimens       Add to bed        -> add_specimen(template id)
+                         Load as part      -> load_part(specimen_part(id, settings in use))
     Calibration coupons  Write G-code...   -> write_coupon(kind)
     Sample parts         Load              -> load_part(part settings)
     My parts             Load / Delete     -> load_part(part settings)
@@ -25,7 +26,15 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
-from cfrp_core.library import CATEGORIES, LibraryItem, catalogue, delete_part, save_part
+from cfrp_core.library import (
+    CATEGORIES,
+    LibraryItem,
+    catalogue,
+    delete_part,
+    save_part,
+    specimen_part,
+    specimen_part_note,
+)
 
 _ACTIONS = {"specimen": "Add to bed", "calibration": "Write G-code…", "sample": "Load", "mine": "Load"}
 _EMPTY_MINE = "No saved parts yet: set up a part, then Save current as part…"
@@ -80,7 +89,12 @@ class LibraryPanel(QWidget):
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setToolTip("Delete this saved part")
         self.delete_btn.clicked.connect(self._delete)
+        self.load_btn = QPushButton("Load as part")
+        self.load_btn.setToolTip("Load this specimen as a single part (padded outline, serpentine at the "
+                                 "template's layup) and slice it with the usual Slice button")
+        self.load_btn.clicked.connect(self.load_specimen_part)
         row.addWidget(self.primary, 1)
+        row.addWidget(self.load_btn, 1)
         row.addWidget(self.delete_btn)
         lay.addLayout(row)
         self.save_btn = QPushButton("Save current as part…")
@@ -153,6 +167,7 @@ class LibraryPanel(QWidget):
         it = node.data(0, _ROLE) if node is not None else None
         self.primary.setEnabled(it is not None)
         self.delete_btn.setVisible(it is not None and it.kind == "mine")
+        self.load_btn.setVisible(it is not None and it.kind == "specimen")
         if it is None:
             self.title.setText("Pick a part")
             self.detail.setText("Double-click a part to use it: load a sample part or one of yours into the "
@@ -160,10 +175,28 @@ class LibraryPanel(QWidget):
             self.primary.setText("Load")
             return
         self.title.setText(it.title)
-        self.detail.setText(f"{it.category}. {it.detail}")
+        text = f"{it.category}. {it.detail}"
+        if it.kind == "specimen":
+            try:
+                text += "\n\n" + specimen_part_note(it.id, self._current(), self._troot)
+            except (KeyError, ValueError) as exc:
+                text += f"\n\nCannot load as a part: {exc}"
+        self.detail.setText(text)
         self.primary.setText(_ACTIONS[it.kind])
 
     # --- actions --------------------------------------------------------------
+    def load_specimen_part(self):
+        """The selected specimen as one part in the settings (Slice it as usual)."""
+        it = self.current()
+        if it is None or it.kind != "specimen":
+            return
+        try:
+            params = specimen_part(it.id, self._current(), root=self._troot)
+        except (KeyError, ValueError) as exc:
+            QMessageBox.critical(self, "Specimen not loaded", str(exc))
+            return
+        self.load_part.emit(params)
+
     def run_primary(self):
         it = self.current()
         if it is None:

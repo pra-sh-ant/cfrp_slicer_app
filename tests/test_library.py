@@ -2,7 +2,17 @@
 import pytest
 
 from cfrp_core import from_legacy_dict, slice_part
-from cfrp_core.library import CATEGORIES, PROFILE_KEYS, catalogue, delete_part, part_params, save_part
+from cfrp_core.library import (
+    CATEGORIES,
+    PROFILE_KEYS,
+    catalogue,
+    delete_part,
+    part_params,
+    save_part,
+    specimen_part,
+    specimen_part_note,
+    specimen_thickness,
+)
 
 
 def test_catalogue_has_every_kind_in_order(tmp_path):
@@ -20,6 +30,30 @@ def test_every_sample_part_is_a_valid_part(item):
     assert cfg.geometry.shape == item.params["shape"]
     if cfg.geometry.shape in ("Square/Rectangle", "Circle", "Hexagon"):
         assert slice_part(cfg).validation["status"] != "Fail"
+
+
+@pytest.mark.parametrize("item", [i for i in catalogue() if i.kind == "specimen"], ids=lambda i: i.id)
+def test_every_specimen_loads_as_a_part_that_slices(item):
+    from cfrp_core.machine import MachineProfile
+    from cfrp_core.specimens import get_template, serpentine_pad
+
+    params = specimen_part(item.id, {"track_gap": 1.2, "min_radius": 3.0, "layer_height": 0.32})
+    assert not set(params) & PROFILE_KEYS                 # gap, radius, layer height stay with the profile
+    t = get_template(item.id)
+    length, width = t.size(specimen_thickness(t))
+    pad = serpentine_pad(1.2, 3.0)
+    assert params["width"] == pytest.approx(length + 2 * pad, abs=1e-3)
+    assert params["height"] == pytest.approx((length if t.outline == "disc" else width) + 2 * pad, abs=1e-3)
+    assert params["layup_seq"] == ", ".join(f"{a:g}" for a in t.default_layup)
+    cfg = from_legacy_dict({**params, "track_gap": 1.2, "min_radius": 3.0, "layer_height": 0.32})
+    assert cfg.infill_type == "Oriented Serpentine" and cfg.edge_rings == 0 and not cfg.strict_bend_radius
+    m = MachineProfile()
+    note = specimen_part_note(item.id, {"bed_x": m.bed_x_mm, "bed_y": m.bed_y_mm})
+    if params["width"] > m.bed_x_mm or params["height"] > m.bed_y_mm:
+        assert "will not slice" in note                    # the 250 mm tensile bars
+        return
+    assert "will not slice" not in note
+    assert slice_part(cfg).validation["status"] != "Fail"
 
 
 def test_saved_parts_keep_part_settings_only(tmp_path):

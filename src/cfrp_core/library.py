@@ -127,6 +127,73 @@ def _mine(root=None):
     return out
 
 
+FALLBACK_THICKNESS_MM = 2.0     # a specimen whose standard names no thickness or range
+
+
+def specimen_thickness(template) -> float:
+    """The thickness a specimen loads at as a part: the standard's own, else
+    the middle of its range, else FALLBACK_THICKNESS_MM."""
+    if template.nominal_thickness_mm:
+        return float(template.nominal_thickness_mm)
+    if template.thickness_range_mm:
+        lo, hi = template.thickness_range_mm
+        return (lo + hi) / 2.0
+    return FALLBACK_THICKNESS_MM
+
+
+def specimen_part(template_id: str, current: dict | None = None, thickness_mm: float | None = None,
+                  root=None) -> dict:
+    """A specimen template as a part to load and slice like any other: the
+    nominal outline grown by the serpentine pad (`specimens.serpentine_pad`,
+    so the fibre lands on the nominal outline), Oriented Serpentine at the
+    template's layup, no edge rings, Strict Bend Radius off, and as many
+    layers as the thickness needs at the layer height in use. Track gap,
+    min bend radius and layer height are read from `current` (the settings
+    in use; defaults when missing) and are not part of the result: they stay
+    with the fibre / resin profile. Several specimens in one stroke: the Test
+    Specimens tab."""
+    from .config import ORIENTED_SERPENTINE, ProcessConfig
+    from .specimens import get_template, serpentine_pad
+
+    t = get_template(template_id, root)
+    cur, d = current or {}, ProcessConfig()
+    gap = float(cur.get("track_gap") or d.track_gap_mm)
+    r_min = float(cur.get("min_radius") if cur.get("min_radius") is not None else d.min_radius_mm)
+    h = float(cur.get("layer_height") or d.layer_height_mm)
+    thick = float(thickness_mm) if thickness_mm else specimen_thickness(t)
+    length, width = t.size(thick)
+    x, y = (length, width) if t.fibre_axis == "length" else (width, length)
+    pad = serpentine_pad(gap, r_min)
+    return dict(
+        shape="Circle" if t.outline == "disc" else "Square/Rectangle",
+        width=round(x + 2 * pad, 3), height=round(y + 2 * pad, 3), include_boundary=False,
+        infill_type=ORIENTED_SERPENTINE, fill_solid=True, layers=max(1, round(thick / h)),
+        layup_seq=", ".join(f"{a:g}" for a in t.default_layup), edge_rings=0, strict_bend_radius=False,
+        zigzag_respect_radius=False, first_layer_solid=False, fill_centre=False, fill_pockets=False,
+        wrap_holes=False, brim_rings=0, adaptive_layers=False, seam_stagger=0.0, load_angle=0.0)
+
+
+def specimen_part_note(template_id: str, current: dict | None = None, root=None) -> str:
+    """One line on what `specimen_part` will load."""
+    from .specimens import get_template
+
+    t = get_template(template_id, root)
+    p = specimen_part(template_id, current, root=root)
+    thick = specimen_thickness(t)
+    length, width = t.size(thick)
+    size = f"disc {length:g} mm" if t.outline == "disc" else f"{length:g} x {width:g} mm"
+    text = (f"Load as part: one {size} specimen, {thick:g} mm thick ({p['layers']} layers, layup "
+            f"{p['layup_seq']}), drawn {p['width']:g} x {p['height']:g} mm with the fibre pad; slice it with "
+            f"the usual Slice button. Track gap, bend radius and layer height stay as set.")
+    cur = current or {}
+    bx, by = cur.get("bed_x"), cur.get("bed_y")
+    if bx and by:
+        if p["width"] > float(bx) or p["height"] > float(by):          # 0 degrees runs along X
+            text += (f" It is larger than the {float(bx):g} x {float(by):g} mm bed, so it will not slice "
+                     f"there.")
+    return text
+
+
 def catalogue(template_root=None, parts_root=None) -> list[LibraryItem]:
     """Every item, grouped in CATEGORIES order."""
     from .specimens import list_templates
@@ -143,5 +210,5 @@ def catalogue(template_root=None, parts_root=None) -> list[LibraryItem]:
     return items
 
 
-__all__ = ["CATEGORIES", "PROFILE_KEYS", "LibraryItem", "catalogue", "delete_part", "part_params", "parts_dir",
-           "save_part"]
+__all__ = ["CATEGORIES", "FALLBACK_THICKNESS_MM", "PROFILE_KEYS", "LibraryItem", "catalogue", "delete_part",
+           "part_params", "parts_dir", "save_part", "specimen_part", "specimen_part_note", "specimen_thickness"]

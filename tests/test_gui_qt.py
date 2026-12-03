@@ -770,6 +770,13 @@ def test_main_window_library_loads_parts_and_adds_specimens(win):
     p = win._controls.get_params()
     assert p["shape"] == "Circle" and p["width"] == 60.0 and p["v_max"] == 17.0      # speed kept
     win._library.select("D150-DIEL-50")
+    assert win._library.load_btn.isVisibleTo(win._library)
+    assert "Load as part" in win._library.detail.text()
+    win._library.load_specimen_part()                                   # one specimen as a part to Slice
+    p = win._controls.get_params()
+    assert p["shape"] == "Square/Rectangle" and p["infill_type"] == "Oriented Serpentine"
+    assert p["width"] > 50.0 and p["v_max"] == 17.0                     # padded outline; speed kept
+    win._library.select("D150-DIEL-50")
     win._library.run_primary()
     assert win._modes.currentWidget() is win._specimens
     assert win._specimens.form.template.currentData() == "D150-DIEL-50"
