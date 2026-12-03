@@ -105,6 +105,8 @@ class MainWindow(QMainWindow):
         self._library.load_part.connect(self._load_part)
         self._library.add_specimen.connect(self._add_specimen)
         self._library.write_coupon.connect(self._write_coupon)
+        self._library.open_stl.connect(self._controls._browse_stl)
+        self._library.show_settings.connect(lambda: self._left.setCurrentWidget(self._controls))
         self._left = QTabWidget()
         self._left.setDocumentMode(True)
         self._left.addTab(self._controls, "Settings")
@@ -263,6 +265,9 @@ class MainWindow(QMainWindow):
         # --- theme: on the application, so dialogs and pop-ups match --------
         self.set_theme(theme_manager().load(self._settings), save=False)
         self.show_workspace("prepare")
+        if not self._settings.value("firstRunDone", False, type=bool):
+            self.show_library()                       # the first start lands on the Library
+            self._settings.setValue("firstRunDone", True)
 
         # --- debounce timer -------------------------------------------------
         self._timer = QTimer()

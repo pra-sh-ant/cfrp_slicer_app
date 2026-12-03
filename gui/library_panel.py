@@ -9,11 +9,15 @@ and Enter:
     My parts             Load / Delete     -> load_part(part settings)
 
 "Save current as part..." keeps the part settings in use (not the machine or
-material) under a name in My parts."""
+material) under a name in My parts.
+
+With nothing picked, the panel shows an empty state: how to start (a
+sample, a specimen, a coupon, an STL file or the plate in Settings)."""
 from __future__ import annotations
 
 from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (
+    QFrame,
     QHBoxLayout,
     QInputDialog,
     QLabel,
@@ -50,6 +54,8 @@ class LibraryPanel(QWidget):
     load_part = Signal(dict)          # part settings (no machine / material keys)
     add_specimen = Signal(str)        # template id
     write_coupon = Signal(str)        # coupon kind
+    open_stl = Signal()               # empty state: "Open an STL file…"
+    show_settings = Signal()          # empty state: "Set up a plate in Settings"
 
     def __init__(self, current_params, template_root=None, parts_root=None, parent=None):
         super().__init__(parent)
@@ -83,10 +89,10 @@ class LibraryPanel(QWidget):
         self.detail.setTextInteractionFlags(Qt.TextSelectableByMouse)
         lay.addWidget(self.title)
         lay.addWidget(self.detail)
+        lay.addWidget(self._empty_state())
 
         row = QHBoxLayout()
-        self.primary = QPushButton("Load")
-        self.primary.setObjectName("primary")
+        self.primary = QPushButton("Load")          # secondary style: Slice is the one primary action
         self.primary.clicked.connect(self.run_primary)
         self.delete_btn = QPushButton("Delete")
         self.delete_btn.setToolTip("Delete this saved part")
@@ -106,6 +112,32 @@ class LibraryPanel(QWidget):
         lay.addWidget(self.save_btn)
 
         self.refresh()
+
+    def _empty_state(self):
+        """Shown while nothing is picked: the ways to start a part."""
+        self.empty = QFrame()
+        self.empty.setObjectName("card")
+        col = QVBoxLayout(self.empty)
+        col.setSpacing(6)
+        head = QLabel("Start a part")
+        head.setObjectName("title")
+        text = QLabel("Pick from the list above: a sample part or one of yours loads into the settings; a "
+                      "test specimen goes on the specimen bed (or loads as one part); a calibration coupon "
+                      "writes its G-code. Or start from your own shape:")
+        text.setObjectName("hint")
+        text.setWordWrap(True)
+        self.stl_btn = QPushButton("Open an STL file…")
+        self.stl_btn.clicked.connect(self.open_stl)
+        self.plate_btn = QPushButton("Set up a plate in Settings")
+        self.plate_btn.clicked.connect(self.show_settings)
+        col.addWidget(head)
+        col.addWidget(text)
+        col.addWidget(self.stl_btn)
+        col.addWidget(self.plate_btn)
+        return self.empty
+
+    def showing_empty_state(self) -> bool:
+        return self.empty.isVisibleTo(self)
 
     # --- list -----------------------------------------------------------------
     def refresh(self, select: str | None = None):
@@ -167,13 +199,13 @@ class LibraryPanel(QWidget):
 
     def _show(self, node, *_):
         it = node.data(0, _ROLE) if node is not None else None
-        self.primary.setEnabled(it is not None)
-        self.delete_btn.setVisible(it is not None and it.kind == "mine")
-        self.load_btn.setVisible(it is not None and it.kind == "specimen")
-        if it is None:
-            self.title.setText("Pick a part")
-            self.detail.setText("Double-click a part to use it: load a sample part or one of yours into the "
-                                "settings, add a test specimen to the bed, or write a calibration coupon.")
+        nothing = it is None
+        self.empty.setVisible(nothing)
+        for w in (self.title, self.detail, self.primary):
+            w.setVisible(not nothing)
+        self.delete_btn.setVisible(not nothing and it.kind == "mine")
+        self.load_btn.setVisible(not nothing and it.kind == "specimen")
+        if nothing:
             self.primary.setText("Load")
             return
         self.title.setText(it.title)

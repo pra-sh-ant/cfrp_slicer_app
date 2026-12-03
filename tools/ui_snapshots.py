@@ -5,12 +5,14 @@ the UI before and after a change.
     python tools/ui_snapshots.py OUT_DIR [--slice-wait 25] [--theme dark|light|both]
 
 Writes into OUT_DIR (one sub-folder per theme with --theme both):
-    01_part_settings.png      Part workspace, Settings, before slicing
-    02_part_sliced.png        the same after the default part is sliced
-    03_part_library.png       the Library with the D7264 bar selected
-    04_specimens.png          the Test Specimens page
-    05_pcb.png                the Structural PCB editor
-    06_small_1280x720.png     Part workspace in a small window
+    00_first_start.png        Prepare on first start: the Library's empty state
+    01_prepare.png            Prepare, Settings, before slicing
+    02_preview.png            Preview after the default part is sliced
+    03_prepare_library.png    the Library with the D7264 bar selected
+    04_specimens.png          the Specimens workspace
+    05_board.png              the Board (circuit) editor
+    06_calibrate.png          the Calibrate workspace
+    07_small_1280x720.png     Prepare in a small window
 
 Settings and profiles go to a temporary folder, so the user's own are not
 touched. The OpenGL viewer draws nothing offscreen; judge it on a real
@@ -68,7 +70,9 @@ def main(argv=None) -> int:
             w.grab().save(str(path))
             print(path)
 
+    snap("00_first_start")
     w.show_workspace("prepare")
+    w._left.setCurrentWidget(w._controls)
     snap("01_prepare")
     w.slice_now()
     end = time.time() + args.slice_wait

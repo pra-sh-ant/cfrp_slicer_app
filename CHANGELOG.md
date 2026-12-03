@@ -31,6 +31,10 @@ outputs identical are listed under "Internal".
   saved by earlier versions appear as your presets. The Fibre & resin and
   Machine choices are remembered for the next start. The Profile rows in
   the Fibre & Resin and Machine sections are gone.
+- The first start opens on the Library. With nothing picked it shows how
+  to start: pick a sample, specimen or coupon, open an STL file, or set up
+  a plate in Settings. Its action button is no longer styled as a primary
+  button (Slice is the one primary action).
 
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,

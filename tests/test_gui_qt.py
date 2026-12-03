@@ -993,3 +993,46 @@ def test_window_restores_the_machine_preset_at_start(win, tmp_path, monkeypatch)
         again._timer.stop()
         again.close()
         again.deleteLater()
+
+
+# --- the Library inside Prepare (remake plan task 2.4) -------------------------
+def test_first_start_lands_on_the_library_with_its_empty_state(win):
+    import gui.main_window as mw
+    assert win.workspace() == "prepare" and win._left.currentWidget() is win._library
+    assert win._library.current() is None and win._library.showing_empty_state()
+    assert win._library.primary.objectName() != "primary"          # Slice is the one primary action
+    win._library.plate_btn.click()
+    assert win._left.currentWidget() is win._controls
+    again = mw.MainWindow()                                         # same (temporary) settings file
+    try:
+        assert again._left.currentWidget() is again._controls       # later starts open on Settings
+    finally:
+        again._timer.stop()
+        again.close()
+        again.deleteLater()
+
+
+def test_library_empty_state_opens_an_stl(win, monkeypatch):
+    asked = []
+    monkeypatch.setattr(win._controls, "_browse_stl", lambda: asked.append(1))
+    win._library.open_stl.disconnect()
+    win._library.open_stl.connect(win._controls._browse_stl)
+    win._library.stl_btn.click()
+    assert asked == [1]
+
+
+def test_library_loads_my_part_and_writes_a_coupon(win, tmp_path, monkeypatch):
+    lib = win._library
+    lib._proot = tmp_path / "parts"
+    win.set_setting("width", 77.0)
+    lib.save_current_as("Bracket")
+    win.set_setting("width", 120.0)
+    assert lib.current().kind == "mine" and not lib.showing_empty_state()
+    lib.run_primary()                                               # My parts: Load
+    assert win.setting("width") == pytest.approx(77.0) and win._left.currentWidget() is win._controls
+    out = tmp_path / "coupon.gcode"
+    monkeypatch.setattr(QtWidgets.QFileDialog, "getSaveFileName", lambda *a, **k: (str(out), ""))
+    from cfrp_core.calibration import COUPONS
+    assert lib.select(COUPONS[0])
+    lib.run_primary()                                               # Calibration coupons: Write G-code
+    assert out.is_file() and "CALIBRATION COUPON" in out.read_text(encoding="utf-8")
