@@ -83,7 +83,9 @@ class MainWindow(QMainWindow):
         # --- central layout -------------------------------------------------
         splitter = QSplitter(Qt.Horizontal)
 
-        self._controls = ControlsPanel()
+        level = str(self._settings.value("view/settingsLevel", "simple"))
+        self._controls = ControlsPanel(level=level if level in ("simple", "advanced", "expert") else "simple")
+        self._controls.level_changed.connect(lambda lv: self._settings.setValue("view/settingsLevel", lv))
         self._controls.setMinimumWidth(370)
         self._controls.setMaximumWidth(520)
 

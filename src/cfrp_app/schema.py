@@ -1,9 +1,8 @@
 """Every fibre setting as data: key, label, section, kind, range, default,
 unit, config path, level, and when it is shown.
 
-The settings panel will be built from this table (remake plan task 2.2);
-until then `tests/test_schema.py` checks it against today's panel row by
-row, so nothing is lost on the way.
+The settings panel is built from this table (remake plan task 2.2);
+`tests/test_schema.py` checks the built panel against it row by row.
 
 - `key` is the flat setting name used by parameter files and the panel.
 - `path` is the field it sets: a `ProcessConfig` path such as
@@ -74,10 +73,23 @@ class Setting:
     shapes: frozenset[str] | None = None
     when: tuple[tuple[str, object], ...] = ()
     convert: str = ""                   # "", "islands", "percent", "same_is_none"
+    placeholder: str = ""               # example text in an empty text field
     path: str = field(default="", compare=False)
 
     def shown_for(self, shape: str) -> bool:
         return self.shapes is None or shape in self.shapes
+
+    @property
+    def short(self) -> str:
+        """The name in the label column. A switch's label is cut before its
+        explanation in brackets ("Fill Solid (as many tracks as fit)" ->
+        "Fill Solid"); the full label goes in its tooltip."""
+        return self.label.split(" (")[0] if self.kind == "bool" else self.label
+
+    @property
+    def explanation(self) -> str:
+        """The bracketed part of a switch's label, or ""."""
+        return self.label[len(self.short) + 2:-1] if self.short != self.label else ""
 
     def shown_with(self, params: dict) -> bool:
         """Its `when` rule on a settings dict (the shape is checked apart)."""
@@ -115,7 +127,7 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _f("width", "Width", 1, 500, 1, 135.0, 1, "mm", level=S, shapes=FLAT),
         _f("height", "Height", 1, 500, 1, 25.0, 1, "mm", level=S, shapes=FLAT),
         Setting("custom_outline", "Outline", "", "outline", None, level=S, shapes=CUSTOM),
-        _t("drill_holes", "Drill After Curing", shapes=CUSTOM),
+        _t("drill_holes", "Drill After Curing", shapes=CUSTOM, placeholder="hole numbers, e.g. 2, 4"),
         Setting("stl_path", "STL File", "", "file", None, level=S, shapes=STL),
         _f("stl_scale", "STL Scale", 0.001, 1000, 1, 1.0, 3, "x", level=S, shapes=STL),
         _f("stl_closing_radius", "Close Cracks", 0, 2, 0.01, 0.049, 3, "mm", level=E, shapes=STL),
@@ -153,7 +165,7 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
     ("Fibre Path", (
         _c("infill_type", "Infill Pattern", INFILL_OPTIONS, INFILL_OPTIONS[0], level=S),
         _i("layers", "Total Layers", 1, 500, 1, level=S, shapes=FLAT | CUSTOM),
-        _t("layup_seq", "Layup Angles (°)", "0", level=S, shapes=LAMINATES),
+        _t("layup_seq", "Layup Angles (°)", "0", level=S, shapes=LAMINATES, placeholder="e.g. 0, 90, 45, -45"),
         _f("load_angle", "Load Direction", -180, 180, 15, 0.0, 1, "°", shapes=LAMINATES),
         _i("tracks_per_layer", "Tracks Per Layer", 1, 200, 7, level=S),
         _b("fill_solid", "Fill Solid (as many tracks as fit)", level=S, shapes=LAMINATES),
@@ -165,8 +177,9 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _i("edge_rings", "Edge Rings", 0, 5, 0, level=S, off_text="off", shapes=LAMINATES),
         _b("wrap_holes", "Wrap Holes (full laps round holes at layer changes)", shapes=CUSTOM | STL),
         _i("hole_rings", "Hole Rings", 1, 5, 2, shapes=CUSTOM | STL),
-        _t("bolt_holes", "Bolt Holes", shapes=CUSTOM),
-        _t("height_ranges", "Height Ranges", level=E, shapes=LAMINATES),
+        _t("bolt_holes", "Bolt Holes", shapes=CUSTOM, placeholder="hole numbers, e.g. 1, 3 (empty: every hole)"),
+        _t("height_ranges", "Height Ranges", level=E, shapes=LAMINATES,
+           placeholder="e.g. 0-1: solid, edge 2; 1-20: serpentine, layup 45/-45"),
     )),
     ("Skins", (
         _i("solid_bottom_layers", "Solid Bottom Layers", 0, 100, 1, off_text="off", shapes=LAMINATES),
@@ -192,7 +205,7 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _f("accel", "Acceleration", 0.1, 500, 1, 25.0, 1, "mm/s²", level=E),
         _f("decel", "Deceleration", 0.1, 500, 1, 15.0, 1, "mm/s²", level=E),
         _f("p_advance", "Pressure Advance", 0, 50, 0.5, 3.0, 1, "mm", level=E),
-        _t("pa_table", "PA Table", level=E),
+        _t("pa_table", "PA Table", level=E, placeholder="empty = fixed advance; e.g. 5:1.0, 10:3.0"),
         _f("pump_stall_floor", "Pump-Stall Floor", 0, 100, 0.5, 5.0, 1, "mm/s", level=E),
     )),
     ("Layer Changes", (
@@ -202,7 +215,7 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _f("seam_trim_length", "Seam Trim", 0, 20, 0.5, 3.0, 1, "mm", level=E, shapes=LAMINATES),
     )),
     ("Holds & Pauses", (
-        _t("hold_points", "Hold Points"),
+        _t("hold_points", "Hold Points", placeholder="e.g. 40: 20 s; 80: 30 s, cut"),
         _b("clean_by_distance", "Pause by Distance (UV off, head still, clean the nozzle)"),
         _f("clean_every_m", "Distance Between Pauses", 0.1, 1000, 1, 5.0, 1, "m",
            when=(("clean_by_distance", True),)),

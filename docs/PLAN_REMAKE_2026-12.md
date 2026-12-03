@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 in progress (2.1 done); phases 3 to 6 proposed.
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 in progress (2.1, 2.2 done); phases 3 to 6 proposed.
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -354,7 +354,7 @@ fixed contrast; no behaviour change.
 | # | Task | Acceptance | Size |
 |---|---|---|---|
 | 2.1 (done) | Workspace bar (Prepare, Preview, Specimens, Board, Calibrate) with Slice as the primary action; menus trimmed; duplicate toolbar buttons gone | At most one tab level in any workspace | M |
-| 2.2 | Settings pane built from the schema: field rows with one label column, level badge, modified marker and reset; Simple / Advanced / Expert; search finds every setting at any level | Plate in Simple shows about 20 rows; labels never cut off at 360 px | M |
+| 2.2 (done) | Settings pane built from the schema: field rows with one label column, level badge, modified marker and reset; Simple / Advanced / Expert; search finds every setting at any level | Plate in Simple shows about 20 rows; labels never cut off at 360 px | M |
 | 2.3 | Three preset pickers (Part, Fibre & resin, Machine): bundled presets read-only, "Save as…" for a copy, "modified from …" shown | Changing a value of a bundled preset never writes the bundled file | M |
 | 2.4 | Library inside Prepare (empty state when nothing is loaded; Load, Load as part, Add to bed) | All four actions work; first run lands here | S |
 | 2.5 | Layer Stack editor: height ranges and layup as groups on a vertical bar next to the 3D view; add, split, merge, set pattern / layup / edge rings per group | Old height-range text loads into groups and saves back unchanged; the text box goes | M |

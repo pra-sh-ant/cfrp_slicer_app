@@ -14,6 +14,15 @@ outputs identical are listed under "Internal".
 - Calibrate is a page of its own: each coupon with how to print and read it,
   a button per coupon and one to write them all. The Tools menu is gone;
   its entries are workspaces or in View and File.
+- Settings show Simple / Advanced / Expert (top of the settings pane,
+  remembered). A new install starts in Simple: about a dozen rows for a
+  plate. Search finds a setting at any level; rows above Simple carry an
+  A or E badge.
+- A setting that differs from its default shows its label in bold blue and
+  a reset button (↺) that puts the default back (one undo step).
+- One label column for every section; labels wrap instead of being cut
+  off at 360 px. A switch shows its short name in the label column (click
+  the name to flip it); the explanation in brackets is in its tooltip.
 
 ### Changed (phase 1 of docs/PLAN_REMAKE_2026-12.md: design system)
 - Light theme next to the dark one: View > Theme > System / Dark / Light,
@@ -27,6 +36,10 @@ outputs identical are listed under "Internal".
 - The style sheet is set on the application, so dialogs and pop-ups match.
 
 ### Internal
+- The settings panel builds its rows from `cfrp_app.schema` (one loop, in
+  schema order) instead of eight hand-written sections; the schema gained
+  text-field placeholders and a switch's short name. Widget attribute
+  names, `get_params` and `load_params` are unchanged.
 - `gui/shell/workspace_bar.py`, `gui/calibrate_page.py`;
   `cfrp_core.calibration.coupon_instructions(kind)` (the header text of a
   coupon). `MainWindow.show_workspace`, `workspace`, `show_library`,

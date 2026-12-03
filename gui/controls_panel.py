@@ -14,11 +14,10 @@ are the material profile, "Machine" the machine profile.
 """
 from __future__ import annotations
 
-import math
-
 from PySide6.QtCore import QPointF, Qt, QTimer, Signal
 from PySide6.QtGui import QIcon, QPainter, QPixmap, QPolygonF
 from PySide6.QtWidgets import (
+    QButtonGroup,
     QCheckBox,
     QComboBox,
     QDoubleSpinBox,
@@ -36,19 +35,12 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cfrp_app import schema
 from cfrp_app.schema import (
-    BLADE_HUB,
-    CUSTOM,
-    FLAT,
-    INFILL_OPTIONS,
-    LAMINATES,
     MUSHROOM,
-    ROOT_SHAPES,
-    SKIN_OPTIONS,
-    STL,
 )
 from cfrp_core.capabilities import field_states, first_enabled, infill_states
-from cfrp_core.config import BLADE, HUB, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
+from cfrp_core.config import BLADE, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
@@ -57,6 +49,56 @@ from .settings_help import HELP
 _FLAT_SPECIALTY = SPECIALTY_SHAPES - REVOLVE_SHAPES  # just Mushroom now
 
 # Shape groups (which shapes a row is shown for) and choice lists: cfrp_app.schema.
+
+
+# Widget attribute of each row (get_params / load_params read them by name).
+_ATTR = {
+    "shape": "shape_cb", "start_x": "x_spin", "start_y": "y_spin", "width": "w_spin", "height": "h_spin",
+    "drill_holes": "drill_edit", "stl_scale": "stl_scale_spin", "stl_closing_radius": "stl_close_spin",
+    "stl_stitch": "stl_stitch_spin", "stl_islands": "stl_islands_chk", "include_boundary": "boundary_chk",
+    "overhang_span": "span_spin", "v_overhang": "v_overhang_spin", "base_radius": "base_r_spin",
+    "stem_height": "stem_h_spin", "disc_radius": "disc_r_spin", "v_z": "vz_spin", "dwell": "dwell_spin",
+    "seam_stagger": "seam_stagger_spin", "adaptive_layers": "adaptive_chk", "layer_height_step": "lh_step_spin",
+    "layer_height_limit": "lh_limit_spin", "blade_chord": "chord_spin", "blade_tip_chord": "tip_chord_spin",
+    "blade_thickness": "thick_spin", "blade_twist": "twist_spin", "blade_pitch": "pitch_spin",
+    "blade_root_shape": "root_shape_cb", "blade_root_length": "root_len_spin", "blade_root_width": "root_w_spin",
+    "blade_root_thickness": "root_t_spin", "brim_rings": "brim_spin", "hub_blades": "hub_blades_spin",
+    "hub_shaft": "hub_shaft_spin", "hub_screw": "hub_screw_spin", "hub_thickness": "hub_disc_spin",
+    "infill_type": "infill_cb", "layers": "layers_spin", "layup_seq": "layup_edit", "load_angle": "load_angle_spin",
+    "tracks_per_layer": "tracks_spin", "fill_solid": "fill_chk", "fill_centre": "centre_chk",
+    "strict_bend_radius": "strict_chk", "zigzag_respect_radius": "zz_radius_chk", "fill_pockets": "pockets_chk",
+    "edge_rings": "edge_rings_spin", "wrap_holes": "wrap_chk", "hole_rings": "hole_rings_spin",
+    "bolt_holes": "bolt_edit", "height_ranges": "ranges_edit", "solid_bottom_layers": "skin_bottom_spin",
+    "solid_top_layers": "skin_top_spin", "first_layer_infill": "first_infill_cb",
+    "first_layer_min_coverage": "first_cov_spin", "needle_dia": "needle_spin", "layer_height": "lh_spin",
+    "track_gap": "gap_spin", "min_radius": "min_r_spin", "e_mult": "emult_spin", "density": "density_spin",
+    "weight": "weight_spin", "uv_dose": "uv_dose_spin", "v_max": "vmax_spin", "v_min": "vmin_spin",
+    "accel": "accel_spin", "decel": "decel_spin", "p_advance": "p_adv_spin", "pa_table": "pa_table_edit",
+    "pump_stall_floor": "pump_floor_spin", "z_offset": "z_off_spin", "anchor_length": "anchor_spin",
+    "transition_angle": "trans_angle_spin", "seam_trim_length": "seam_trim_spin", "hold_points": "holds_edit",
+    "clean_by_distance": "clean_dist_chk", "clean_every_m": "clean_m_spin", "clean_by_time": "clean_time_chk",
+    "clean_every_min": "clean_min_spin", "clean_pause_s": "clean_s_spin", "bed_x": "bed_x_spin",
+    "bed_y": "bed_y_spin", "z_max": "z_max_spin", "bed_margin": "margin_spin", "uv": "uv_spin",
+    "uv_irradiance": "uv_irr_spin", "uv_spot": "uv_spot_spin", "purge_e": "purge_e_spin",
+    "purge_f": "purge_f_spin", "travel_f": "travel_f_spin",
+}
+_EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
+_CLOSED = frozenset({"Holds & Pauses", "Machine"})            # sections that start folded
+_BADGE = {"simple": "", "advanced": "A", "expert": "E"}
+_BADGE_TIP = {"simple": "", "advanced": "Advanced setting: listed in Advanced and Expert",
+              "expert": "Expert setting: listed in Expert only"}
+_LEVEL_TEXT = {"simple": "Simple", "advanced": "Advanced", "expert": "Expert"}
+_LABEL_MIN, _LABEL_MAX, _ROW_H = 96, 180, 24
+
+
+class _RowLabel(QLabel):
+    """A row's label; a click on a switch's label flips the switch."""
+    clicked = Signal()
+
+    def mousePressEvent(self, event):
+        if event.button() == Qt.LeftButton:
+            self.clicked.emit()
+        super().mousePressEvent(event)
 
 
 def _spin(min_v, max_v, step, value, decimals=2, suffix=""):
@@ -149,10 +191,17 @@ class _Section(QWidget):
 class ControlsPanel(QWidget):
     params_changed = Signal()
     open_editor_requested = Signal()
+    level_changed = Signal(str)
 
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, level: str = "simple"):
         super().__init__(parent)
+        if level not in schema.LEVELS:
+            raise ValueError(f"level must be one of {schema.LEVELS}, not {level!r}")
+        self._level = level
         self._rows: dict[str, tuple[QLabel, QWidget, _Section]] = {}
+        self._extras: dict[str, tuple[QLabel, QToolButton]] = {}   # key -> (level badge, reset button)
+        self._labels: list[QLabel] = []                            # the label column
+        self._shown: dict[str, bool] = {}
         self._shapes: dict[str, frozenset | None] = {}        # key -> shapes the row is shown for
         self._show_when: dict[str, object] = {}               # key -> predicate(raw params) -> bool
         self._sections: list[_Section] = []
@@ -179,14 +228,7 @@ class ControlsPanel(QWidget):
         self._vbox.setSpacing(6)
         self._vbox.setContentsMargins(4, 4, 4, 4)
 
-        self._build_part()
-        self._build_fibre_path()
-        self._build_skins()
-        self._build_fibre_resin()
-        self._build_speed()
-        self._build_layer_changes()
-        self._build_holds()
-        self._build_machine()
+        self._build_from_schema()
 
         self._vbox.addStretch()
         scroll.setWidget(inner)
@@ -203,15 +245,45 @@ class ControlsPanel(QWidget):
         outer = QVBoxLayout(self)
         outer.setContentsMargins(0, 0, 0, 0)
         outer.setSpacing(4)
+        outer.addLayout(self._level_switch())
         outer.addWidget(self._search)
         outer.addWidget(scroll)
 
         self._update_shape_visibility()
+        self._fit_labels()
         self._last = self.snapshot()
         # What Reset to Defaults restores: every setting as the panel starts.
         self._defaults = dict(self.get_params(), layup_seq=self.layup_edit.text(),
                               bed_x=self.bed_x_spin.value(), bed_y=self.bed_y_spin.value(),
                               z_max=self.z_max_spin.value(), bed_margin=self.margin_spin.value())
+
+    def _level_switch(self):
+        """Simple | Advanced | Expert: how many settings are listed."""
+        row = QHBoxLayout()
+        row.setSpacing(0)
+        shows = QLabel("Show")
+        shows.setObjectName("hint")
+        row.addWidget(shows)
+        row.addSpacing(8)
+        group = QButtonGroup(self)
+        group.setExclusive(True)
+        self._level_buttons: dict[str, QToolButton] = {}
+        names = ("segLeft", "segMid", "segRight")
+        for name, level in zip(names, schema.LEVELS, strict=True):
+            b = QToolButton()
+            b.setObjectName(name)
+            b.setText(_LEVEL_TEXT[level])
+            b.setCheckable(True)
+            b.setChecked(level == self._level)
+            b.setToolTip({"simple": "The settings most parts need",
+                          "advanced": "Also the settings for tuning a part",
+                          "expert": "Every setting (search always finds every setting)"}[level])
+            b.clicked.connect(lambda _=False, lv=level: self.set_level(lv))
+            group.addButton(b)
+            self._level_buttons[level] = b
+            row.addWidget(b)
+        row.addStretch(1)
+        return row
 
     # ------------------------------------------------------------------
     # Settings undo / redo
@@ -358,41 +430,108 @@ class ControlsPanel(QWidget):
             w.setToolTip(tip)
         self._problems = {}
 
-    def _add(self, sec, key, label, widget, shapes=None, show_when=None):
-        """One setting row. `shapes`: the shapes it is shown for (None =
-        all); `show_when(raw_params)`: shown only while that holds (a
-        sub-setting of a switch that is off is hidden, not greyed)."""
-        lbl = QLabel(label)
+    def _add(self, sec, s: schema.Setting, widget):
+        """One setting row: the label (one column, wraps rather than cut
+        off), then the field, its level badge and its reset button."""
+        lbl = _RowLabel(s.short)
         lbl.setObjectName("settingLabel")
-        sec.form.addRow(lbl, widget)
-        self._rows[key] = (lbl, widget, sec)
-        self._shapes[key] = frozenset(shapes) if shapes is not None else None
-        if show_when is not None:
-            self._show_when[key] = show_when
-        help_text = HELP.get(key, "")
-        lbl.setToolTip(help_text)
-        widget.setToolTip(help_text)
+        lbl.setWordWrap(True)
+        self._labels.append(lbl)
+        cell = QWidget()
+        cell.setObjectName("settingCell")
+        row = QHBoxLayout(cell)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        if s.kind == "bool":
+            widget.setAccessibleName(s.short)
+            lbl.clicked.connect(lambda w=widget: w.isEnabled() and w.toggle())
+            row.addWidget(widget)
+            row.addStretch(1)
+        else:
+            row.addWidget(widget, 1)
+        badge = QLabel(_BADGE[s.level])
+        badge.setObjectName("levelBadge")
+        badge.setAlignment(Qt.AlignCenter)
+        badge.setFixedWidth(16)
+        badge.setToolTip(_BADGE_TIP[s.level])
+        keep = badge.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)                # fields line up with or without a badge
+        badge.setSizePolicy(keep)
+        reset = QToolButton()
+        reset.setObjectName("resetBtn")
+        reset.setText("↺")
+        reset.setFixedSize(22, 22)
+        reset.setAccessibleName(f"Reset {s.short}")
+        reset.clicked.connect(lambda _=False, k=s.key: self.reset_setting(k))
+        keep = reset.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)
+        reset.setSizePolicy(keep)
+        reset.setVisible(False)
+        row.addWidget(badge)
+        row.addWidget(reset)
+        sec.form.addRow(lbl, cell)
+        self._rows[s.key] = (lbl, widget, sec)
+        self._extras[s.key] = (badge, reset)
+        self._shapes[s.key] = frozenset(s.shapes) if s.shapes is not None else None
+        if s.when:
+            self._show_when[s.key] = lambda p, pairs=s.when: any(p.get(k) == v for k, v in pairs)
+        tip = self._help(s.key)
+        lbl.setToolTip(tip)
+        widget.setToolTip(tip)
+        if s.key in _ATTR:
+            setattr(self, _ATTR[s.key], widget)
         return widget
 
-    # ------------------------------------------------------------------
-    # Part: shape, placement, then the sizes of the chosen kind of part
-    # ------------------------------------------------------------------
-    def _build_part(self):
-        sec = self._section("Part")
+    def _plain_label(self, text):
+        lbl = QLabel(text)
+        lbl.setObjectName("settingLabel")
+        lbl.setWordWrap(True)
+        self._labels.append(lbl)
+        return lbl
 
-        self.shape_cb = QComboBox()
-        self.shape_cb.addItems(list(SHAPES))
-        self.shape_cb.setCurrentText("Square/Rectangle")
-        self._add(sec, "shape", "Shape", self.shape_cb)
-        self.x_spin = self._add(sec, "start_x", "Start X", _spin(0, 500, 1, 26.0, 1, "mm"))
-        self.y_spin = self._add(sec, "start_y", "Start Y", _spin(0, 500, 1, 40.0, 1, "mm"))
+    @staticmethod
+    def _help(key: str) -> str:
+        s = schema.BY_KEY[key]
+        help_text = HELP.get(key, "")
+        return f"<b>{s.label}</b><br>{help_text}" if s.explanation else help_text
 
-        # Flat plates
-        self.w_spin = self._add(sec, "width", "Width", _spin(1, 500, 1, 135.0, 1, "mm"), FLAT)
-        self.h_spin = self._add(sec, "height", "Height", _spin(1, 500, 1, 25.0, 1, "mm"), FLAT)
+    def _field(self, s: schema.Setting):
+        """The input widget for one schema row, wired to `_emit`."""
+        if s.kind == "float":
+            w = _spin(s.lo, s.hi, s.step, s.default, s.decimals, s.unit)
+            w.valueChanged.connect(self._emit)
+        elif s.kind == "int":
+            w = _ispin(int(s.lo), int(s.hi), int(s.default), s.unit)
+            if s.key == "hub_screw":
+                w.setPrefix("M")
+            w.valueChanged.connect(self._emit)
+        elif s.kind == "bool":
+            w = QCheckBox()
+            w.setChecked(bool(s.default))
+            w.toggled.connect(self._emit)
+        elif s.kind == "choice":
+            w = QComboBox()
+            w.addItems(list(s.choices))
+            w.setCurrentText(str(s.default))
+            w.currentTextChanged.connect(self._on_shape_changed if s.key == "shape" else self._emit)
+        elif s.kind == "text":
+            w = QLineEdit(str(s.default))
+            w.setPlaceholderText(s.placeholder)
+            (w.editingFinished if s.key in _EDIT_ON_FINISH else w.textChanged).connect(self._emit)
+        elif s.kind == "outline":
+            w = self._outline_field()
+        elif s.kind == "file":
+            w = self._stl_field()
+        else:
+            raise ValueError(f"{s.key}: no field for kind {s.kind!r}")
+        if s.off_text and isinstance(w, (QSpinBox, QDoubleSpinBox)):
+            w.setSpecialValueText(s.off_text)
+        return w
 
-        # Custom outline (Structural PCB editor)
-        row = QHBoxLayout()
+    def _outline_field(self):
+        """Custom Outline: what is loaded, and the button to the Board editor."""
+        box = QWidget()
+        row = QHBoxLayout(box)
         row.setContentsMargins(0, 0, 0, 0)
         self.custom_lbl = QLabel("no outline yet")
         self.custom_lbl.setObjectName("hint")
@@ -403,15 +542,12 @@ class ControlsPanel(QWidget):
         self.custom_btn.clicked.connect(self.open_editor_requested.emit)
         row.addWidget(self.custom_lbl, 1)
         row.addWidget(self.custom_btn)
-        box = QWidget()
-        box.setLayout(row)
-        self._add(sec, "custom_outline", "Outline", box, CUSTOM)
-        self.drill_edit = self._add(sec, "drill_holes", "Drill After Curing", QLineEdit(""), CUSTOM)
-        self.drill_edit.setPlaceholderText("hole numbers, e.g. 2, 4")
-        self.drill_edit.textChanged.connect(self._emit)
+        return box
 
-        # STL Import
-        stl_row = QHBoxLayout()
+    def _stl_field(self):
+        box = QWidget()
+        row = QHBoxLayout(box)
+        row.setContentsMargins(0, 0, 0, 0)
         self.stl_path_edit = QLineEdit()
         self.stl_path_edit.setPlaceholderText("Select an STL file…")
         self.stl_path_edit.setReadOnly(True)
@@ -419,270 +555,120 @@ class ControlsPanel(QWidget):
         self.stl_browse_btn = QPushButton("Browse…")
         self.stl_browse_btn.setFixedWidth(70)
         self.stl_browse_btn.clicked.connect(self._browse_stl)
-        stl_row.addWidget(self.stl_path_edit)
-        stl_row.addWidget(self.stl_browse_btn)
-        stl_container = QWidget()
-        stl_container.setLayout(stl_row)
-        stl_row.setContentsMargins(0, 0, 0, 0)
-        self._add(sec, "stl_path", "STL File", stl_container, STL)
-        self.stl_scale_spin = self._add(sec, "stl_scale", "STL Scale", _spin(0.001, 1000, 1, 1.0, 3, "x"), STL)
-        self.stl_close_spin = self._add(sec, "stl_closing_radius", "Close Cracks", _spin(0, 2, 0.01, 0.049, 3, "mm"),
-                                        STL)
-        self.stl_stitch_spin = self._add(sec, "stl_stitch", "Stitch Holes", _spin(0, 50, 0.5, 5.0, 1, "mm"), STL)
-        self.stl_islands_chk = self._add(sec, "stl_islands", "", QCheckBox("Print All Islands (fibre-bridged)"),
-                                         STL | CUSTOM)
-        self.boundary_chk = self._add(sec, "include_boundary", "", QCheckBox("Print Outer Boundary"), LAMINATES)
-        self.span_spin = self._add(sec, "overhang_span", "Max Unsupported Span", _spin(1, 500, 1, 15.0, 1, "mm"),
-                                   STL)
-        self.v_overhang_spin = self._add(sec, "v_overhang", "Overhang Speed", _spin(0.1, 50, 0.5, 5.0, 1, "mm/s"),
-                                         STL | MUSHROOM)
+        row.addWidget(self.stl_path_edit)
+        row.addWidget(self.stl_browse_btn)
+        return box
 
-        # Z shells and the Mushroom overhang test
-        self.base_r_spin = self._add(sec, "base_radius", "Outer Radius", _spin(1, 200, 1, 20.0, 1, "mm"),
-                                     REVOLVE_SHAPES | MUSHROOM)
-        self.stem_h_spin = self._add(sec, "stem_height", "Height (Z)", _spin(0.1, 500, 1, 25.0, 1, "mm"),
-                                     REVOLVE_SHAPES | MUSHROOM)
-        self.disc_r_spin = self._add(sec, "disc_radius", "Top Disc Radius", _spin(0.1, 200, 1, 15.0, 1, "mm"),
-                                     MUSHROOM)
-        self.vz_spin = self._add(sec, "v_z", "Z Pull Speed", _spin(0.1, 50, 0.5, 2.0, 1, "mm/s"), MUSHROOM)
-        self.dwell_spin = self._add(sec, "dwell", "Top Dwell", _spin(0, 30, 0.5, 1.5, 1, "s"), MUSHROOM)
-        self.seam_stagger_spin = self._add(sec, "seam_stagger", "Seam Stagger", _spin(0, 360, 5, 0.0, 1, "°"),
-                                           REVOLVE_SHAPES | FLAT | CUSTOM)
-        self.adaptive_chk = self._add(sec, "adaptive_layers", "",
-                                      QCheckBox("Adaptive Layer Height (each layer a little taller)"),
-                                      REVOLVE_SHAPES)
-
-        def adaptive(p):
-            return bool(p.get("adaptive_layers"))
-        self.lh_step_spin = self._add(sec, "layer_height_step", "Layer Height Step", _spin(-20, 20, 0.5, 1.0, 1, "%"),
-                                      REVOLVE_SHAPES, adaptive)
-        self.lh_limit_spin = self._add(sec, "layer_height_limit", "Layer Height Limit",
-                                       _spin(0.05, 5, 0.05, 0.3, 2, "mm"), REVOLVE_SHAPES, adaptive)
-
-        # Wind turbine blade (Height (Z) = its length above the root) and hub
-        self.chord_spin = self._add(sec, "blade_chord", "Max Chord", _spin(5, 500, 5, 80.0, 1, "mm"), {BLADE})
-        self.tip_chord_spin = self._add(sec, "blade_tip_chord", "Tip Chord", _spin(5, 500, 5, 40.0, 1, "mm"), {BLADE})
-        self.thick_spin = self._add(sec, "blade_thickness", "Airfoil Thickness", _spin(5, 60, 1, 21.0, 0, "%"),
-                                    {BLADE})
-        self.twist_spin = self._add(sec, "blade_twist", "Twist", _spin(-90, 90, 1, 12.0, 1, "°"), {BLADE})
-        self.pitch_spin = self._add(sec, "blade_pitch", "Pitch", _spin(-90, 90, 1, 4.0, 1, "°"), {BLADE})
-        self.root_shape_cb = QComboBox()
-        self.root_shape_cb.addItems(list(ROOT_SHAPES))
-        self._add(sec, "blade_root_shape", "Root Shape", self.root_shape_cb, BLADE_HUB)
-        self.root_len_spin = self._add(sec, "blade_root_length", "Root Length", _spin(0, 200, 5, 30.0, 1, "mm"),
-                                       BLADE_HUB)
-        self.root_w_spin = self._add(sec, "blade_root_width", "Root Width", _spin(5, 300, 1, 50.0, 1, "mm"), BLADE_HUB)
-        self.root_t_spin = self._add(sec, "blade_root_thickness", "Root Thickness", _spin(5, 300, 1, 28.0, 1, "mm"),
-                                     BLADE_HUB)
-        self.brim_spin = self._add(sec, "brim_rings", "Brim Rings", _ispin(0, 20, 0), {BLADE})
-        self.brim_spin.setSpecialValueText("off")
-        self.hub_blades_spin = self._add(sec, "hub_blades", "Blades", _ispin(2, 6, 3), {HUB})
-        self.hub_shaft_spin = self._add(sec, "hub_shaft", "Shaft Hole", _spin(1, 100, 1, 8.0, 1, "mm"), {HUB})
-        self.hub_screw_spin = self._add(sec, "hub_screw", "Screw Size", _ispin(2, 12, 4), {HUB})
-        self.hub_screw_spin.setPrefix("M")
-        self.hub_disc_spin = self._add(sec, "hub_thickness", "Disc Thickness", _spin(0.5, 50, 0.5, 4.0, 1, "mm"),
-                                       {HUB})
-
-        for w in (self.x_spin, self.y_spin, self.w_spin, self.h_spin, self.base_r_spin, self.stem_h_spin,
-                  self.disc_r_spin, self.vz_spin, self.dwell_spin, self.v_overhang_spin, self.stl_scale_spin,
-                  self.stl_close_spin, self.stl_stitch_spin, self.span_spin, self.seam_stagger_spin,
-                  self.lh_step_spin, self.lh_limit_spin, self.chord_spin, self.tip_chord_spin, self.thick_spin,
-                  self.twist_spin, self.pitch_spin, self.root_len_spin, self.root_w_spin, self.root_t_spin,
-                  self.brim_spin, self.hub_blades_spin, self.hub_shaft_spin, self.hub_screw_spin,
-                  self.hub_disc_spin):
-            w.valueChanged.connect(self._emit)
-        self.root_shape_cb.currentTextChanged.connect(self._emit)
-        self.boundary_chk.toggled.connect(self._emit)
-        self.stl_islands_chk.toggled.connect(self._emit)
-        self.adaptive_chk.toggled.connect(self._emit)
-        self.shape_cb.currentTextChanged.connect(self._on_shape_changed)
-
-    # ------------------------------------------------------------------
-    # Fibre Path: the pattern and the layers
-    # ------------------------------------------------------------------
-    def _build_fibre_path(self):
-        sec = self._section("Fibre Path")
-
-        self.infill_cb = QComboBox()
-        self.infill_cb.addItems(INFILL_OPTIONS)
-        self._add(sec, "infill_type", "Infill Pattern", self.infill_cb)
-        self.infill_hint = QLabel("")
-        self.infill_hint.setObjectName("caution")
-        self.infill_hint.setWordWrap(True)
-        self.infill_hint.setMinimumWidth(60)
-        self.infill_hint.setVisible(False)
-        sec.form.addRow("", self.infill_hint)
-
-        self.layers_spin = self._add(sec, "layers", "Total Layers", _ispin(1, 500, 1), FLAT | CUSTOM)
-        self.layup_edit = QLineEdit("0")
-        self.layup_edit.setPlaceholderText("e.g. 0, 90, 45, -45")
-        self._add(sec, "layup_seq", "Layup Angles (°)", self.layup_edit, LAMINATES)
-        self.load_angle_spin = self._add(sec, "load_angle", "Load Direction", _spin(-180, 180, 15, 0.0, 1, "°"),
-                                         LAMINATES)
-        self.tracks_spin = self._add(sec, "tracks_per_layer", "Tracks Per Layer", _ispin(1, 200, 7))
-        self.fill_chk = self._add(sec, "fill_solid", "", QCheckBox("Fill Solid (as many tracks as fit)"), LAMINATES)
-        self.centre_chk = self._add(sec, "fill_centre", "", QCheckBox("Fill Centre (no hollow middle)"), LAMINATES)
-        self.strict_chk = self._add(sec, "strict_bend_radius", "",
-                                    QCheckBox("Strict Bend Radius (no bend under Min Bend Radius)"), LAMINATES)
-        self.strict_chk.setChecked(True)            # new projects (D1); files without it load it off
-        # Strict Bend Radius already keeps zigzag turns: the old switch only matters with it off.
-        self.zz_radius_chk = self._add(sec, "zigzag_respect_radius", "",
-                                       QCheckBox("Zigzag turns at Min Bend Radius (sparser lines)"), LAMINATES,
-                                       lambda p: not p.get("strict_bend_radius"))
-        self.pockets_chk = self._add(sec, "fill_pockets", "",
-                                     QCheckBox("Fill Pockets (layers take turns to fill empty spots)"), LAMINATES)
-        self.edge_rings_spin = self._add(sec, "edge_rings", "Edge Rings", _ispin(0, 5, 0), LAMINATES)
-        self.edge_rings_spin.setSpecialValueText("off")
-        self.wrap_chk = self._add(sec, "wrap_holes", "",
-                                  QCheckBox("Wrap Holes (full laps round holes at layer changes)"), CUSTOM | STL)
-        self.hole_rings_spin = self._add(sec, "hole_rings", "Hole Rings", _ispin(1, 5, 2), CUSTOM | STL)
-        self.bolt_edit = self._add(sec, "bolt_holes", "Bolt Holes", QLineEdit(""), CUSTOM)
-        self.bolt_edit.setPlaceholderText("hole numbers, e.g. 1, 3 (empty: every hole)")
-        self.ranges_edit = QLineEdit("")
-        self.ranges_edit.setPlaceholderText("e.g. 0-1: solid, edge 2; 1-20: serpentine, layup 45/-45")
-        self._add(sec, "height_ranges", "Height Ranges", self.ranges_edit, LAMINATES)
-
-        for w in (self.layers_spin, self.tracks_spin, self.edge_rings_spin, self.hole_rings_spin,
-                  self.load_angle_spin):
-            w.valueChanged.connect(self._emit)
-        for w in (self.fill_chk, self.zz_radius_chk, self.centre_chk, self.strict_chk, self.pockets_chk,
-                  self.wrap_chk):
-            w.toggled.connect(self._emit)
-        self.infill_cb.currentTextChanged.connect(self._emit)
-        self.layup_edit.textChanged.connect(self._emit)
-        self.bolt_edit.textChanged.connect(self._emit)
-        self.ranges_edit.textChanged.connect(self._emit)
-
-    # ------------------------------------------------------------------
-    # Skins: solid bottom / top layers of a laminate
-    # ------------------------------------------------------------------
-    def _build_skins(self):
-        sec = self._section("Skins")
-        # Solid Bottom Layers = 1 is what "First Layer Solid" used to do.
-        self.skin_bottom_spin = self._add(sec, "solid_bottom_layers", "Solid Bottom Layers", _ispin(0, 100, 1),
-                                          LAMINATES)
-        self.skin_top_spin = self._add(sec, "solid_top_layers", "Solid Top Layers", _ispin(0, 100, 0), LAMINATES)
-        for w in (self.skin_bottom_spin, self.skin_top_spin):
-            w.setSpecialValueText("off")
-        self.first_infill_cb = QComboBox()
-        self.first_infill_cb.addItems(list(SKIN_OPTIONS))
-        self._add(sec, "first_layer_infill", "Skin Pattern", self.first_infill_cb, LAMINATES)
-        self.first_cov_spin = self._add(sec, "first_layer_min_coverage", "First Layer Target",
-                                        _spin(0, 100, 5, 0, 0, "%"), LAMINATES)
-        self.first_cov_spin.setSpecialValueText("no check")
-        self.skin_bottom_spin.valueChanged.connect(self._emit)
-        self.skin_top_spin.valueChanged.connect(self._emit)
-        self.first_infill_cb.currentTextChanged.connect(self._emit)
-        self.first_cov_spin.valueChanged.connect(self._emit)
-
-    # ------------------------------------------------------------------
-    # Fibre & Resin and Speed: together, the material profile
-    # ------------------------------------------------------------------
-    def _build_fibre_resin(self):
-        sec = self._section("Fibre & Resin")
+    def _build_from_schema(self):
+        """Every section and row, in schema order. The Fibre & Resin and
+        Machine sections start with their saved-profile picker."""
         from .profiles_ui import ProfileRow
-        self.material_profile = ProfileRow("material", self.snapshot, self.load_params)
-        self.material_profile.setToolTip("Saved fibre / resin profiles: this section and Speed together.")
-        sec.form.addRow("Profile", self.material_profile)
-        self.needle_spin = self._add(sec, "needle_dia", "Needle Dia", _spin(0.01, 5, 0.1, 0.8, 2, "mm"))
-        self.lh_spin = self._add(sec, "layer_height", "Layer Height", _spin(0.01, 5, 0.05, 0.2, 2, "mm"))
-        self.gap_spin = self._add(sec, "track_gap", "Track Gap", _spin(0.05, 20, 0.1, 1.2, 2, "mm"))
-        self.min_r_spin = self._add(sec, "min_radius", "Min Bend Radius", _spin(0, 50, 0.5, 3.0, 1, "mm"))
-        self.emult_spin = self._add(sec, "e_mult", "E-Multiplier", _spin(0.01, 10, 0.1, 1.6))
-        self.density_spin = self._add(sec, "density", "Liquid Density",
-                                      _spin(1e-5, 1, 0.0001, 0.00115, 5, "g/mm³"))
-        self.weight_spin = self._add(sec, "weight", "Fiber Weight",
-                                     _spin(1e-5, 1, 0.00001, round(0.55 / (math.pi * 39), 6), 6, "g/mm"))
-        self.uv_dose_spin = self._add(sec, "uv_dose", "Cure Dose", _spin(0, 10000, 10, 0.0, 0, "mJ/cm²"))
-        self.uv_dose_spin.setSpecialValueText("off")
-        for w in (self.needle_spin, self.lh_spin, self.gap_spin, self.min_r_spin, self.emult_spin,
-                  self.density_spin, self.weight_spin, self.uv_dose_spin):
-            w.valueChanged.connect(self._emit)
-
-    def _build_speed(self):
-        sec = self._section("Speed")
-        self.vmax_spin = self._add(sec, "v_max", "Print Speed Max", _spin(0.1, 100, 0.5, 10.0, 1, "mm/s"))
-        self.vmin_spin = self._add(sec, "v_min", "Min Bend Speed", _spin(0, 100, 0.5, 5.0, 1, "mm/s"))
-        self.accel_spin = self._add(sec, "accel", "Acceleration", _spin(0.1, 500, 1, 25.0, 1, "mm/s²"))
-        self.decel_spin = self._add(sec, "decel", "Deceleration", _spin(0.1, 500, 1, 15.0, 1, "mm/s²"))
-        self.p_adv_spin = self._add(sec, "p_advance", "Pressure Advance", _spin(0, 50, 0.5, 3.0, 1, "mm"))
-        self.pa_table_edit = QLineEdit()
-        self.pa_table_edit.setPlaceholderText("empty = fixed advance; e.g. 5:1.0, 10:3.0")
-        self._add(sec, "pa_table", "PA Table", self.pa_table_edit)
-        self.pump_floor_spin = self._add(sec, "pump_stall_floor", "Pump-Stall Floor",
-                                         _spin(0, 100, 0.5, 5.0, 1, "mm/s"))
-        for w in (self.vmax_spin, self.vmin_spin, self.accel_spin, self.decel_spin, self.p_adv_spin,
-                  self.pump_floor_spin):
-            w.valueChanged.connect(self._emit)
-        self.pa_table_edit.editingFinished.connect(self._emit)
+        for title in schema.SECTIONS:
+            sec = self._section(title)
+            if title == "Fibre & Resin":
+                self.material_profile = ProfileRow("material", self.snapshot, self.load_params)
+                self.material_profile.setToolTip("Saved fibre / resin profiles: this section and Speed together.")
+                sec.form.addRow(self._plain_label("Profile"), self.material_profile)
+            elif title == "Machine":
+                self.machine_profile = ProfileRow("machine", self.snapshot, self.load_params)
+                sec.form.addRow(self._plain_label("Profile"), self.machine_profile)
+            for s in schema.SETTINGS:
+                if s.section != title:
+                    continue
+                self._add(sec, s, self._field(s))
+                if s.key == "infill_type":
+                    self.infill_hint = QLabel("")
+                    self.infill_hint.setObjectName("caution")
+                    self.infill_hint.setWordWrap(True)
+                    self.infill_hint.setMinimumWidth(60)
+                    self.infill_hint.setVisible(False)
+                    sec.form.addRow(self._plain_label(""), self.infill_hint)
+            if title in _CLOSED:
+                sec.set_open(False)
 
     # ------------------------------------------------------------------
-    # Layer Changes: the first layer's stand-off and the climbs between layers
+    # Levels, modified values and the label column
     # ------------------------------------------------------------------
-    def _build_layer_changes(self):
-        sec = self._section("Layer Changes")
-        self.z_off_spin = self._add(sec, "z_offset", "Z-Offset / SOD", _spin(0, 50, 0.05, 0.2, 2, "mm"))
-        self.anchor_spin = self._add(sec, "anchor_length", "Anchor Length", _spin(0, 50, 1, 15.0, 1, "mm"))
-        self.trans_angle_spin = self._add(sec, "transition_angle", "Transition Angle", _spin(5, 85, 5, 30.0, 0, "°"),
-                                          LAMINATES)
-        self.seam_trim_spin = self._add(sec, "seam_trim_length", "Seam Trim", _spin(0, 20, 0.5, 3.0, 1, "mm"),
-                                        LAMINATES)
-        for w in (self.z_off_spin, self.anchor_spin, self.trans_angle_spin, self.seam_trim_spin):
-            w.valueChanged.connect(self._emit)
+    def level(self) -> str:
+        """simple, advanced or expert: the rows listed (search finds all)."""
+        return self._level
 
-    # ------------------------------------------------------------------
-    # Holds & Pauses
-    # ------------------------------------------------------------------
-    def _build_holds(self):
-        sec = self._section("Holds & Pauses")
-        self.holds_edit = QLineEdit("")
-        self.holds_edit.setPlaceholderText("e.g. 40: 20 s; 80: 30 s, cut")
-        self._add(sec, "hold_points", "Hold Points", self.holds_edit)
-        self.holds_edit.editingFinished.connect(self._emit)
+    def set_level(self, level: str) -> None:
+        if level not in schema.LEVELS:
+            raise ValueError(f"level must be one of {schema.LEVELS}, not {level!r}")
+        self._level_buttons[level].setChecked(True)
+        if level != self._level:
+            self._level = level
+            self._apply_states()
+            self.level_changed.emit(level)
 
-        def by_dist(p):
-            return bool(p.get("clean_by_distance"))
+    def is_modified(self, key: str) -> bool:
+        """The setting differs from its default."""
+        s = schema.BY_KEY[key]
+        if s.kind in ("outline", "file"):
+            return False
+        value = self.setting(key)
+        if s.kind == "float":
+            return abs(value - s.default) > 0.5 * 10 ** -(s.decimals or 0)
+        return value != s.default
 
-        def by_time(p):
-            return bool(p.get("clean_by_time"))
-        self.clean_dist_chk = self._add(sec, "clean_by_distance", "",
-                                        QCheckBox("Pause by Distance (UV off, head still, clean the nozzle)"))
-        self.clean_m_spin = self._add(sec, "clean_every_m", "Distance Between Pauses", _spin(0.1, 1000, 1, 5.0, 1, "m"),
-                                      None, by_dist)
-        self.clean_time_chk = self._add(sec, "clean_by_time", "",
-                                        QCheckBox("Pause by Time (UV off, head still, clean the nozzle)"))
-        self.clean_min_spin = self._add(sec, "clean_every_min", "Time Between Pauses",
-                                        _spin(0.5, 1440, 5, 30.0, 1, "min"), None, by_time)
-        self.clean_s_spin = self._add(sec, "clean_pause_s", "Pause Length", _spin(1, 600, 1, 10.0, 0, "s"), None,
-                                      lambda p: by_dist(p) or by_time(p))
-        for w in (self.clean_m_spin, self.clean_min_spin, self.clean_s_spin):
-            w.valueChanged.connect(self._emit)
-        self.clean_dist_chk.toggled.connect(self._emit)
-        self.clean_time_chk.toggled.connect(self._emit)
-        sec.set_open(False)
+    def reset_setting(self, key: str) -> None:
+        """One setting back to its default: its own undo step, even right
+        after typing into it."""
+        if self._hist_timer.isActive():
+            self._hist_timer.stop()
+            self._record()
+        self.set_setting(key, schema.BY_KEY[key].default)
 
-    # ------------------------------------------------------------------
-    # Machine: the machine profile (bed, UV LED, start sequence)
-    # ------------------------------------------------------------------
-    def _build_machine(self):
-        sec = self._section("Machine")
-        from .profiles_ui import ProfileRow
-        self.machine_profile = ProfileRow("machine", self.snapshot, self.load_params)
-        sec.form.addRow("Profile", self.machine_profile)
-        self.bed_x_spin = self._add(sec, "bed_x", "Bed Width (X)", _spin(10, 2000, 10, 180.0, 0, "mm"))
-        self.bed_y_spin = self._add(sec, "bed_y", "Bed Depth (Y)", _spin(10, 2000, 10, 220.0, 0, "mm"))
-        self.z_max_spin = self._add(sec, "z_max", "Max Height (Z)", _spin(1, 2000, 10, 200.0, 0, "mm"))
-        self.margin_spin = self._add(sec, "bed_margin", "Edge Margin", _spin(0, 50, 0.5, 1.0, 1, "mm"))
-        self.uv_spin = self._add(sec, "uv", "UV Intensity (PWM)", _ispin(0, 255, 225))
-        self.uv_irr_spin = self._add(sec, "uv_irradiance", "LED Irradiance", _spin(0, 100000, 10, 0.0, 0, "mW/cm²"))
-        self.uv_spot_spin = self._add(sec, "uv_spot", "LED Spot Length", _spin(0, 50, 0.5, 0.0, 1, "mm"))
-        self.purge_e_spin = self._add(sec, "purge_e", "Purge Amount (E)", _spin(0, 100, 1, 15.0, 1))
-        self.purge_f_spin = self._add(sec, "purge_f", "Purge Speed", _spin(1, 3000, 10, 60.0, 0, "mm/min"))
-        self.travel_f_spin = self._add(sec, "travel_f", "Approach Speed", _spin(1, 3000, 10, 600.0, 0, "mm/min"))
-        for w in (self.bed_x_spin, self.bed_y_spin, self.z_max_spin, self.margin_spin, self.uv_spin,
-                  self.uv_irr_spin, self.uv_spot_spin, self.purge_e_spin, self.purge_f_spin, self.travel_f_spin):
-            w.valueChanged.connect(self._emit)
-        sec.set_open(False)
+    def modified_marked(self, key: str) -> bool:
+        """The row's label shows the "changed from default" style."""
+        return self._rows[key][0].property("modified") == "true"
+
+    def click_label(self, key: str) -> None:
+        """Click a row's label (a switch's label flips it)."""
+        lbl = self._rows[key][0]
+        if isinstance(lbl, _RowLabel):
+            lbl.clicked.emit()
+
+    @staticmethod
+    def _default_text(s: schema.Setting) -> str:
+        if s.kind == "bool":
+            return "on" if s.default else "off"
+        if s.off_text and s.default == s.lo:
+            return s.off_text
+        if s.kind == "float":
+            return f"{s.default:.{s.decimals or 0}f} {s.unit}".strip()
+        return f"{s.default} {s.unit}".strip() if s.default != "" else "empty"
+
+    def setting_level_badge(self, key: str) -> str:
+        return self._extras[key][0].text()
+
+    def reset_shown(self, key: str) -> bool:
+        return self._extras[key][1].isVisibleTo(self)
+
+    def label_cut_off(self) -> list[str]:
+        """Keys of listed rows whose label does not fit its column."""
+        out = []
+        for key, (lbl, _w, _sec) in self._rows.items():
+            too_tall = lbl.heightForWidth(lbl.width()) > lbl.height() + 1
+            fm = lbl.fontMetrics()                                            # a word longer than the column
+            too_wide = max((fm.horizontalAdvance(w) for w in lbl.text().split()), default=0) > lbl.width()
+            if self._shown.get(key) and (too_tall or too_wide):
+                out.append(key)
+        return out
+
+    def resizeEvent(self, event):
+        super().resizeEvent(event)
+        self._fit_labels()
+
+    def _fit_labels(self):
+        """One label column for every section: about 40 % of the panel,
+        labels wrap within it."""
+        width = max(_LABEL_MIN, min(_LABEL_MAX, int(self.width() * 0.4)))
+        for lbl in self._labels:
+            lbl.setFixedWidth(width)
+            lbl.setMinimumHeight(max(_ROW_H, lbl.heightForWidth(width)))
+
     # ------------------------------------------------------------------
     # Option states (grey-out) and search
     # ------------------------------------------------------------------
@@ -821,13 +807,18 @@ class ControlsPanel(QWidget):
         f_states = field_states(params)
         text = self._search_text
         unused = {sec.title: 0 for sec in self._sections}
-        self._shown: dict[str, bool] = {}
+        levels = schema.LEVELS[: schema.LEVELS.index(self._level) + 1]
+        self._shown = {}
         for key, (lbl, widget, sec) in self._rows.items():
+            s = schema.BY_KEY[key]
             shapes = self._shapes.get(key)
             when = self._show_when.get(key)
             listed = (shapes is None or shape in shapes) and (when is None or bool(when(params)))
-            label = lbl.text() or (widget.text() if isinstance(widget, QCheckBox) else "")
-            hit = not text or text in label.lower() or text in HELP.get(key, "").lower() or text in key
+            if text:            # a search finds a setting at any level
+                hit = (text in lbl.text().lower() or text in s.label.lower() or text in HELP.get(key, "").lower()
+                       or text in key)
+            else:
+                hit = s.level in levels
             shown = listed and hit
             self._shown[key] = shown
             sec.form.setRowVisible(lbl, shown)
@@ -835,11 +826,22 @@ class ControlsPanel(QWidget):
             enabled = listed and (st is None or st.enabled)
             lbl.setEnabled(enabled)
             widget.setEnabled(enabled)
-            help_text = HELP.get(key, "")
+            help_text = self._help(key)
             reason = st.reason if st is not None and not st.enabled else "It belongs to another kind of part."
             tip = help_text if enabled else f"<b>Not used here.</b> {reason}<br><br>{help_text}"
-            lbl.setToolTip(tip)
-            widget.setToolTip(tip)
+            if key not in self._problems:
+                lbl.setToolTip(tip)
+                widget.setToolTip(tip)
+            badge, reset = self._extras[key]
+            badge.setVisible(bool(badge.text()) and (self._level != "simple" or bool(text)))
+            modified = self.is_modified(key)
+            reset.setVisible(modified)
+            reset.setEnabled(enabled)
+            reset.setToolTip(f"Back to the default: {self._default_text(s)}" if modified else "")
+            if (lbl.property("modified") == "true") != modified:
+                lbl.setProperty("modified", "true" if modified else "false")
+                lbl.style().unpolish(lbl)
+                lbl.style().polish(lbl)
             if shown and not enabled:
                 unused[sec.title] += 1
         for sec in self._sections:
@@ -874,6 +876,7 @@ class ControlsPanel(QWidget):
         hint = st.reason if st is not None and st.caution else ""
         self.infill_hint.setText(f"⚠ {hint}" if hint else "")
         self.infill_hint.setVisible(bool(hint))
+        self._rows["infill_type"][2].form.setRowVisible(self.infill_hint, bool(hint) and self._shown["infill_type"])
 
     def _filter(self, text):
         self._search_text = text.strip().lower()

@@ -16,7 +16,7 @@ def app():
 @pytest.fixture
 def panel(app):
     from gui.controls_panel import ControlsPanel
-    return ControlsPanel()
+    return ControlsPanel(level="expert")            # every row listed: these tests are about the rules
 
 
 def _enabled(panel, key):
@@ -871,3 +871,72 @@ def test_calibrate_page_lists_every_coupon_with_how_to_read_it(win, monkeypatch)
     page.write_one.connect(win._write_coupon)
     page.buttons[COUPONS[0]].click()
     assert asked == [COUPONS[0]]
+
+
+# --- settings pane from the schema (remake plan task 2.2) ------------------------
+def _listed(panel):
+    return [k for k in panel.setting_keys() if panel.row_shown(k)]
+
+
+def test_simple_level_lists_a_short_plate_page(app):
+    from cfrp_app.schema import BY_KEY
+    from gui.controls_panel import ControlsPanel
+    p = ControlsPanel()                                       # a new panel starts in Simple
+    assert p.level() == "simple"
+    rows = _listed(p)
+    assert 10 <= len(rows) <= 20, rows
+    assert all(BY_KEY[k].level == "simple" for k in rows)
+    assert {"shape", "width", "infill_type", "layers", "layup_seq", "edge_rings", "track_gap", "layer_height",
+            "min_radius", "v_max"} <= set(rows)
+    p.set_level("advanced")
+    assert len(_listed(p)) > len(rows)
+    p.set_level("expert")
+    assert "purge_f" not in rows and p.row_shown("pump_stall_floor")
+    with pytest.raises(ValueError):
+        p.set_level("guru")
+
+
+def test_search_finds_every_level_and_badges_say_the_level(app):
+    from gui.controls_panel import ControlsPanel
+    p = ControlsPanel()
+    p.search_settings("pressure")
+    assert p.row_shown("p_advance")                           # an Expert setting, found from Simple
+    assert p.setting_level_badge("p_advance") == "E" and p.setting_level_badge("v_min") == "A"
+    assert p.setting_level_badge("track_gap") == ""
+    p.search_settings("")
+    assert not p.row_shown("p_advance")
+
+
+def test_a_changed_value_is_marked_and_resets(panel):
+    gap = panel.setting("track_gap")
+    assert not panel.is_modified("track_gap") and not panel.reset_shown("track_gap")
+    panel.set_setting("track_gap", gap + 0.5)
+    assert panel.is_modified("track_gap") and panel.reset_shown("track_gap")
+    assert panel.modified_marked("track_gap")
+    panel.reset_setting("track_gap")
+    assert panel.setting("track_gap") == pytest.approx(gap) and not panel.reset_shown("track_gap")
+    assert panel.undo_settings() and panel.setting("track_gap") == pytest.approx(gap + 0.5)   # reset is an edit
+
+
+def test_clicking_a_switch_label_flips_it(panel):
+    before = panel.setting("fill_centre")
+    panel.click_label("fill_centre")
+    assert panel.setting("fill_centre") is (not before)
+    assert panel.setting_label("fill_centre") == "Fill Centre"
+    assert "no hollow middle" in panel.setting_tooltip("fill_centre")
+
+
+@pytest.mark.parametrize("shape", ["Square/Rectangle", "Custom Outline", "STL Import", "3D Overhang (Mushroom)",
+                                   "Hollow Cylinder (Z)", "Wind Turbine Blade (Z)", "Wind Turbine Hub"])
+def test_labels_are_never_cut_off_at_360_px(panel, shape):
+    panel.set_setting("shape", shape)
+    panel.resize(360, 900)
+    panel.show()
+    QtWidgets.QApplication.processEvents()
+    assert panel.label_cut_off() == []
+    panel.hide()
+
+
+def test_window_remembers_the_settings_level(win):
+    win._controls.set_level("advanced")
+    assert win._settings.value("view/settingsLevel") == "advanced"

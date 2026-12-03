@@ -88,7 +88,13 @@ QtWidgets = pytest.importorskip("PySide6.QtWidgets")
 def panel():
     QtWidgets.QApplication.instance() or QtWidgets.QApplication([])
     from gui.controls_panel import ControlsPanel
-    return ControlsPanel()
+    return ControlsPanel(level="expert")
+
+
+def test_switch_labels_split_into_name_and_explanation():
+    s = BY_KEY["strict_bend_radius"]
+    assert (s.short, s.explanation) == ("Strict Bend Radius", "no bend under Min Bend Radius")
+    assert BY_KEY["layup_seq"].short == "Layup Angles (°)"           # only switches are cut
 
 
 def test_schema_has_every_panel_row_in_order(panel):
@@ -104,11 +110,11 @@ def _widget_facts(w):
         return dict(kind="int", lo=w.minimum(), hi=w.maximum(), unit=w.suffix().strip(), default=w.value(),
                     off_text=w.specialValueText())
     if isinstance(w, W.QCheckBox):
-        return dict(kind="bool", default=w.isChecked(), label=w.text())
+        return dict(kind="bool", default=w.isChecked())
     if isinstance(w, W.QComboBox):
         return dict(kind="choice", default=w.currentText(), choices=tuple(w.itemText(i) for i in range(w.count())))
     if isinstance(w, W.QLineEdit):
-        return dict(kind="text", default=w.text())
+        return dict(kind="text", default=w.text(), placeholder=w.placeholderText())
     return {}
 
 
@@ -117,7 +123,7 @@ def test_every_row_matches_its_panel_widget(panel):
     for s in SETTINGS:
         lbl, w, sec = panel._rows[s.key]
         facts = _widget_facts(w)
-        facts.setdefault("label", lbl.text())
+        facts["short"] = lbl.text()                  # the label column (a switch: its name before brackets)
         facts["section"] = sec.title
         for name, value in facts.items():
             mine = getattr(s, name)

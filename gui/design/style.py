@@ -4,7 +4,7 @@ Every colour comes from `tokens.Theme`; every size from the scales there.
 Object names and dynamic properties the widgets use:
 
 - buttons: default = secondary; ``#primary`` (one per view), ``#quiet``
-  (low-emphasis, also ``#viewBtn``); ``#tool``, ``#segLeft``/``#segRight``.
+  (low-emphasis, also ``#viewBtn``); ``#tool``, ``#segLeft``/``#segMid``/``#segRight``.
 - labels: ``#hint`` (muted), ``#caution``, ``#viewInfo``, ``#title``;
   property ``tone`` = ok / warn / error / info / muted colours the text;
   ``#statusPill`` with property ``status`` = Pass / Warning / Fail / Error.
@@ -145,12 +145,21 @@ QToolButton#tool {{ background: {t.surface}; border: 1px solid {t.border_control
 QToolButton#tool:hover {{ background: {t.hover}; }}
 QToolButton#tool:checked {{ background: {t.accent_fill}; border-color: {t.accent_fill}; color: {t.on_accent};
                             font-weight: bold; }}
-QToolButton#segLeft, QToolButton#segRight {{ background: {t.surface}; border: 1px solid {t.border_control};
-                                             color: {t.text}; padding: 4px 14px; }}
+QToolButton#segLeft, QToolButton#segMid, QToolButton#segRight {{ background: {t.surface};
+    border: 1px solid {t.border_control}; color: {t.text}; padding: 4px 14px; }}
+QToolButton#segMid {{ border-left: none; border-right: none; }}
 QToolButton#segLeft {{ border-top-left-radius: 6px; border-bottom-left-radius: 6px; }}
 QToolButton#segRight {{ border-top-right-radius: 6px; border-bottom-right-radius: 6px; }}
-QToolButton#segLeft:checked, QToolButton#segRight:checked {{ background: {t.accent_fill};
-                                                             color: {t.on_accent}; font-weight: bold; }}
+QToolButton#segLeft:hover, QToolButton#segMid:hover, QToolButton#segRight:hover {{ background: {t.hover}; }}
+QToolButton#segLeft:checked, QToolButton#segMid:checked, QToolButton#segRight:checked {{
+    background: {t.accent_fill}; color: {t.on_accent}; font-weight: bold; }}
+QLabel#settingLabel[modified="true"] {{ color: {t.info}; font-weight: bold; }}
+QLabel#levelBadge {{ color: {t.text_muted}; font-size: {small}px; border: 1px solid {t.border};
+                     border-radius: 3px; }}
+QToolButton#resetBtn {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;
+                        color: {t.info}; padding: 0; }}
+QToolButton#resetBtn:hover {{ background: {t.hover}; border-color: {t.border_control}; }}
+QToolButton#resetBtn:focus {{ border-color: {t.accent}; }}
 QGroupBox#step {{ border: 1px solid {t.border}; border-radius: 6px; margin-top: 14px; padding: 6px;
                   font-weight: bold; color: {t.text_strong}; }}
 QGroupBox#step::title {{ subcontrol-origin: margin; left: 8px; top: 2px; }}
