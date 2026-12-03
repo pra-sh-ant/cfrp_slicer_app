@@ -107,6 +107,11 @@ the full ink process (needle, line width and how much it spreads, layer counts,
 speeds, valve commands and delays or syringe E-steps, drying wait between
 layers, tool command and head offset, resistivity, current limit, surface
 height, crossover insulation). Hover over any setting to see what it does.
+A printer with two ink heads (insulation in one, silver in the other) is set
+with `heads` in the ink process or project file; each head has its own tool
+command, offset, valve commands and UV cure, and the G-code pauses to change
+heads between their layers. Ink settings cannot edit heads yet: it keeps
+them and greys out the one-head fields.
 
 ### Crossing wires (crossovers)
 
