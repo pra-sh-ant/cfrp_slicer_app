@@ -26,8 +26,17 @@ set QT_QPA_PLATFORM=offscreen
 .venv\Scripts\python.exe tools\pcb_audit.py 12
 ```
 
-Build a Windows executable: install `pyinstaller` into `.venv`, then
-`.venv\Scripts\python.exe build_exe.py` (add `--onefile` for a single file).
+Build a Windows executable (`dist\CFRP_Slicer_Pro\`):
+
+```
+uv pip install --python .venv\Scripts\python.exe -r packaging\requirements-build.txt
+.venv\Scripts\python.exe packaging\build_exe.py --smoke
+```
+
+`--smoke` then slices `samples\biswindmill.cfrpproj` with the built exe
+(`CFRP_Slicer_Pro.exe --smoke-slice OUT.gcode PROJECT`, no window) and fails
+unless it writes G-code; CI does the same and keeps the bundle as a build
+artifact. Add `--onefile` for a single file.
 
 ## Layout
 
@@ -37,6 +46,7 @@ Build a Windows executable: install `pyinstaller` into `.venv`, then
 | `gui/` | PySide6 desktop app (settings panel, 3D viewer, structural PCB editor) |
 | `tests/` | pytest + hypothesis; `tests/golden` holds reference outputs |
 | `tools/` | Audits (also run in CI) and the calibration G-code writer |
+| `packaging/` | The Windows exe build (PyInstaller spec, `build_exe.py`) |
 | `docs/` | How it works (`DEEP_DIVE.md`, `ARCHITECTURE.md`, `SPEC_current.md`), the PCB editor guide, the upgrade plan |
 
 Rules for changing the code are in `CLAUDE.md`; the history is in `CHANGELOG.md`.

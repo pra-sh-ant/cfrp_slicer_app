@@ -1,0 +1,2 @@
+# Build the Windows exe (packaging/build_exe.py); install with the app's requirements.lock.
+pyinstaller==6.22.3

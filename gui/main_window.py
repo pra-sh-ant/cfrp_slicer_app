@@ -87,7 +87,9 @@ def _int_list(value) -> list[int]:
 
 
 class MainWindow(QMainWindow):
-    def __init__(self):
+    def __init__(self, settings: QSettings | None = None):
+        """`settings`: where the window keeps its state (default: the user's
+        settings; a smoke test passes its own)."""
         super().__init__()
         self.setWindowTitle("CFRP Slicer Pro")
         self.resize(1400, 860)
@@ -96,7 +98,7 @@ class MainWindow(QMainWindow):
         self._runner.finished.connect(self._on_finished)
         self._runner.failed.connect(self._on_failed)
         self._runner.progress.connect(lambda text: self._status_lbl.setText(f"{text}…"))
-        self._settings = QSettings(_ORG, _APP)
+        self._settings = settings if settings is not None else QSettings(_ORG, _APP)
 
         # --- central layout -------------------------------------------------
         splitter = QSplitter(Qt.Horizontal)

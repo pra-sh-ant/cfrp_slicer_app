@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 done 2026-12-04 (5.1 to 5.4); phase 6 started 2026-12-04 (6.1 to 6.3 done; the keyboard-only run Prepare → Slice → Export is a test now, offscreen).
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 done 2026-12-04 (5.1 to 5.4); phase 6 started 2026-12-04 (6.1 to 6.4 done; the keyboard-only run Prepare → Slice → Export is a test now, offscreen).
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -443,6 +443,9 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 6.3 done 2026-12-04. View > Side panels (Ctrl+\) hides Prepare's settings pane and Layer Stack and Preview's details panel together, so the 3D view fills the window; going to a setting or the Library opens them again. The window saves the panels' state and the widths of Prepare's and Preview's splits on close (`view/sidePanels`, `view/prepareSizes`, `view/previewSizes`) and applies the widths when first shown (Qt scales them to nothing before that); the widths kept are those with the panels open.
 
 | 6.4 | Packaging moved to `packaging/`; CI builds the Windows exe and runs a smoke slice | The built exe starts and slices a sample | M |
+
+6.4 done 2026-12-04. `packaging/` holds the PyInstaller spec (one spec for the folder and the one-file bundle, chosen by `CFRP_ONEFILE`), `build_exe.py` (any Python with the requirements; `--smoke`) and the PyInstaller pin. `gui/smoke.py` behind `gui_app.py --smoke-slice OUT [PROJECT]` builds the window unshown with its own settings file (`MainWindow(settings=...)`), slices through the worker process, writes the G-code or OUT.log; message boxes become log lines. CI's `exe` job runs `packaging/build_exe.py --smoke` after the tests and uploads `dist/CFRP_Slicer_Pro`. Checked here: the built exe (10.9 MB, folder bundle) slices `samples/biswindmill.cfrpproj` to G-code identical to the source run's. Not yet seen: the CI run itself (nothing is pushed).
+
 | 6.5 | Docs: ARCHITECTURE, SPEC and README with screenshots; CHANGELOG 0.2.0 | `tools/check_doc_links.py` passes | S |
 | 6.6 | Later (not in 0.2.0): regions in a layer as selectable objects with their own fibre settings (section 2, Aura masks / Eiger overrides) | Own plan | — |
 

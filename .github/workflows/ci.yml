@@ -52,3 +52,42 @@ jobs:
       - name: Audit - structural PCB random boards (quick)
         shell: pwsh
         run: python tools/pcb_audit.py 12
+
+  exe:
+    # The Windows exe (packaging/): it must start and slice the sample (remake plan task 6.4).
+    needs: test
+    runs-on: windows-latest
+    env:
+      PYTHONIOENCODING: utf-8
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install locked dependencies and PyInstaller
+        shell: pwsh
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.lock -r packaging/requirements-build.txt
+
+      - name: Build the exe and smoke-slice the sample with it
+        shell: pwsh
+        run: python packaging/build_exe.py --smoke
+
+      - name: Keep the bundle
+        uses: actions/upload-artifact@v4
+        with:
+          name: CFRP_Slicer_Pro-windows
+          path: dist/CFRP_Slicer_Pro
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: Keep the smoke log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-log
+          path: build/smoke
+          if-no-files-found: ignore

@@ -41,6 +41,17 @@ outputs identical are listed under "Internal".
   the Library shows them again. The window remembers this, and the widths
   of Prepare's and Preview's panels, for the next start.
 
+- The Windows exe build moved to `packaging/` (`packaging/build_exe.py`,
+  `packaging/cfrp_slicer.spec`, PyInstaller pinned in
+  `packaging/requirements-build.txt`); it runs with any Python that has the
+  requirements, not only `.venv`. One spec makes both the folder and the
+  `--onefile` bundle (the old `--onefile` list left out `cfrp_app` and the
+  slicing worker). `--smoke` slices the sample project with the built exe.
+- `gui_app.py --smoke-slice OUT.gcode [PROJECT]` (and the exe): slice
+  without showing the window, write the G-code, exit 0, or write OUT.log
+  with the reason. CI builds the exe after the tests, smoke-slices the
+  sample with it and keeps the bundle as a build artifact.
+
 ### Fixed (phase 6)
 - Esc in Board never stopped drawing a wire or outline: the window's Esc
   (stop the slice) took the key. It stops drawing (and leaves the tool or
