@@ -88,7 +88,8 @@ gui/                      PySide6 app (started by gui_app.py; --smoke-slice for 
                           the issue list with fixes
   fibre_stack.py,         Layer stack beside the 3D view: height ranges; the build's
   build_stack.py          print mode and stages
-  board/                  structural PCB editor (canvas, inspector, palette, commands)
+  board/                  structural PCB editor (canvas, inspector, palette, commands,
+                          heads: the ink heads editor)
   library_panel.py        Library tab: specimens, coupons, samples, the user's parts
   print_tests_page.py     Test prints: specimens_dialog (SpecimenForm + BedPreview) and
                           calibrate_page

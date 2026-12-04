@@ -313,8 +313,8 @@ def test_editor_greys_out_diw_settings_that_do_not_apply(editor):
 
 
 def test_ink_heads_stay_with_the_ink_settings(editor):
-    """Remake plan task 5.3d: a project's ink heads survive Board (which has no editor for them yet);
-    the one-head fields they replace are greyed with the reason."""
+    """Remake plan task 5.3d: a project's ink heads survive edits elsewhere in Ink settings; the
+    one-head fields they replace are greyed with the reason (task 7.2 edits the heads)."""
     from cfrp_core.diw import DiwConfig, InkHead
     heads = (InkHead(name="Insulation", inks=("dielectric", "encapsulation")),
              InkHead(name="Silver", inks=("conductor",), tool_select="T2", tool_offset=(20.0, 0.0, 0.0)))
@@ -325,6 +325,40 @@ def test_ink_heads_stay_with_the_ink_settings(editor):
     assert "2 ink heads" in editor.d_tool.toolTip()
     editor.load_diw_config(DiwConfig())
     assert editor.diw_config().heads == () and editor.d_tool.isEnabled()
+
+
+def test_ink_heads_are_edited_in_ink_settings(editor):
+    """Remake plan task 7.2: add, edit and remove heads; each ink is printed by one head, always."""
+    from cfrp_core.diw import DiwConfig, InkHead
+    heads = (InkHead(name="Insulation", inks=("dielectric", "encapsulation"), tool_select="T1"),
+             InkHead(name="Silver", inks=("conductor",), tool_select="T2", tool_offset=(20.0, 0.0, -0.5), pause=False))
+    editor.load_diw_config(DiwConfig(heads=heads))
+    he = editor.heads_editor
+    assert he.multi.isChecked() and he.head_names() == ["Insulation", "Silver"]
+    assert editor.diw_config().heads == heads                                 # round trip, untouched
+    he.select_head(1)
+    assert he.f_tool.text() == "T2" and not he.f_pause.isChecked()
+    he.f_ox.setValue(25.0)
+    assert editor.diw_config().heads[1].tool_offset == (25.0, 0.0, -0.5)
+    he.f_name.setText("Silver paste")
+    he.f_name.editingFinished.emit()
+    assert he.head_names() == ["Insulation", "Silver paste"]
+    he.set_printer("encapsulation", 1)                                        # the cover from the silver head
+    cfg = editor.diw_config()
+    assert cfg.head_for("encapsulation").name == "Silver paste" and cfg.heads[0].inks == ("dielectric",)
+    he.add_head()
+    assert he.head_names()[-1] == "Head 3" and editor.diw_config().heads[2].inks == ()
+    he.remove_head(1)                                                         # its inks go to the first head
+    cfg = editor.diw_config()
+    assert [h.name for h in cfg.heads] == ["Insulation", "Head 3"]
+    assert cfg.head_for("conductor").name == "Insulation" and cfg.head_for("encapsulation").name == "Insulation"
+    he.multi.setChecked(False)                                                # back to one head: the flat fields
+    assert editor.diw_config().heads == () and editor.d_tool.isEnabled() and he.body.isHidden()
+    editor.d_tool.setText("T4")
+    he.multi.setChecked(True)                                                 # Head 1 starts from them
+    one = editor.diw_config().heads
+    assert len(one) == 1 and one[0].inks == ("dielectric", "conductor", "encapsulation") and one[0].tool_select == "T4"
+    assert not editor.d_tool.isEnabled() and "Ink heads" in editor.d_tool.toolTip()
 
 
 def test_every_setting_has_plain_help(panel):

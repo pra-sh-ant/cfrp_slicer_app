@@ -15,6 +15,14 @@ outputs identical are listed under "Internal".
   the carbon board, where the ink starts). Board's Easy step 6 lists the
   same inks, and the ink in use carries over to the next start. The
   insulation fill-in stays, as "Insulation material".
+- Ink heads are edited in Board's Ink settings (at the end): tick "Several
+  ink heads" and Head 1 starts from the one-head settings; add and remove
+  heads, and set each one's name, tool command, offset, valve and UV
+  commands, cure time and whether to pause to mount it. Each ink
+  (insulation, ink, cover) is printed by one head, chosen per ink, so a
+  setup the G-code writer would refuse cannot be made; a removed head's
+  inks go to the first head. Before, a project's heads could only be kept,
+  not changed.
 
 ### Fixed (phase 7)
 - Board's Ink settings were wider than their panel at any window size, so

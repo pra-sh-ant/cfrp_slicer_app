@@ -171,6 +171,12 @@ class BoardInspector:
                     break
         for sig in (self.d_mode.currentTextChanged, self.d_diel_on.toggled, self.d_enc.toggled, self.d_uv.toggled):
             sig.connect(self._diw_states)
+        # Ink heads (task 7.2): last, as they replace the one-head fields above
+        from .heads import InkHeadsEditor
+        self.heads_editor = InkHeadsEditor(lambda: self.diw_config().own_head)
+        self.heads_editor.changed.connect(self._diw_states)
+        self.heads_editor.changed.connect(self._run_drc)
+        f.addRow(self.heads_editor)
         self._show_ink_choice()
         return box
 
@@ -228,14 +234,15 @@ class BoardInspector:
                   "No crossover wires (level 2) on this board."),
                  (self.d_bridge_m, any(t.level == 2 for t in self.design.traces),
                   "No crossover wires (level 2) on this board."))
-        heads = getattr(self, "_ink_heads", ())
+        heads = self.heads_editor.heads() if hasattr(self, "heads_editor") else ()
         per_head = (self.d_on, self.d_off, self.d_tool, self.d_ox, self.d_oy, self.d_oz, self.d_uv_on, self.d_uv_off,
                     self.d_uv_s)
         rules = (*rules, *((w, True, "") for w in (self.d_tool, self.d_ox, self.d_oy, self.d_oz)))
         for w, on, why in rules:
             if heads and w in per_head:
-                on, why = False, (f"This ink process has {len(heads)} ink heads, each with its own tool, offset, "
-                                  f"valve and cure commands (set in its file).")
+                n = len(heads)
+                on, why = False, (f"This ink process has {n} ink head{'s' if n != 1 else ''}, each with its own "
+                                  "tool, offset, valve and cure commands: set them under Ink heads, at the end.")
             w.setEnabled(on)
             tip = self._diw_tips.get(w, "")
             w.setToolTip(tip if on else f"<b>Not used here.</b> {why}<br><br>{tip}")
@@ -288,7 +295,7 @@ class BoardInspector:
             bridge_margin_mm=self.d_bridge_m.value(), insulation_coverage=self.d_covers.currentData(),
             stack=(self.layers_tab.stack() if getattr(self, "layers_tab", None) is not None
                    and self.layers_tab.custom() else ()),
-            heads=getattr(self, "_ink_heads", ()))             # kept as loaded: no editor for them yet (task 5.3d)
+            heads=self.heads_editor.heads() if hasattr(self, "heads_editor") else ())
 
     # ------------------------------------------------------------------
     # Properties of the selection
@@ -422,21 +429,8 @@ class BoardInspector:
             self.prop_form.addRow("Net", e)
 
     def apply_ink_preset(self, ink=None, dielectric=None):
-        """Put an ink / insulation preset's values into the ink settings."""
-        cfg = apply_preset(self.diw_config(), ink, dielectric)
-        setters = ((self.d_nozzle, cfg.nozzle_mm), (self.d_lw, cfg.line_width_mm), (self.d_lh, cfg.layer_height_mm),
-                   (self.d_cond, cfg.conductor_layers), (self.d_vc, cfg.speed_conductor_mm_s),
-                   (self.d_vd, cfg.speed_dielectric_mm_s), (self.d_cure, cfg.cured_thickness_ratio),
-                   (self.d_enc_n, cfg.encapsulation_layers), (self.d_uv_s, cfg.uv_cure_s))
-        for w, v in setters:
-            w.blockSignals(True)
-            w.setValue(v)
-            w.blockSignals(False)
-        self.d_rho.setText(f"{cfg.resistivity_ohm_mm:g}")
-        self.d_enc.setChecked(cfg.encapsulate)
-        self.d_uv.setChecked(cfg.uv_cure_between_layers)
-        self._diw_states()
-        self._run_drc()
+        """Put an ink / insulation material's typical values into the ink settings."""
+        self.load_diw_config(apply_preset(self.diw_config(), ink, dielectric))
 
     def print_mode(self) -> str:
         cb = self.adv_mode_cb if getattr(self, "advanced", False) and hasattr(self, "adv_mode_cb") else self.mode_cb
@@ -486,7 +480,7 @@ class BoardInspector:
                          (self.d_bridge_m, cfg.bridge_margin_mm)):
             put(w, value)
         self._carbon_choice = cfg.substrate_conductive
-        self._ink_heads = cfg.heads
+        self.heads_editor.set_heads(cfg.heads)
         self.d_covers.blockSignals(True)
         self.d_covers.setCurrentIndex(max(self.d_covers.findData(cfg.insulation_coverage), 0))
         self.d_covers.blockSignals(False)
