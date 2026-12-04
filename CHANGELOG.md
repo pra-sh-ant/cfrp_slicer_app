@@ -5,6 +5,12 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Internal
+- The tests set Qt's font folder themselves (`tests/conftest.py`, Windows):
+  CI did not, so offscreen Qt measured text with fallback metrics and the
+  two "fits a 1280-wide screen" tests failed there (the first CI run of
+  0.2.0); a plain `pytest` now matches CI.
+
 ## [0.2.0] - 2026-12-04
 
 The rebuilt desktop app (docs/PLAN_REMAKE_2026-12.md, phases 0 to 6): four
