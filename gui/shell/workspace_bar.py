@@ -16,6 +16,8 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QMenu, QPushButton, QToolButton, QWidget
 
+from ..a11y import one_tab_stop
+
 # (key, label, what it is for): the order is the workflow
 WORKSPACES = (
     ("prepare", "Prepare", "Choose a part and set how the fibre runs"),
@@ -57,6 +59,7 @@ class WorkspaceBar(QWidget):
             self._group.addButton(b)
             self._buttons[key] = b
             lay.addWidget(b)
+        one_tab_stop(self._group.buttons())          # a tab list: Tab to the current one, arrows choose
         lay.addStretch(1)
         self.auto_button = QToolButton()
         self.auto_button.setObjectName("quietToggle")

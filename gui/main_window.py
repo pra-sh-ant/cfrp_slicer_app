@@ -121,6 +121,8 @@ class MainWindow(QMainWindow):
         part_picker.list_changed.connect(self._library.refresh)
         self._left = QTabWidget()
         self._left.setDocumentMode(True)
+        self._left.setAccessibleName("Side panel")
+        self._left.setAccessibleDescription("Settings and Library")
         self._left.addTab(self._controls, "Settings")
         self._left.addTab(self._library, "Library")
         self._left.setMinimumWidth(370)

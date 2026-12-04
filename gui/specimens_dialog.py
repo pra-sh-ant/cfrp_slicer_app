@@ -149,9 +149,12 @@ class SpecimenForm(QWidget):
         self.thickness.setToolTip("Nominal thickness t; the template's size rules and the layer count use it.")
         form.addRow("Thickness", self.thickness)
         self.layer_h = _spin(0.05, 2, 0.32, 0.01)
+        self.layer_h.setToolTip("Fibre layer height; the thickness divided by it gives the layer count.")
         form.addRow("Layer height", self.layer_h)
 
         self.levels = QTableWidget(0, 3)
+        self.levels.setAccessibleName("Fibre levels")
+        self.levels.setTabKeyNavigation(False)           # Tab leaves; the arrow keys move between cells
         self.levels.setHorizontalHeaderLabels(["Level", "Track gap (mm)", "Layup (blank = template's)"])
         self.levels.horizontalHeader().setStretchLastSection(True)
         self.levels.verticalHeader().setVisible(False)
@@ -197,11 +200,13 @@ class SpecimenForm(QWidget):
         self.spares = QSpinBox()
         self.spares.setRange(0, 50)
         self.spares.setValue(2)
+        self.spares.setToolTip("Extra specimens per level, printed in case one fails.")
         form.addRow("Spares per level", self.spares)
         self.gap = _spin(1, 50, 5, 0.5)
         self.gap.setToolTip("Clear space between neighbouring slots on the bed.")
         form.addRow("Space between", self.gap)
         self.margin = _spin(0, 50, 10, 1)
+        self.margin.setToolTip("Clear space kept along the edges of the bed.")
         form.addRow("Bed margin", self.margin)
         self.mix = QCheckBox("All levels on one bed")
         self.mix.setToolTip("All fibre levels in one stroke on one bed (they must share a layup). "
@@ -259,6 +264,7 @@ class SpecimenForm(QWidget):
         # One row per file while Write files runs, kept until the next edit.
         self.progress_list = QListWidget()
         self.progress_list.setAccessibleName("Specimen files")
+        self.progress_list.setAccessibleDescription("Each file of the last Write files: waiting, slicing or written")
         self.progress_list.setVisible(False)
         self.progress_list.setMaximumHeight(110)
         foot.addWidget(self.progress_list)
@@ -689,6 +695,8 @@ class SpecimensPage(QWidget):
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
+        scroll.setAccessibleName("Specimen settings")
+        scroll.setAccessibleDescription("The test, its size, the fibre levels and how many of each")
         self.form = SpecimenForm(base, machine, root=root)
         scroll.setWidget(self.form)
         scroll.setMinimumWidth(440)

@@ -82,6 +82,7 @@ class LibraryPanel(QWidget):
         self.tree = QTreeWidget()
         self.tree.setHeaderHidden(True)
         self.tree.setAccessibleName("Library")
+        self.tree.setAccessibleDescription("Parts, tests and examples to start from; Enter uses the one chosen")
         self.tree.currentItemChanged.connect(self._show)
         self.tree.itemActivated.connect(lambda *_: self.run_primary())     # double-click and Enter
         lay.addWidget(self.tree, 1)

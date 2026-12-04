@@ -21,6 +21,7 @@ class ProfileRow(QWidget):
         lay.setSpacing(4)
         self.combo = QComboBox()
         self.combo.setToolTip(f"Saved {LABELS[kind].lower()} profiles: pick one to load its settings.")
+        self.combo.setAccessibleName(f"{LABELS[kind]} profile")
         self.combo.activated.connect(self._picked)
         self.save_btn = QPushButton("Save as…")
         self.save_btn.setToolTip(f"Save the current {LABELS[kind].lower()} settings under a name")

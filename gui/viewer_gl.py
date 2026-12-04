@@ -461,12 +461,16 @@ class ViewerGL(QWidget):
             self._view.setBackgroundColor(theme_color("viewer_bg"))
             theme_manager().changed.connect(self._theme_changed)
             self._view.setCameraPosition(distance=300, elevation=30, azimuth=-50)
+            self._view.setAccessibleName("3D view")
+            self._view.setAccessibleDescription("The sliced part. Drag to turn, scroll to zoom; "
+                                                "the number keys choose a view")
             self._view.clicked.connect(self._pick)
             self._view.key_view.connect(lambda n: self.fit() if n == "fit" else self.set_view(n))
             mid.addWidget(self._view, 1)
         from .range_slider import RangeSlider
         self.range = RangeSlider()
         self.range.labels = self._layer_label
+        self.range.setAccessibleName("Layer range")
         self.range.rangeChanged.connect(lambda lo, hi: self._apply_range())
         mid.addWidget(self.range)
         outer.addLayout(mid, 1)
@@ -490,9 +494,11 @@ class ViewerGL(QWidget):
         self.speed_cb.addItems(["1x", "5x", "20x", "100x", "500x"])
         self.speed_cb.setCurrentText("20x")
         self.speed_cb.setToolTip("Playback speed (real print time)")
+        self.speed_cb.setAccessibleName("Playback speed")
         bot.addWidget(self.speed_cb)
         self.scrub = QSlider(Qt.Horizontal)
         self.scrub.setToolTip("Moves within the top visible layer")
+        self.scrub.setAccessibleName("Position in the layer")
         self.scrub.valueChanged.connect(self._on_scrub)
         bot.addWidget(self.scrub, 1)
         self.info = QLabel("")

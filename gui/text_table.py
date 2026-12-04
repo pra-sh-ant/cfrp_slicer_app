@@ -47,6 +47,7 @@ class TextTable(QWidget):
         lay.setSpacing(4)
         cols = self.spec.columns
         self.table = QTableWidget(0, len(cols) + 1)
+        self.table.setTabKeyNavigation(False)            # Tab leaves; the arrow keys move between cells
         self.table.setHorizontalHeaderLabels([f"{c.name} ({c.unit})" if c.unit else c.name for c in cols] + [""])
         for i, c in enumerate(cols):
             self.table.horizontalHeaderItem(i).setToolTip(c.tip)

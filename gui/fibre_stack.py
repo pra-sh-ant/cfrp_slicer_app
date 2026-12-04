@@ -59,6 +59,8 @@ class _Bar(QWidget):
         self.setSizePolicy(QSizePolicy.Expanding, QSizePolicy.Expanding)
         self.setFocusPolicy(Qt.StrongFocus)
         self.setAccessibleName("Layer stack")
+        self.setAccessibleDescription("The part's height bottom-up: each group of layers with its own fibre "
+                                      "settings, and the gaps between them. Up and down arrows choose a group")
         self.groups: list[ls.Group] = []
         self.total = 1.0
         self.selected = -1
@@ -229,6 +231,11 @@ class LayerStackPanel(QWidget):
         self.fill_cb = QComboBox()
         for text, value in ((_OWN, None), ("Solid", True), ("Sparse", False)):
             self.fill_cb.addItem(text, value)
+        self.from_spin.setToolTip("Height where the group starts")
+        self.to_spin.setToolTip("Height where the group ends")
+        self.pattern_cb.setToolTip("The fill pattern in this group (Part's own = the part's setting)")
+        self.edge_spin.setToolTip("Edge Rings in this group (Part's own = the part's setting)")
+        self.fill_cb.setToolTip("Solid or sparse fill in this group (Part's own = the part's setting)")
         form.addRow("From", self.from_spin)
         form.addRow("To", self.to_spin)
         form.addRow("Pattern", self.pattern_cb)

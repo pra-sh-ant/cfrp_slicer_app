@@ -28,6 +28,10 @@ from .common import (
     _spin,
 )
 
+_PROP_TIPS = {("trace", "width_mm"): "Printed width of this wire",
+              ("pad", "w_mm"): "Width of this pad", ("pad", "h_mm"): "Height of this pad",
+              ("hole", "d_mm"): "Diameter of this hole"}
+
 
 class BoardInspector:
     """PcbEditor methods: the Selected panel and the Ink settings (DIW process) of the board editor."""
@@ -155,6 +159,7 @@ class BoardInspector:
             w.setToolTip(tip)
             lbl = QLabel(label)
             lbl.setToolTip(tip)
+            lbl.setBuddy(w)                                 # the field's accessible name
             f.addRow(lbl, w)
             for sig in ("valueChanged", "toggled", "currentTextChanged", "editingFinished"):
                 if hasattr(w, sig):
@@ -331,6 +336,7 @@ class BoardInspector:
 
         def num(attr, label, lo=0.05, hi=500.0):
             w = _spin(lo, hi, float(getattr(item, attr)))
+            w.setToolTip(_PROP_TIPS[kind, attr])
             w.setKeyboardTracking(False)
             w.valueChanged.connect(setter(attr))
             self.prop_form.addRow(label, w)
@@ -379,6 +385,8 @@ class BoardInspector:
             self.prop_form.addRow("Rings", rings)
         if hasattr(item, "net") and self.advanced:
             e = QLineEdit(item.net)
+            e.setToolTip("Signal name: items with the same name belong together; different names that "
+                         "touch are reported as a short")
             e.editingFinished.connect(lambda: setter("net", str)(e.text().strip()))
             self.prop_form.addRow("Net", e)
 

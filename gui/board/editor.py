@@ -37,6 +37,7 @@ from cfrp_core.diw import (
     example_board,
 )
 
+from ..a11y import one_tab_stop
 from ..design.runtime import manager as theme_manager
 from ..settings_help import DIW_HELP
 from .canvas import _Canvas
@@ -84,6 +85,10 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
 
         self.scene = QGraphicsScene(self)
         self.canvas = _Canvas(self.scene)
+        self.canvas.setAccessibleName("Board drawing")
+        self.canvas.setAccessibleDescription("Click to select, drag to move; R rotates, Delete removes, "
+                                             "Enter finishes a wire, Esc cancels; Ctrl+C, Ctrl+V and "
+                                             "Ctrl+D copy, paste and duplicate")
         theme_manager().changed.connect(self._theme_changed)
         self.canvas.pressed.connect(self._press)
         self.canvas.moved.connect(self._move)
@@ -109,6 +114,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
             b.clicked.connect(lambda _=False, a=adv: self.set_advanced(a))
             self._mode_btns.addButton(b)
             mode_row.addWidget(b)
+        one_tab_stop(self._mode_btns.buttons())
         mode_row.addStretch(1)
         top = QHBoxLayout()
         top.setSpacing(4)
@@ -167,6 +173,8 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         left_scroll.setWidget(self.left)
         left_scroll.setMinimumWidth(270)
+        left_scroll.setAccessibleName("Board tools")
+        left_scroll.setAccessibleDescription("The steps (Simple) or the tools and new item settings (Advanced)")
         left_w = QWidget()
         left_col = QVBoxLayout(left_w)
         left_col.setContentsMargins(0, 0, 0, 0)
@@ -197,15 +205,21 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         self.drc_list = QListWidget()
         self.drc_list.setWordWrap(True)
         self.drc_list.setObjectName("issues")
+        self.drc_list.setAccessibleName("Checks")
+        self.drc_list.setAccessibleDescription("Problems the board checker found, and each wire's resistance")
         dl.addWidget(self.drc_list, 1)
         self.diw_box = QScrollArea()
         self.diw_box.setWidgetResizable(True)
         self.diw_box.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self.diw_box.setWidget(self._build_diw_box())
+        self.diw_box.setAccessibleName("Ink settings")
+        self.diw_box.setAccessibleDescription("The ink process: needle, line width, layers, speeds and commands")
         from ..layer_stack_ui import LayerStackTable
         self.layers_tab = LayerStackTable()
         self.layers_tab.changed.connect(self._layers_changed)
         self.side_tabs = QTabWidget()
+        self.side_tabs.setAccessibleName("Board side panel")
+        self.side_tabs.setAccessibleDescription("Checks, Ink settings and Layers")
         self.side_tabs.addTab(checks, "Checks")
         self.side_tabs.addTab(self.diw_box, "Ink settings")
         self.side_tabs.addTab(self.layers_tab, "Layers")
@@ -270,6 +284,7 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
                 grid.addWidget(b, 0, 0, 1, 2)
             else:
                 grid.addWidget(b, 1 + (k - 1) // 2, (k - 1) % 2)
+        one_tab_stop(self._tool_btns.buttons())             # the arrow keys move in the grid
         lay.addLayout(grid)
         b = QPushButton("Auto-route connections")
         b.setToolTip("Draw a wire for every dashed connection (same-net pads)")
@@ -302,10 +317,13 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         form.addRow("Hole Ø", self.hole_spin)
         self.pad_w = _spin(0.2, 30, 1.6)
         self.pad_h = _spin(0.2, 30, 1.6)
+        self.pad_w.setToolTip("Width of new pads")
+        self.pad_h.setToolTip("Height of new pads")
         form.addRow("Pad width", self.pad_w)
         form.addRow("Pad height", self.pad_h)
         self.pad_shape = QComboBox()
         self.pad_shape.addItems(["rect", "circle"])
+        self.pad_shape.setToolTip("Shape of new pads: rectangle or circle")
         form.addRow("Pad shape", self.pad_shape)
         self.zone_kind = QComboBox()
         self.zone_kind.addItems(["conductor", "dielectric", "keepout"])
@@ -314,8 +332,10 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         form.addRow("Zone kind", self.zone_kind)
         self.fp_combo = QComboBox()
         self.fp_combo.addItems(list(FOOTPRINTS))
+        self.fp_combo.setToolTip("The part the Part tool places")
         form.addRow("Part", self.fp_combo)
         self.fp_angle = _spin(-360, 360, 0, 90, 0, "°")
+        self.fp_angle.setToolTip("Angle of the next part placed")
         form.addRow("Part angle", self.fp_angle)
         self.fp_ref = QLineEdit("U1")
         self.fp_ref.setToolTip("Name of the next part (counts up)")

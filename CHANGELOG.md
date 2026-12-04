@@ -16,6 +16,20 @@ outputs identical are listed under "Internal".
   plate, gap 1.48 mm, bend radius 3 mm). The fill now starts where the way
   in crosses nothing, then the nearest; other parts slice as before.
 
+### Changed (phase 6 of docs/PLAN_REMAKE_2026-12.md: finish and release)
+- Screen readers name every control: each setting's field reads its label
+  (before, only check boxes did), Board's ink settings and Selected fields
+  read theirs, and the 3D view, the board drawing, the parts list, the
+  tables, the G-code text and the panels say what they are and what they
+  do. Fields that had no tooltip have one.
+- Keyboard: a row of choices (the workspace bar, Simple / Advanced /
+  Expert, Board's mode and tools, Preview's Summary / Fibre per layer /
+  G-code, Specimens / Calibrate) is one Tab stop, on the chosen one; the
+  arrow keys move along it and choose. Before, Tab stopped on its first
+  button, whichever was chosen. Tables no longer keep the Tab key (it
+  stuck in the Fibre levels table of Test prints); the arrow keys move
+  between cells. Tab now reaches every control of each workspace.
+
 ### Changed (phase 5 of docs/PLAN_REMAKE_2026-12.md: Board)
 - One undo for the app: Ctrl+Z / Ctrl+Y take back the last edit, board or
   settings, in the order they were made and from any workspace. Before,

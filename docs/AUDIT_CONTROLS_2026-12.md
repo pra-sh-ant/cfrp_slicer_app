@@ -232,7 +232,7 @@ a keyboard-only run Prepare → Slice → Export.
 | C1 | Done | Replaces task 3.4 |
 | C2 | Done | Edit > Undo / Redo read plain "Undo" / "Redo": in the Board workspace they already undo the board |
 | C3 | Done | |
-| C4 | Done | The test walks every button in the window |
+| C4 | Done | The test walks every button in the window; 6.1 extends it to every control (`tests/test_gui_a11y.py`) |
 | C5 | Done | One store: the Library's parts folder (`.cfrpproj`). Old JSON part presets move there when first listed |
 | C6 | Done | |
 | C7 | Done | Board minimum width 1167 px (was 1611). Simple / Advanced moved to the top of the left panel, the panel it changes |

@@ -84,6 +84,9 @@ class LayerStackTable(QWidget):
         lay.addWidget(self.custom_chk)
         self.table = QTableWidget(0, len(COLUMNS))
         self.table.setHorizontalHeaderLabels(COLUMNS)
+        self.table.setAccessibleName("Ink layers")
+        self.table.setTabKeyNavigation(False)            # Tab leaves; the arrow keys move between cells
+        self.table.setAccessibleDescription("The ink layers in print order, top row first")
         for c, name in enumerate(COLUMNS):
             self.table.horizontalHeaderItem(c).setToolTip(TIPS[name])
         head = self.table.horizontalHeader()
@@ -203,6 +206,8 @@ class LayerStackTable(QWidget):
                 on.setAccessibleName(f"Print layer {r + 1}")
                 kind = _combo(KINDS, spec.kind)
                 second = QComboBox()
+                kind.setAccessibleName(f"Layer {r + 1} kind")
+                second.setAccessibleName(f"Layer {r + 1} covers or level")
                 for c, w in enumerate((on, kind, second)):
                     w.setToolTip(TIPS[COLUMNS[c]])
                     self.table.setCellWidget(r, c, w)

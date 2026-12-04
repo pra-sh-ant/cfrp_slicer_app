@@ -25,6 +25,7 @@ from PySide6.QtWidgets import (
 from cfrp_core.hints import fix_hint
 from cfrp_core.machine import MachineProfile
 
+from .a11y import one_tab_stop
 from .design.runtime import repolish, set_tone
 from .fibre_chart import FibreChart
 from .viewer_gl import ViewerGL
@@ -97,6 +98,8 @@ class IssuesPanel(QWidget):
         lay.addLayout(head)
         self._scroll = QScrollArea()
         self._scroll.setObjectName("issues")
+        self._scroll.setAccessibleName("Issues")
+        self._scroll.setAccessibleDescription("What the checks found in this slice, each with Show on part")
         self._scroll.setWidgetResizable(True)
         self._scroll.setMaximumHeight(170)
         self._rows = QWidget()
@@ -265,6 +268,8 @@ class DashboardTab(QScrollArea):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setWidgetResizable(True)
+        self.setAccessibleName("Dashboard")
+        self.setAccessibleDescription("Print time, fibre and resin used, and the slice's notes")
         inner = QWidget()
         self._layout = QVBoxLayout(inner)
         self._layout.setSpacing(8)
@@ -418,6 +423,8 @@ class GcodeTab(QWidget):
         # (controls audit C1, one place per output).
         self._editor = QPlainTextEdit()
         self._editor.setReadOnly(True)
+        self._editor.setAccessibleName("G-code")
+        self._editor.setAccessibleDescription("The sliced G-code (read only; export it with Export G-code)")
         self._editor.setFont(QFont("Consolas", 9))
         self._editor.setLineWrapMode(QPlainTextEdit.NoWrap)
         layout.addWidget(self._editor, stretch=1)
@@ -533,6 +540,7 @@ class ResultsPanel(QWidget):
             seg.addWidget(btn)
             self._side_buttons[key] = btn
             self._side_stack.addWidget(page)
+        one_tab_stop(self._side_buttons.values())
         seg.addStretch(1)
         side.addLayout(seg)
         side.addWidget(self._side_stack, 1)

@@ -158,6 +158,9 @@ class FibreChart(QWidget):
         self.plot = _Bars(self)
         self.table = QTableWidget(0, 2)
         self.table.setHorizontalHeaderLabels(["Layer", "Fibre (m)"])
+        self.table.setAccessibleName("Fibre per layer")
+        self.table.setTabKeyNavigation(False)            # Tab leaves; the arrow keys move between cells
+        self.table.setAccessibleDescription("Each layer's fibre length in metres; the rows add up to the total")
         self.table.verticalHeader().setVisible(False)
         self.table.horizontalHeader().setStretchLastSection(True)
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)

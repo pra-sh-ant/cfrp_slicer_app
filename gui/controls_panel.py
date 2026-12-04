@@ -46,6 +46,7 @@ from cfrp_app.schema import (
 from cfrp_core.capabilities import field_states, first_enabled, infill_states
 from cfrp_core.config import BLADE, REVOLVE_SHAPES, SHAPES, SPECIALTY_SHAPES
 
+from .a11y import one_tab_stop
 from .design.icons import set_icon
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
@@ -242,12 +243,16 @@ class ControlsPanel(QWidget):
         self._search.setPlaceholderText("Search settings…")
         self._search.setClearButtonEnabled(True)
         self._search.setObjectName("settingsSearch")
+        self._search.setAccessibleName("Search settings")
+        self._search.setToolTip("Type part of a setting's name to show only the settings that match")
         self._search.textChanged.connect(self._filter)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
         scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
         self._scroll = scroll
+        scroll.setAccessibleName("Settings")
+        scroll.setAccessibleDescription("Every setting of the part, grouped in sections")
         self._problems: dict[str, str] = {}    # key -> tooltip before the problem was marked
 
         inner = QWidget()
@@ -342,6 +347,7 @@ class ControlsPanel(QWidget):
             group.addButton(b)
             self._level_buttons[level] = b
             row.addWidget(b)
+        one_tab_stop(group.buttons())
         row.addStretch(1)
         return row
 
@@ -530,8 +536,8 @@ class ControlsPanel(QWidget):
         row = QHBoxLayout(cell)
         row.setContentsMargins(0, 0, 0, 0)
         row.setSpacing(4)
+        widget.setAccessibleName(s.short)                # the label is not its buddy: it sits outside the cell
         if s.kind == "bool":
-            widget.setAccessibleName(s.short)
             lbl.clicked.connect(lambda w=widget: w.isEnabled() and w.toggle())
             row.addWidget(widget)
             row.addStretch(1)
@@ -650,6 +656,7 @@ class ControlsPanel(QWidget):
         self.stl_path_edit = QLineEdit()
         self.stl_path_edit.setPlaceholderText("Select an STL file…")
         self.stl_path_edit.setReadOnly(True)
+        self.stl_path_edit.setAccessibleName("STL file")
         self.stl_path_edit.setMinimumWidth(60)
         self.stl_browse_btn = QPushButton("Browse…")
         self.stl_browse_btn.setFixedWidth(70)

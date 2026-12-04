@@ -6,6 +6,8 @@ from __future__ import annotations
 
 from PySide6.QtWidgets import QButtonGroup, QHBoxLayout, QStackedWidget, QToolButton, QVBoxLayout, QWidget
 
+from .a11y import one_tab_stop
+
 SECTIONS = (("specimens", "Specimens", "A bed of test specimens to a standard, with IDs"),
             ("calibrate", "Calibrate", "Coupons that measure the machine and the material"))
 
@@ -35,6 +37,7 @@ class PrintTestsPage(QWidget):
             self._keys.append(key)
             row.addWidget(b)
             self._stack.addWidget(page)
+        one_tab_stop(self._group.buttons())
         row.addStretch(1)
         lay.addLayout(row)
         lay.addWidget(self._stack, 1)
