@@ -260,6 +260,19 @@ def test_board_fits_a_1280_wide_screen(win):
     assert win._editor.minimumSizeHint().width() <= 1280
 
 
+def test_ink_settings_fit_their_panel_without_clipping(win, app):
+    # the panel has no sideways scroll bar: wider content lost the Ink picker's buttons (task 7.1)
+    win.resize(1280, 800)
+    win.show()
+    win.show_workspace("board")
+    ed = win._editor
+    ed.set_advanced(True)
+    ed.side_tabs.setCurrentWidget(ed.diw_box)
+    for _ in range(10):
+        app.processEvents()
+    assert ed.diw_box.widget().minimumSizeHint().width() <= ed.diw_box.viewport().width()
+
+
 # --- C8: the bar's Slice slices the board; carbon follows the print mode -----------------
 def test_bar_slice_slices_the_board(win, monkeypatch):
     called = []

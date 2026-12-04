@@ -5,6 +5,22 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Changed (phase 7 of docs/PLAN_REMAKE_2026-12.md: what phases 5 and 6 left open)
+- Ink is a preset like Part, Fibre & resin and Machine (controls audit C8):
+  Board's Ink settings start with an Ink picker (the five built-in inks,
+  read-only, and your own) that says "Modified from …", resets, saves your
+  copy and deletes it. It replaces the Ink profile row and the Ink preset
+  fill-in. Ink profiles saved before are your ink presets. A preset holds
+  the ink process, not the build's own settings (the ink layers' order,
+  the carbon board, where the ink starts). Board's Easy step 6 lists the
+  same inks, and the ink in use carries over to the next start. The
+  insulation fill-in stays, as "Insulation material".
+
+### Fixed (phase 7)
+- Board's Ink settings were wider than their panel at any window size, so
+  the right edge of every field was cut off: the check boxes now take a
+  whole row and long insulation names are shortened.
+
 ### Internal
 - The tests set Qt's font folder themselves (`tests/conftest.py`, Windows):
   CI did not, so offscreen Qt measured text with fallback metrics and the

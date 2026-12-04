@@ -19,7 +19,6 @@ from PySide6.QtWidgets import (
 )
 
 from cfrp_core.diw import edit as ed
-from cfrp_core.diw.presets import INK_PRESETS
 
 from ..design.icons import set_icon
 from ..settings_help import DIW_HELP
@@ -150,11 +149,10 @@ class BoardPalette:
         self.e_check = QLabel("")
         self.e_check.setWordWrap(True)
         lay.addWidget(self.e_check)
-        self.e_ink = QComboBox()
-        self.e_ink.addItems(list(INK_PRESETS))
+        self.e_ink = QComboBox()                # the ink presets, as Ink settings' picker (task 7.1)
         self.e_ink.setToolTip("Which conductive ink you print with (sets line width, speed and resistance)")
         self.e_ink.setAccessibleName("Conductive ink")
-        self.e_ink.currentTextChanged.connect(lambda name: self.apply_ink_preset(name))
+        self.e_ink.currentTextChanged.connect(lambda name: name and self.ink_picker.select(name))
         lay.addWidget(self.e_ink)
         self.mode_cb = QComboBox()
         for label, key in MODES:

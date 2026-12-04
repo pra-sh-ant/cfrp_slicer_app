@@ -163,6 +163,12 @@ class MainWindow(QMainWindow):
         # Top level: the fibre slicer and the structural PCB editor
         from .board import PcbEditor
         self._editor = PcbEditor()
+        # the ink in use carries over to the next start too (task 7.1)
+        ink = self._editor.ink_picker
+        saved = str(self._settings.value("presets/ink", "") or "")
+        if saved and saved != ink.current().name and saved in ink.names():
+            ink.select(saved)
+        ink.chosen.connect(lambda name: self._settings.setValue("presets/ink", name))
         self._editor.slice_requested.connect(self._slice_board)
         self._editor.design_changed.connect(self._board_changed)
         # One undo for the app (remake plan task 5.2): board and settings steps in one history.

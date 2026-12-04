@@ -415,7 +415,7 @@ def test_editor_auto_route_import_and_presets(editor, tmp_path):
     editor.import_netlist_dialog(str(tmp_path / "n.csv"))
     assert "1 pad(s)" in editor.hint.text()
     editor.set_advanced(True)
-    editor.d_ink_preset.setCurrentText("Liquid metal (EGaIn)")
+    editor.ink_picker.select("Liquid metal (EGaIn)")
     cfg = editor.diw_config()
     assert cfg.encapsulate and cfg.resistivity_ohm_mm == pytest.approx(2.94e-4)
     editor.mode_cb.setCurrentIndex(3)
@@ -545,10 +545,32 @@ def test_presets_from_the_panel(win, tmp_path):
     ed = win._editor
     from cfrp_core.diw import DiwConfig
     ed.load_diw_config(DiwConfig(layer_wait_s=4.0))
-    ed.ink_profile.save("solvent silver")
+    ed.ink_picker.save_named("solvent silver")
     ed.load_diw_config(DiwConfig())
-    ed.ink_profile.load("solvent silver")
+    ed.ink_picker.select("solvent silver")
     assert ed.diw_config().layer_wait_s == 4.0
+    assert (tmp_path / "profiles" / "ink" / "solvent silver.json").is_file()    # where ink profiles always were
+
+
+def test_the_ink_preset_picker_works_like_the_other_three(win):
+    from cfrp_core.diw import DiwConfig
+    ed = win._editor
+    ink = ed.ink_picker
+    assert ink.current().name == "Silver flake paste" and not ink.is_modified()
+    assert ink.names()[:2] == ["Silver flake paste", "Silver nanoparticle ink (fine lines)"]
+    ed.d_surface.setValue(5.0)                                       # the build's, not the ink's
+    ink.select("Liquid metal (EGaIn)")
+    cfg = ed.diw_config()
+    assert cfg.encapsulate and cfg.resistivity_ohm_mm == pytest.approx(2.94e-4) and cfg.surface_z_mm == 5.0
+    assert ed.e_ink.currentText() == "Liquid metal (EGaIn)"          # Easy step 6 shows the same choice
+    assert win._settings.value("presets/ink") == "Liquid metal (EGaIn)"
+    ed.d_wait.setValue(4.0)                                          # an edit: "Modified from …" and reset
+    assert ink.is_modified() and "Dry between layers" in ink.status_text()
+    ink.reset()
+    assert ed.diw_config().layer_wait_s == DiwConfig().layer_wait_s and not ink.is_modified()
+    ed.e_ink.setCurrentText("Copper paste")                          # Easy step 6 picks the preset
+    assert ink.current().name == "Copper paste" and ed.diw_config().resistivity_ohm_mm == pytest.approx(1.0e-4)
+    assert not hasattr(ed, "ink_profile") and not hasattr(ed, "d_ink_preset")   # one picker, no fill-in
 
 
 def test_undo_from_the_window_follows_the_tab(win):

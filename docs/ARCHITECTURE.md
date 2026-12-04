@@ -82,7 +82,7 @@ gui/                      PySide6 app (started by gui_app.py; --smoke-slice for 
                           (Ctrl+\), remembered splits, Auto-slice, export
   shell/workspace_bar.py  Prepare / Preview / Board / Test prints, one row of choices
   controls_panel.py       Settings: sections from cfrp_app.schema, levels, search,
-                          greyed settings with the reason; preset_picker, profiles_ui
+                          greyed settings with the reason; preset_picker (also Ink)
   viewer_gl.py            3D view (pyqtgraph GL + shader; toolpath_mesh, range_slider)
   results_panel.py        Preview's side: Summary, Fibre per layer (fibre_chart), G-code,
                           the issue list with fixes

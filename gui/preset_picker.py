@@ -1,4 +1,4 @@
-"""A preset picker (remake plan task 2.3): Part, Fibre & resin or Machine.
+"""A preset picker (remake plan tasks 2.3 and 7.1): Part, Fibre & resin, Machine or Ink.
 
 One row: the name, the preset list, a reset button while the values differ
 from the preset, and a menu with "Save as…" and "Delete". Under it, while
@@ -22,7 +22,6 @@ from PySide6.QtWidgets import (
 )
 
 from cfrp_app import presets as store
-from cfrp_app import schema
 
 from .design.icons import set_icon
 
@@ -129,7 +128,7 @@ class PresetPicker(QWidget):
         self.reset_btn.setToolTip(f"Back to the values of {self._current.name}" if modified
                                   else "Back to the preset's values")
         if modified:
-            names = [schema.BY_KEY[k].short if k in schema.BY_KEY else k for k in self._changed]
+            names = [store.setting_name(self.kind, k) for k in self._changed]
             more = f" + {len(names) - _SHOW} more" if len(names) > _SHOW else ""
             self.status.setText(f"Modified from {self._current.name}: {', '.join(names[:_SHOW])}{more}")
             self.status.setToolTip("Changed from the preset: " + ", ".join(names))

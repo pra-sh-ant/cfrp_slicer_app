@@ -236,7 +236,7 @@ a keyboard-only run Prepare → Slice → Export.
 | C5 | Done | One store: the Library's parts folder (`.cfrpproj`). Old JSON part presets move there when first listed |
 | C6 | Done | |
 | C7 | Done | Board minimum width 1167 px (was 1611). Simple / Advanced moved to the top of the left panel, the panel it changes |
-| C8 | Part | Done: both Slice board buttons and the Undo / Redo buttons removed (the bar's Slice slices the board), carbon board derived (D5). One undo stack for board and part done (task 5.2); the build's stages in the Layer Stack done (task 5.3b). Open: the Ink preset picker |
+| C8 | Done | Done: both Slice board buttons and the Undo / Redo buttons removed (the bar's Slice slices the board), carbon board derived (D5). One undo stack for board and part done (task 5.2); the build's stages in the Layer Stack done (task 5.3b); the Ink preset picker done (task 7.1) |
 | C9 | Done | |
 
 Not yet done from the checkpoint: the keyboard-only run Prepare → Slice →

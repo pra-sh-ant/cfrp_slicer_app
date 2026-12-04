@@ -173,6 +173,7 @@ class BoardRender:
             self._show_auto_layers()
         res = drc(self.design, self.diw_config())
         self.last_drc = res
+        self._ink_edited()
         self.drc_list.clear()
         color = css({"Pass": "ok", "Warning": "warn", "Fail": "error"}[res["status"]])
         plain = {"Pass": "All good: nothing touches, everything fits on the board.",

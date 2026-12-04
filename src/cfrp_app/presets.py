@@ -32,20 +32,53 @@ from importlib import resources
 from pathlib import Path
 
 from cfrp_core import library
+from cfrp_core.diw import DiwConfig
+from cfrp_core.diw.presets import INK_PRESETS
 from cfrp_core.profiles import KINDS as PROFILE_KINDS
 from cfrp_core.project import SUFFIX as PROJECT_SUFFIX
 
 from . import schema
 
-PRESET_KINDS = ("part", "material", "machine")
-LABELS = {"part": "Part", "material": "Fibre & resin", "machine": "Machine"}
+PRESET_KINDS = ("part", "material", "machine")       # the fibre settings' pickers (Prepare)
+INK = "ink"                                          # the ink process (Board's Ink settings, task 7.1)
+LABELS = {"part": "Part", "material": "Fibre & resin", "machine": "Machine", INK: "Ink"}
 
 _MATERIAL = tuple(PROFILE_KINDS["material"])
 _MACHINE = tuple(PROFILE_KINDS["machine"])
 # Part: every other setting with a single value (not the STL file or a drawn outline).
 _PART = tuple(s.key for s in schema.SETTINGS
               if s.key not in _MATERIAL and s.key not in _MACHINE and s.kind not in ("file", "outline"))
-KEYS: dict[str, tuple[str, ...]] = {"part": _PART, "material": _MATERIAL, "machine": _MACHINE}
+# Ink: the DIW process (`DiwConfig` field names), not what belongs to the build: the ink layers'
+# order (stack), the carbon board (set by the print mode) and where the ink starts.
+_INK = tuple(k for k in DiwConfig.model_fields
+             if k not in ("stack", "substrate_conductive", "surface_z_mm", "embed_after_layer"))
+KEYS: dict[str, tuple[str, ...]] = {"part": _PART, "material": _MATERIAL, "machine": _MACHINE, INK: _INK}
+
+# Plain names of the ink settings, as Board's Ink settings label them.
+_INK_NAMES = {
+    "nozzle_mm": "Needle", "line_width_mm": "Line width", "layer_height_mm": "Layer height",
+    "conductor_layers": "Ink layers", "dielectric": "Insulate under the ink", "dielectric_layers": "Insulation layers",
+    "dielectric_margin_mm": "Insulation margin", "encapsulate": "Cover the wires", "encapsulation_layers": "Cover layers",
+    "speed_conductor_mm_s": "Ink speed", "speed_dielectric_mm_s": "Insulation speed",
+    "travel_speed_mm_s": "Travel speed", "z_hop_mm": "Lift between lines", "dispense": "Dispense",
+    "dispense_on": "Valve on", "dispense_off": "Valve off", "on_delay_ms": "Open delay", "off_delay_ms": "Close delay",
+    "e_per_mm3": "E per mm³", "tool_select": "Tool command", "tool_offset": "Head offset",
+    "pause_before": "Pause before ink", "clearance_mm": "Wire spacing", "edge_clearance_mm": "Edge spacing",
+    "resistivity_ohm_mm": "Resistivity", "cured_thickness_ratio": "Cure shrink", "stop_early_mm": "Close valve early",
+    "prime_e": "Prime at start", "retract_e": "Retract at end", "uv_cure_between_layers": "UV cure between layers",
+    "uv_cure_on": "UV on command", "uv_cure_off": "UV off command", "uv_cure_s": "UV cure time",
+    "spread_factor": "Bead spread", "min_insulation_overlap_mm": "Ink inside insulation",
+    "max_current_density_a_mm2": "Max current density", "layer_wait_s": "Dry between layers",
+    "bridge_layers": "Crossover layers", "bridge_margin_mm": "Crossover overlap",
+    "insulation_coverage": "Insulation covers", "heads": "Ink heads",
+}
+
+
+def setting_name(kind: str, key: str) -> str:
+    """A setting's plain name, for the "Modified from …" line."""
+    if kind == INK:
+        return _INK_NAMES.get(key, key)
+    return schema.BY_KEY[key].short if key in schema.BY_KEY else key
 # A saved part also keeps its STL file and drawn outline (not compared for "modified").
 _PART_FILES = tuple(s.key for s in schema.SETTINGS
                     if s.kind in ("file", "outline") and s.key not in _MATERIAL and s.key not in _MACHINE)
@@ -67,8 +100,8 @@ class Preset:
 
 
 def _check_kind(kind: str):
-    if kind not in PRESET_KINDS:
-        raise ValueError(f"Preset kind must be one of {', '.join(PRESET_KINDS)} (got {kind!r}).")
+    if kind not in KEYS:
+        raise ValueError(f"Preset kind must be one of {', '.join(KEYS)} (got {kind!r}).")
 
 
 def user_dir(kind: str, root=None) -> Path:
@@ -115,8 +148,15 @@ def _move_old_part_presets(root=None) -> None:
         f.unlink()
 
 
+def _ink(update: dict | None = None) -> dict:
+    """An ink process as a preset stores it: the default one with `update`."""
+    return _keep(INK, DiwConfig().model_copy(update=update or {}).model_dump(mode="json"))
+
+
 def bundled(kind: str) -> list[Preset]:
     _check_kind(kind)
+    if kind == INK:                        # the core's ink table, on the default process
+        return [Preset(INK, name, _ink(update), bundled=True) for name, update in INK_PRESETS.items()]
     folder = _bundled_dir(kind)
     out = []
     for f in sorted(folder.iterdir(), key=lambda f: f.name) if folder.is_dir() else []:
@@ -163,7 +203,7 @@ def default(kind: str) -> Preset:
     built = bundled(kind)
     if not built:
         raise ValueError(f"No bundled {LABELS[kind].lower()} preset.")
-    start = schema.default_params()
+    start = _ink() if kind == INK else schema.default_params()
     return next((p for p in built if not changes(p, start)), built[0])
 
 
@@ -180,6 +220,8 @@ def save_copy(kind: str, name: str, values: dict, parent: str = "", root=None) -
     keep = _keep(kind, values)
     if not keep:
         raise ValueError(f"Nothing to save: no {LABELS[kind].lower()} settings given.")
+    if kind == INK:
+        DiwConfig.model_validate(keep)     # refuse an invalid ink process (a ValueError)
     if kind == "part":
         keep = _part_values(values)
         library.save_part(name, keep, root=_parts_dir(root))
@@ -236,5 +278,5 @@ def changes(preset: Preset, values: dict) -> list[str]:
     return [k for k, v in preset.values.items() if k in values and not _same(v, values[k])]
 
 
-__all__ = ["CALIBRATED", "KEYS", "LABELS", "PRESET_KINDS", "Preset", "bundled", "changes", "default", "delete", "get",
-           "is_bundled_name", "presets", "record_measurement", "save_copy", "user", "user_dir"]
+__all__ = ["CALIBRATED", "INK", "KEYS", "LABELS", "PRESET_KINDS", "Preset", "bundled", "changes", "default", "delete",
+           "get", "is_bundled_name", "presets", "record_measurement", "save_copy", "setting_name", "user", "user_dir"]

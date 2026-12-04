@@ -13,12 +13,13 @@ from PySide6.QtWidgets import (
     QWidget,
 )
 
+from cfrp_app.presets import INK
 from cfrp_core.diw import (
     DiwConfig,
     drc,
 )
 from cfrp_core.diw import edit as ed
-from cfrp_core.diw.presets import DIELECTRIC_PRESETS, INK_PRESETS, apply_preset
+from cfrp_core.diw.presets import DIELECTRIC_PRESETS, apply_preset
 
 from ..design.icons import set_icon
 from ..settings_help import DIW_HELP
@@ -112,20 +113,20 @@ class BoardInspector:
         self.d_covers = QComboBox()
         self.d_covers.addItem("under the wires", "wires")
         self.d_covers.addItem("whole board", "board")
-        self.d_ink_preset = QComboBox()
-        self.d_ink_preset.addItems(["(keep)"] + list(INK_PRESETS))
         self.d_diel_preset = QComboBox()
         self.d_diel_preset.addItems(["(keep)"] + list(DIELECTRIC_PRESETS))
-        self.d_ink_preset.currentTextChanged.connect(
-            lambda n: n != "(keep)" and self.apply_ink_preset(n))
+        self.d_diel_preset.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.d_diel_preset.setMinimumContentsLength(10)     # long names elide: the panel has no side scroll
         self.d_diel_preset.currentTextChanged.connect(
             lambda n: n != "(keep)" and self.apply_ink_preset(None, n))
-        from ..profiles_ui import ProfileRow
-        self.ink_profile = ProfileRow("ink", lambda: self.diw_config().model_dump(),
-                                      lambda v: self.load_diw_config(DiwConfig.model_validate(v)))
-        f.addRow(QLabel("Ink profile"), self.ink_profile)
-        rows = (("Ink preset", self.d_ink_preset, "ink_preset"),
-                ("Insulation preset", self.d_diel_preset, "diel_preset"),("Needle", self.d_nozzle, "nozzle"), ("Line width", self.d_lw, "line_width"),
+        # The ink process as a preset, like Part, Fibre & resin and Machine (task 7.1, audit C8)
+        from ..preset_picker import PresetPicker
+        self.ink_picker = PresetPicker(INK, self.ink_values, self.apply_ink_values)
+        self.ink_picker.chosen.connect(self._show_ink_choice)
+        self.ink_picker.list_changed.connect(self._show_ink_choice)
+        f.addRow(self.ink_picker)
+        rows = (("Insulation material", self.d_diel_preset, "diel_preset"),
+                ("Needle", self.d_nozzle, "nozzle"), ("Line width", self.d_lw, "line_width"),
                 ("Layer height", self.d_lh, "layer_height"), ("Ink layers", self.d_cond, "conductor_layers"),
                 ("", self.d_diel_on, "dielectric"), ("Insulation layers", self.d_diel, "dielectric_layers"),
                 ("Insulation covers", self.d_covers, "insulation_coverage"),
@@ -157,17 +158,47 @@ class BoardInspector:
             tip = DIW_HELP.get(key, "")
             self._diw_tips[w] = tip
             w.setToolTip(tip)
-            lbl = QLabel(label)
-            lbl.setToolTip(tip)
-            lbl.setBuddy(w)                                 # the field's accessible name
-            f.addRow(lbl, w)
+            if not label:                                   # a check box names itself: the whole row
+                f.addRow(w)
+            else:
+                lbl = QLabel(label)
+                lbl.setToolTip(tip)
+                lbl.setBuddy(w)                             # the field's accessible name
+                f.addRow(lbl, w)
             for sig in ("valueChanged", "toggled", "currentTextChanged", "editingFinished"):
                 if hasattr(w, sig):
                     getattr(w, sig).connect(self._run_drc)
                     break
         for sig in (self.d_mode.currentTextChanged, self.d_diel_on.toggled, self.d_enc.toggled, self.d_uv.toggled):
             sig.connect(self._diw_states)
+        self._show_ink_choice()
         return box
+
+    def ink_values(self) -> dict:
+        """The ink settings in use, as an ink preset stores them."""
+        return self.diw_config().model_dump(mode="json")
+
+    def apply_ink_values(self, values: dict) -> None:
+        """Use an ink preset: its values replace the ink settings it holds; the
+        build's own (layer order, carbon board, where the ink starts) stay."""
+        self.load_diw_config(DiwConfig.model_validate({**self.ink_values(), **values}))
+
+    def _show_ink_choice(self, *_):
+        """Board's Easy step 6 lists the same ink presets, on the one chosen."""
+        if not hasattr(self, "e_ink") or not hasattr(self, "ink_picker"):
+            return
+        names = self.ink_picker.names()
+        self.e_ink.blockSignals(True)
+        if [self.e_ink.itemText(i) for i in range(self.e_ink.count())] != names:
+            self.e_ink.clear()
+            self.e_ink.addItems(names)
+        self.e_ink.setCurrentText(self.ink_picker.current().name)
+        self.e_ink.blockSignals(False)
+
+    def _ink_edited(self):
+        """The Ink picker compares the settings with its preset after each change."""
+        if hasattr(self, "ink_picker"):
+            self.ink_picker.update_status()
 
     def _diw_states(self, *_):
         """Grey out DIW settings that do not apply (with the reason)."""

@@ -78,7 +78,7 @@ def test_user_files_cannot_shadow_or_break_built_ins(tmp_path):
 
 def test_unknown_kind_and_names_are_refused(tmp_path):
     with pytest.raises(ValueError):
-        P.presets("ink")
+        P.presets("glue")
     with pytest.raises(ValueError):
         P.get("part", "nope", root=tmp_path)
     with pytest.raises(ValueError):
@@ -110,3 +110,41 @@ def test_a_second_measurement_goes_to_the_same_copy(tmp_path):
 def test_a_measurement_must_be_a_material_setting(tmp_path):
     with pytest.raises(ValueError):
         P.record_measurement("bed_x", 200.0, P.default("material"), root=tmp_path)
+
+
+# --- remake plan task 7.1: the Ink preset (controls audit C8) ---------------------------------
+def test_the_built_in_inks_are_whole_ink_processes():
+    from cfrp_core.diw import DiwConfig
+    from cfrp_core.diw.presets import INK_PRESETS
+    built = P.bundled(P.INK)
+    assert [p.name for p in built] == list(INK_PRESETS)            # one source: the core's ink table
+    start = P.default(P.INK)
+    assert start.name == "Silver flake paste" and P.changes(start, DiwConfig().model_dump(mode="json")) == []
+    egain = P.get(P.INK, "Liquid metal (EGaIn)")
+    assert egain.values["encapsulate"] is True and egain.values["resistivity_ohm_mm"] == pytest.approx(2.94e-4)
+    for p in built:
+        assert set(p.values) == set(P.KEYS[P.INK])
+        DiwConfig.model_validate(p.values)
+    # the build's own settings are not the ink's: layer order, carbon board, where the ink starts
+    assert not set(P.KEYS[P.INK]) & {"stack", "substrate_conductive", "surface_z_mm", "embed_after_layer"}
+    assert all(P.setting_name(P.INK, k) != k for k in P.KEYS[P.INK])          # every one has a plain name
+    assert P.setting_name("material", "track_gap") == schema.BY_KEY["track_gap"].short
+
+
+def test_old_ink_profiles_are_the_users_ink_presets(tmp_path):
+    from cfrp_core.diw import DiwConfig
+    from cfrp_core.profiles import save_profile
+    save_profile("ink", "solvent silver", DiwConfig(layer_wait_s=4.0).model_dump(), root=tmp_path)
+    mine = P.get(P.INK, "solvent silver", root=tmp_path)
+    assert not mine.bundled and mine.values["layer_wait_s"] == 4.0 and "stack" not in mine.values
+    assert P.changes(P.default(P.INK), mine.values) == ["layer_wait_s"]
+    assert [p.name for p in P.presets(P.INK, root=tmp_path)][-1] == "solvent silver"
+
+
+def test_an_invalid_or_built_in_ink_is_not_saved(tmp_path):
+    with pytest.raises(ValueError):
+        P.save_copy(P.INK, "bad", {"nozzle_mm": -1.0}, root=tmp_path)
+    with pytest.raises(ValueError, match="built-in"):
+        P.save_copy(P.INK, "Copper paste", {"nozzle_mm": 0.3}, root=tmp_path)
+    saved = P.save_copy(P.INK, "Fine copper", {"nozzle_mm": 0.3, "stack": []}, parent="Copper paste", root=tmp_path)
+    assert saved.values == {"nozzle_mm": 0.3}
