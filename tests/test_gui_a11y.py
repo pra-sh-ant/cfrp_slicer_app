@@ -285,3 +285,56 @@ def test_help_lists_every_shortcut(win):
             assert k in keys, a.text()
     assert "Ctrl+K" in keys
     assert any(where == "Board drawing" and k.startswith("R") for k, _d, where in rows)
+
+
+# --- side panels collapse, window state (task 6.3) ---------------------------------------------
+def test_ctrl_backslash_lets_the_viewer_fill_the_window(win, app):
+    from PySide6.QtTest import QTest
+    win.resize(1400, 900)
+    win.show()
+    win.activateWindow()
+    win.show_workspace("prepare")
+    app.processEvents()
+    QTest.keyClick(win, QtCore.Qt.Key_Backslash, QtCore.Qt.ControlModifier)
+    app.processEvents()
+    assert win._left.isHidden() and win._stack.isHidden()
+    assert win._results.width() >= win._pages.width() - 12           # the viewer fills Prepare
+    win.show_workspace("preview")
+    app.processEvents()
+    assert not win._results.details_shown()
+    assert win._results._viewer_tab.width() >= win._pages.width() - 24
+    QTest.keyClick(win, QtCore.Qt.Key_Backslash, QtCore.Qt.ControlModifier)
+    app.processEvents()
+    assert win._results.details_shown()
+    win.show_workspace("prepare")
+    assert not win._left.isHidden() and not win._stack.isHidden()
+
+
+def test_going_to_a_setting_opens_the_side_panels(win):
+    win.set_side_panels(False)
+    win.go_to_setting("track_gap")
+    assert not win._left.isHidden() and win._act_panels.isChecked()
+
+
+def test_the_window_remembers_its_panels_and_splits(win, app):
+    import gui.main_window as mw
+    win.resize(1400, 900)
+    win.show()
+    app.processEvents()
+    win._prepare_split.setSizes([450, 700, 250])
+    want = win._prepare_split.sizes()
+    win.set_side_panels(False)
+    win.close()                                               # saves the window state
+    again = mw.MainWindow()
+    again._quiet = True
+    try:
+        assert not again._act_panels.isChecked() and again._left.isHidden()
+        again.set_side_panels(True)
+        again.resize(1400, 900)
+        again.show()
+        app.processEvents()
+        assert again._prepare_split.sizes()[0] == want[0]
+    finally:
+        again._timer.stop()
+        again._runner.close()
+        again.close()

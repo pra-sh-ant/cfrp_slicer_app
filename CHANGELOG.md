@@ -36,6 +36,10 @@ outputs identical are listed under "Internal".
 - Help > Keyboard shortcuts lists every key: the menu shortcuts and the
   keys of the 3D view, the board drawing, the Layer stack and the rows of
   choices.
+- View > Side panels (Ctrl+\) hides the settings, the Layer stack and
+  Preview's details, so the 3D view fills the window; going to a setting or
+  the Library shows them again. The window remembers this, and the widths
+  of Prepare's and Preview's panels, for the next start.
 
 ### Fixed (phase 6)
 - Esc in Board never stopped drawing a wire or outline: the window's Esc

@@ -75,6 +75,17 @@ _THEME_TIPS = {"system": "Follow the light or dark setting of Windows",
                "dark": "Light text on dark panels", "light": "Dark text on light panels"}
 
 
+def _int_list(value) -> list[int]:
+    """A list of sizes as QSettings gives it back (ints, strings or one value), or []."""
+    if value is None:
+        return []
+    items = value if isinstance(value, (list, tuple)) else [value]
+    try:
+        return [int(v) for v in items]
+    except (TypeError, ValueError):
+        return []
+
+
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
@@ -294,6 +305,14 @@ class MainWindow(QMainWindow):
             act.setShortcut(QKeySequence(f"Ctrl+{n}"))
             act.setToolTip(tip)
         view_menu.addAction("Library", self.show_library).setShortcut(QKeySequence("Ctrl+L"))
+        self._open_sizes = None            # Prepare's split while the side panels are hidden
+        self._act_panels = view_menu.addAction("Side panels")
+        self._act_panels.setCheckable(True)
+        self._act_panels.setChecked(True)
+        self._act_panels.setShortcut(QKeySequence("Ctrl+\\"))
+        self._act_panels.setToolTip("Show or hide the settings, the Layer stack and Preview's details, so "
+                                    "the 3D view fills the window (Ctrl+\\)")
+        self._act_panels.toggled.connect(self.set_side_panels)
         act_palette = view_menu.addAction("Command palette…", self.open_palette)
         act_palette.setShortcut(QKeySequence("Ctrl+K"))
         act_palette.setToolTip("Find any menu action or setting by typing (Ctrl+K)")
@@ -346,10 +365,13 @@ class MainWindow(QMainWindow):
         self._controls.params_changed.connect(self._schedule_slice)
         self._results.banner.slice_requested.connect(self.slice_now)
 
-        # Restore window geometry from last session
+        # Restore the window from last session: geometry, splits, side panels (task 6.3)
         geom = self._settings.value("windowGeometry")
         if isinstance(geom, QByteArray):
             self.restoreGeometry(geom)
+        # The splits get their saved widths when first shown (before that Qt scales them to nothing).
+        self._pending_sizes = {k: _int_list(self._settings.value(f"view/{k}Sizes")) for k in ("prepare", "preview")}
+        self.set_side_panels(str(self._settings.value("view/sidePanels", True)).lower() in ("true", "1"))
 
         # Initial slice
         QTimer.singleShot(100, self._slice)
@@ -358,7 +380,41 @@ class MainWindow(QMainWindow):
     def closeEvent(self, event):
         self._runner.close()
         self._settings.setValue("windowGeometry", self.saveGeometry())
+        prepare = self._open_sizes or self._prepare_split.sizes()
+        if len(prepare) == 3 and all(prepare):
+            self._settings.setValue("view/prepareSizes", prepare)
+        preview = self._results.split_sizes()
+        if self._results.details_shown() and all(preview):
+            self._settings.setValue("view/previewSizes", preview)
+        self._settings.setValue("view/sidePanels", self._act_panels.isChecked())
         super().closeEvent(event)
+
+    def showEvent(self, event):
+        super().showEvent(event)
+        pending, self._pending_sizes = getattr(self, "_pending_sizes", {}), {}
+        if len(pending.get("prepare", ())) == 3:
+            if self._act_panels.isChecked():
+                self._prepare_split.setSizes(pending["prepare"])
+            else:
+                self._open_sizes = pending["prepare"]      # given back when the panels open
+        if pending.get("preview"):
+            self._results.set_split_sizes(pending["preview"])
+
+    def set_side_panels(self, on: bool) -> None:
+        """View > Side panels (Ctrl+\\): the settings, the Layer stack and Preview's
+        details, or the 3D view alone, filling the window."""
+        if self._act_panels.isChecked() != on:
+            self._act_panels.setChecked(on)          # toggled calls back here
+            return
+        split = self._prepare_split
+        if not on and not self._left.isHidden():
+            self._open_sizes = split.sizes()
+        self._left.setVisible(on)
+        self._stack.setVisible(on)
+        self._results.set_details_shown(on)
+        if on and self._open_sizes:
+            split.setSizes(self._open_sizes)
+            self._open_sizes = None
 
     def _schedule_slice(self):
         if getattr(self, "_last_result", None) is not None:
@@ -1039,6 +1095,7 @@ class MainWindow(QMainWindow):
         """Prepare with the setting in view and focused; says so when it does
         not apply to this part."""
         from cfrp_app import schema
+        self.set_side_panels(True)
         self.show_workspace("prepare")
         self._left.setCurrentWidget(self._controls)
         if self._controls.focus_setting(key):
@@ -1053,6 +1110,7 @@ class MainWindow(QMainWindow):
 
     def show_library(self) -> None:
         """Prepare, with the Library open and its search focused (Ctrl+L)."""
+        self.set_side_panels(True)
         self.show_workspace("prepare")
         self._left.setCurrentWidget(self._library)
         self._library.search.setFocus()

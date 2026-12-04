@@ -546,6 +546,7 @@ class ResultsPanel(QWidget):
         side.addWidget(self._side_stack, 1)
         self._side_keys = [k for k, _l, _p, _t in pages]
 
+        self._preview, self._details = True, True
         self._split = QSplitter(Qt.Horizontal)
         self._split.setChildrenCollapsible(False)
         self._split.addWidget(self._viewer_tab)
@@ -560,8 +561,23 @@ class ResultsPanel(QWidget):
     def set_preview_mode(self, on: bool) -> None:
         """Preview shows the details panel beside the 3D view (Summary, Fibre
         per layer, G-code); Prepare shows only the 3D view."""
-        self._side.setVisible(on)
+        self._preview = on
+        self._side.setVisible(on and self._details)
         self._split.updateGeometry()          # Qt skips this while the window is not yet shown
+
+    def set_details_shown(self, on: bool) -> None:
+        """The details panel in Preview, or the 3D view alone (View > Side panels)."""
+        self._details = on
+        self._side.setVisible(self._preview and on)
+
+    def details_shown(self) -> bool:
+        return self._details
+
+    def split_sizes(self) -> list[int]:
+        return self._split.sizes()
+
+    def set_split_sizes(self, sizes) -> None:
+        self._split.setSizes([int(s) for s in sizes])
 
     def side_pages(self) -> list[str]:
         return list(self._side_keys)
