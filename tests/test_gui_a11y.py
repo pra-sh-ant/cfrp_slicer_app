@@ -194,3 +194,94 @@ def test_keyboard_only_prepare_slice_export(win, app, tmp_path, monkeypatch):
     assert win._bar.primary_mode() == "export"
     QTest.keyClick(win, QtCore.Qt.Key_E, QtCore.Qt.ControlModifier)
     assert out.read_text(encoding="utf-8").lstrip().startswith(";")
+
+
+def test_esc_in_the_board_stops_drawing_and_elsewhere_cancels_the_slice(win, app):
+    from PySide6.QtTest import QTest
+    win.show()
+    win.activateWindow()
+    win.show_workspace("board")
+    ed = win._editor
+    ed.set_tool("trace")
+    ed._draft = [(1.0, 1.0), (5.0, 1.0)]
+    ed.canvas.setFocus()
+    app.processEvents()
+    QTest.keyClick(ed.canvas, QtCore.Qt.Key_Escape)        # the window's Esc (cancel slice) must not take it
+    assert ed._draft == [] and ed._tool == "select"
+    win._status_lbl.setText("")
+    QTest.keyClick(ed.canvas, QtCore.Qt.Key_Escape)        # nothing to stop in the board: Esc cancels the slice
+    assert win._status_lbl.text() == "Cancelled."
+
+
+# --- command palette and shortcut map (task 6.2) ----------------------------------------------
+def _menu_actions(win):
+    out, stack = [], [a.menu() for a in win.menuBar().actions()]
+    while stack:
+        for a in stack.pop().actions():
+            if a.menu():
+                stack.append(a.menu())
+            elif not a.isSeparator():
+                out.append(a)
+    return out
+
+
+def test_ctrl_k_opens_the_command_palette_with_every_menu_action(win, app):
+    from PySide6.QtTest import QTest
+    win.show()
+    win.activateWindow()
+    app.processEvents()
+    QTest.keyClick(win, QtCore.Qt.Key_K, QtCore.Qt.ControlModifier)
+    app.processEvents()
+    pal = win._palette
+    assert pal.isVisible() and app.focusWidget() is pal.query
+    listed = {id(c.action) for c in pal.commands() if c.action is not None}
+    missing = [a.text() for a in _menu_actions(win) if id(a) not in listed]
+    assert missing == []
+
+
+def test_the_palette_finds_and_runs_an_action(win, app):
+    pal = win.open_palette()
+    pal.query.setText("view libr")
+    assert pal.row_text(0).startswith("View > Library")
+    pal.run_current()
+    assert not pal.isVisible() and win._left.currentWidget() is win._library
+
+
+def test_the_palette_goes_to_a_setting(win, app):
+    from cfrp_app import schema
+    win.show()
+    win.activateWindow()
+    win.show_workspace("board")
+    win._controls.set_level("simple")
+    s = next(s for s in schema.SETTINGS if s.level == "expert" and s.shown_for(win._controls.setting("shape"))
+             and not s.when and s.kind in ("float", "int"))
+    pal = win.open_palette()
+    pal.query.setText(s.short)
+    row = next(i for i in range(pal.count()) if pal.row_text(i).startswith(f"Setting: {s.short} "))
+    pal.run_row(row)
+    app.processEvents()
+    widget = win._controls._rows[s.key][1]
+    assert win._bar.current() == "prepare" and win._left.currentWidget() is win._controls
+    assert win._controls._shown[s.key] and app.focusWidget() is widget
+
+
+def test_the_palette_ranks_word_starts_first():
+    from gui.command_palette import Command, rank
+    cmds = [Command("Setting: Speed (Kinematics)", lambda: None), Command("File > Export > G-code…", lambda: None),
+            Command("Edit > Reset to Defaults", lambda: None)]
+    assert [c.text for c in rank("exp g", cmds)] == ["File > Export > G-code…"]
+    assert rank("", cmds) == cmds
+    assert rank("zzz", cmds) == []
+
+
+def test_help_lists_every_shortcut(win):
+    from PySide6.QtGui import QKeySequence
+    dlg = win.shortcut_map()
+    rows = dlg.rows()
+    keys = {k for k, _does, _where in rows}
+    for a in _menu_actions(win):
+        k = a.shortcut().toString(QKeySequence.NativeText)
+        if k:
+            assert k in keys, a.text()
+    assert "Ctrl+K" in keys
+    assert any(where == "Board drawing" and k.startswith("R") for k, _d, where in rows)

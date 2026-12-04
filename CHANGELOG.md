@@ -29,6 +29,18 @@ outputs identical are listed under "Internal".
   button, whichever was chosen. Tables no longer keep the Tab key (it
   stuck in the Fibre levels table of Test prints); the arrow keys move
   between cells. Tab now reaches every control of each workspace.
+- Command palette (Ctrl+K, View > Command palette): type part of any menu
+  action or setting and press Enter. A setting opens Prepare with its field
+  in view and focused, showing more settings if it is not listed at the
+  level shown; a menu action that is not available yet says so.
+- Help > Keyboard shortcuts lists every key: the menu shortcuts and the
+  keys of the 3D view, the board drawing, the Layer stack and the rows of
+  choices.
+
+### Fixed (phase 6)
+- Esc in Board never stopped drawing a wire or outline: the window's Esc
+  (stop the slice) took the key. It stops drawing (and leaves the tool or
+  selection) when there is something to stop, and stops a slice otherwise.
 
 ### Changed (phase 5 of docs/PLAN_REMAKE_2026-12.md: Board)
 - One undo for the app: Ctrl+Z / Ctrl+Y take back the last edit, board or

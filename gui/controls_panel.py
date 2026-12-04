@@ -692,6 +692,25 @@ class ControlsPanel(QWidget):
         """simple, advanced or expert: the rows listed (search finds all)."""
         return self._level
 
+    def focus_setting(self, key: str) -> bool:
+        """Bring the setting into view and give its field the focus (the command
+        palette). One above the level shown raises the level; a search that hides
+        it is cleared. False when it does not apply to this part."""
+        if key not in self._rows:
+            return False
+        s = schema.BY_KEY[key]
+        if not self._shown.get(key) and self._search_text:
+            self._search.clear()
+        if not self._shown.get(key) and schema.LEVELS.index(s.level) > schema.LEVELS.index(self._level):
+            self.set_level(s.level)
+        if not self._shown.get(key):
+            return False
+        lbl, widget, sec = self._rows[key]
+        sec.set_open(True)
+        self._scroll.ensureWidgetVisible(widget, 0, 40)
+        widget.setFocus(Qt.ShortcutFocusReason)
+        return True
+
     def set_level(self, level: str) -> None:
         if level not in schema.LEVELS:
             raise ValueError(f"level must be one of {schema.LEVELS}, not {level!r}")

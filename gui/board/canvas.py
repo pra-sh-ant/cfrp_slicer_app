@@ -3,7 +3,7 @@ from __future__ import annotations
 
 import math
 
-from PySide6.QtCore import QPointF, Qt, Signal
+from PySide6.QtCore import QEvent, QPointF, Qt, Signal
 from PySide6.QtGui import (
     QPainter,
     QPen,
@@ -88,6 +88,17 @@ class _Canvas(QGraphicsView):
 
     def mouseDoubleClickEvent(self, ev):
         self.double.emit(*self._mm(ev.position()))
+
+    def wants_escape(self) -> bool:
+        """Something for Esc to stop here (the editor sets this); else Esc
+        is the window's (cancel a slice)."""
+        return False
+
+    def event(self, ev):
+        if ev.type() == QEvent.ShortcutOverride and ev.key() == Qt.Key_Escape and self.wants_escape():
+            ev.accept()                    # the key comes to keyPressEvent, not to the window's shortcut
+            return True
+        return super().event(ev)
 
     def keyPressEvent(self, ev):
         if ev.key() == Qt.Key_Space:

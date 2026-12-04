@@ -294,6 +294,9 @@ class MainWindow(QMainWindow):
             act.setShortcut(QKeySequence(f"Ctrl+{n}"))
             act.setToolTip(tip)
         view_menu.addAction("Library", self.show_library).setShortcut(QKeySequence("Ctrl+L"))
+        act_palette = view_menu.addAction("Command palette…", self.open_palette)
+        act_palette.setShortcut(QKeySequence("Ctrl+K"))
+        act_palette.setToolTip("Find any menu action or setting by typing (Ctrl+K)")
         view_menu.addSeparator()
         theme_menu = view_menu.addMenu("Theme")
         self._theme_group = QActionGroup(self)
@@ -307,6 +310,8 @@ class MainWindow(QMainWindow):
             self._theme_actions[choice] = act
 
         help_menu = mb.addMenu("Help")
+        help_menu.addAction("Keyboard shortcuts…", lambda: self.shortcut_map().exec()).setToolTip(
+            "Every key: the menu shortcuts and the keys of the 3D view, Board and the rows of choices")
         act_about = help_menu.addAction("About CFRP Slicer Pro…")
         act_about.triggered.connect(self._show_about)
 
@@ -1012,6 +1017,39 @@ class MainWindow(QMainWindow):
         sizes[1] = max(200, sizes[1] + sizes[2] - want)
         sizes[2] = want
         split.setSizes(sizes)
+
+    # --- command palette and shortcut map (remake plan task 6.2) ---------------------------
+    def open_palette(self):
+        """The command palette (Ctrl+K): every menu action and every setting."""
+        from .command_palette import CommandPalette
+        if getattr(self, "_palette", None) is None:
+            self._palette = CommandPalette(self._palette_commands, self)
+        self._palette.open_palette()
+        return self._palette
+
+    def _palette_commands(self):
+        from cfrp_app import schema
+
+        from .command_palette import Command, menu_commands
+        settings = [Command(f"Setting: {s.short} ({s.section})", lambda k=s.key: self.go_to_setting(k), tip=s.label)
+                    for s in schema.SETTINGS if s.key in self._controls._rows]
+        return menu_commands(self.menuBar()) + settings
+
+    def go_to_setting(self, key: str) -> bool:
+        """Prepare with the setting in view and focused; says so when it does
+        not apply to this part."""
+        from cfrp_app import schema
+        self.show_workspace("prepare")
+        self._left.setCurrentWidget(self._controls)
+        if self._controls.focus_setting(key):
+            return True
+        self._status_lbl.setText(f"{schema.BY_KEY[key].short} is not used for this part.")
+        return False
+
+    def shortcut_map(self):
+        """Help > Keyboard shortcuts (not shown: the caller execs it)."""
+        from .command_palette import ShortcutMap
+        return ShortcutMap(self.menuBar(), self)
 
     def show_library(self) -> None:
         """Prepare, with the Library open and its search focused (Ctrl+L)."""

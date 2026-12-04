@@ -86,6 +86,8 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         self.scene = QGraphicsScene(self)
         self.canvas = _Canvas(self.scene)
         self.canvas.setAccessibleName("Board drawing")
+        self.canvas.wants_escape = lambda: bool(getattr(self, "_draft", None) or getattr(self, "_sels", None)
+                                                or getattr(self, "_tool", "select") != "select")
         self.canvas.setAccessibleDescription("Click to select, drag to move; R rotates, Delete removes, "
                                              "Enter finishes a wire, Esc cancels; Ctrl+C, Ctrl+V and "
                                              "Ctrl+D copy, paste and duplicate")

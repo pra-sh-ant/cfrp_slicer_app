@@ -1,6 +1,6 @@
 # Plan: rebuild the UI and the app (December 2026)
 
-Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 done 2026-12-04 (5.1 to 5.4); phase 6 started 2026-12-04 (6.1 done; the keyboard-only run Prepare → Slice → Export is a test now, offscreen).
+Status: phase 0 (cleanup) done 2026-12-03; phase 1 done 2026-12-03; phase 2 done 2026-12-03 (checkpoint 2 passed; review with Prashant open); phase 3 tasks done 2026-12-03 (3.1 to 3.5, and controls audit C1 to C9 with C8 in part); its checkpoint still needs the viewer on the lab PC and a keyboard-only run Prepare → Slice → Export; phase 4 done 2026-12-03 (4.1 to 4.3); phase 5 done 2026-12-04 (5.1 to 5.4); phase 6 started 2026-12-04 (6.1 and 6.2 done; the keyboard-only run Prepare → Slice → Export is a test now, offscreen).
 Owner: Prashant. Revised 2026-12-03 with a study of current slicers
 (section 2).
 Inputs: the UI audit of the running app (section 5), the code and file
@@ -435,6 +435,9 @@ Controls audit (2026-12-03): [AUDIT_CONTROLS_2026-12.md](AUDIT_CONTROLS_2026-12.
 6.1 done 2026-12-04. Every control Tab reaches has an accessible name and description, as Qt's accessibility interface reports them (`tests/test_gui_a11y.py` walks the window with Advanced settings, the example board with a wire selected and a slice shown): setting fields are named by their row label, Board's form labels are their fields' buddies, and the views, tables and panels without text are named and described. `gui/a11y.one_tab_stop` makes a row of exclusive choices one Tab stop on the checked one (arrow keys move and choose), and tables leave Tab alone; a test tabs round each workspace and reaches every visible control without getting stuck. Prepare → Slice → Export runs on keys alone (Ctrl+1, F5, Ctrl+E) in a test with the real worker process. Not done: a run with a real screen reader (NVDA / Narrator) on the lab PC; the small parameter dialogs (meander, electrodes, coil) are named by their form labels but have no descriptions.
 
 | 6.2 | Command palette (Ctrl+K) over all actions and settings; shortcut map in Help | Every menu action reachable from the palette | S |
+
+6.2 done 2026-12-04. `gui/command_palette.py`: View > Command palette (Ctrl+K) lists every menu action, read from the menu bar each time it opens, and every setting ("Setting: Speed (Motion)"); words match at word starts first. A setting opens Prepare's Settings with the field in view and focused (`ControlsPanel.focus_setting`, which raises the level shown when needed). Help > Keyboard shortcuts lists the menu shortcuts and the keys without a menu item. Found on the way: Esc in Board never stopped drawing (the window's Esc shortcut took it); the canvas now claims Esc when it has something to stop.
+
 | 6.3 | Settings pane collapse (Ctrl+\\); window state remembered | Viewer fills the window | XS |
 | 6.4 | Packaging moved to `packaging/`; CI builds the Windows exe and runs a smoke slice | The built exe starts and slices a sample | M |
 | 6.5 | Docs: ARCHITECTURE, SPEC and README with screenshots; CHANGELOG 0.2.0 | `tools/check_doc_links.py` passes | S |
