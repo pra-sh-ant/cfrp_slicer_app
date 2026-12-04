@@ -33,6 +33,29 @@ def test_a_failed_smoke_slice_says_why(tmp_path):
     assert "missing.cfrpproj" in out.with_suffix(".log").read_text(encoding="utf-8")
 
 
+def test_the_version_is_one_number_and_about_shows_it(tmp_path, monkeypatch):
+    import tomllib
+
+    from PySide6.QtCore import QSettings
+    from PySide6.QtWidgets import QApplication, QDialog, QLabel
+
+    import cfrp_core
+    root = Path(__file__).resolve().parents[1]
+    version = tomllib.loads((root / "pyproject.toml").read_text(encoding="utf-8"))["project"]["version"]
+    assert cfrp_core.__version__ == version
+    QApplication.instance() or QApplication([])
+    from gui.main_window import MainWindow
+    win = MainWindow(settings=QSettings(str(tmp_path / "s.ini"), QSettings.IniFormat))
+    shown = []
+    monkeypatch.setattr(QDialog, "exec", lambda dlg: shown.extend(lbl.text() for lbl in dlg.findChildren(QLabel)))
+    try:
+        win._show_about()
+    finally:
+        win._timer.stop()
+        win._runner.close()
+    assert f"Version {version}" in shown
+
+
 def test_gui_app_takes_the_smoke_slice_argument(tmp_path):
     import subprocess
     import sys

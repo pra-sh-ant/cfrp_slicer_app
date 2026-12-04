@@ -1,10 +1,12 @@
 # Architecture
 
-Status: **Phase 45 + wind turbine parts** (layers package, per-layer plan with
-solid skins, layer recipe, strict bend radius, UV dose cap, blade / hub / kit,
-holds and pauses; the PySide6 desktop app is the only front end; see
-CHANGELOG.md for the history and `docs/archive/AUDIT_SETTINGS_2026-11.md` for the
-settings panel layout).
+Status: **0.2.0** (slicing core at Phase 45 + wind turbine parts: layers
+package, per-layer plan with solid skins, layer recipe, strict bend radius,
+UV dose cap, blade / hub / kit, holds and pauses; the PySide6 desktop app,
+rebuilt in phases 0 to 6 of `docs/PLAN_REMAKE_2026-12.md`, is the only front
+end, over the Qt-free application layer `src/cfrp_app/`; see CHANGELOG.md for
+the history and `docs/archive/AUDIT_SETTINGS_2026-11.md` for the settings
+panel layout).
 
 ## 1. Layout
 
@@ -63,14 +65,45 @@ src/cfrp_core/            UI-free slicing library (no Qt or other UI imports)
   diw/                    DIW structural electronics: design (BoardDesign, footprints,
                           sensors), config (DiwConfig), slicer, validation (DRC), gcode
   board.py                slice_structural_board: fibre laminate + DIW on top
-gui/                      PySide6 app: controls_panel (greyed settings), results_panel
-                          (issues, dashboard, G-code), viewer_gl + toolpath_mesh +
-                          range_slider (shaded tube viewer), board/ (structural PCB editor),
-                          specimens_dialog (Test Specimens tab: SpecimenForm + BedPreview;
-                          the same form as a dialog), library_panel (Library tab),
-                          fibre_stack + build_stack (Layer Stack: height ranges; the build's
-                          print mode and stages), design/ (theme tokens, style sheet, theme
-                          manager, SVG icons in the theme's colours)
+src/cfrp_app/             application layer, no Qt (the GUI is a view of it)
+  schema.py               every fibre setting as data: key, label, section, kind, range,
+                          default, level (Simple / Advanced / Expert), help
+  project.py, history.py  the project document (settings, board, fibre / ink stage stack)
+                          with undo and redo as commands
+  jobs.py                 the slicing service: a warm spawn worker process, progress
+                          messages, cancel by killing the worker, errors as data
+  presets.py              read-only built-in presets (preset_data/) + user copies
+  layer_stack.py          height ranges as groups (the Layer Stack editor)
+  text_tables.py          Hold Points / PA Table / hole lists as table rows
+  outline_link.py         one part outline, one source: the board's edge and holes are
+                          the part's outline, whichever side the user edited
+gui/                      PySide6 app (started by gui_app.py; --smoke-slice for CI)
+  main_window.py          the window: workspace bar (shell/), menus, undo, side panels
+                          (Ctrl+\), remembered splits, Auto-slice, export
+  shell/workspace_bar.py  Prepare / Preview / Board / Test prints, one row of choices
+  controls_panel.py       Settings: sections from cfrp_app.schema, levels, search,
+                          greyed settings with the reason; preset_picker, profiles_ui
+  viewer_gl.py            3D view (pyqtgraph GL + shader; toolpath_mesh, range_slider)
+  results_panel.py        Preview's side: Summary, Fibre per layer (fibre_chart), G-code,
+                          the issue list with fixes
+  fibre_stack.py,         Layer stack beside the 3D view: height ranges; the build's
+  build_stack.py          print mode and stages
+  board/                  structural PCB editor (canvas, inspector, palette, commands)
+  library_panel.py        Library tab: specimens, coupons, samples, the user's parts
+  print_tests_page.py     Test prints: specimens_dialog (SpecimenForm + BedPreview) and
+                          calibrate_page
+  slice_runner.py         the window's side of cfrp_app.jobs (QTimer polling);
+                          slice_task.py is what the worker runs
+  a11y.py, announce.py    keyboard (one Tab stop per row of choices), screen-reader
+                          announcements
+  command_palette.py      Ctrl+K: every menu action and setting; Help > Keyboard shortcuts
+  smoke.py                --smoke-slice OUT [PROJECT]: slice without a window (CI, exe)
+  design/                 theme tokens, style sheet, theme manager, SVG icons in the
+                          theme's colours (the only place with colour literals)
+tools/                    audits (CI), doc link check, ui_snapshots (offscreen, every
+                          workspace), readme_screenshots (docs/images/, 3D drawn)
+packaging/                PyInstaller spec + build_exe.py (--smoke: CI builds the exe and
+                          slices the sample with it)
 tests/                    pytest + hypothesis; tests/golden = characterization data
 ```
 
@@ -127,9 +160,12 @@ slice_part(config, machine)
  └─ validation.validate_trajectory -> machine.check_bounds, geometry.dedupe_path
 ```
 
-GUI: `gui.controls_panel.get_params` -> flat dict -> `from_legacy_dict` ->
-`slice_part` (worker thread) -> `gui.results_panel` (issues with
-`hints.fix_hint`, dashboard, viewer).
+GUI: `gui.controls_panel.get_params` -> flat dict -> `gui.slice_runner` ->
+`cfrp_app.jobs` (worker process: `gui.slice_task` -> `from_legacy_dict` ->
+`slice_part`, or `slice_structural_board`) -> `SliceResult` back as data ->
+`gui.results_panel` (issues with `hints.fix_hint`, Summary, Fibre per layer,
+G-code) and `gui.viewer_gl`. A setting change while a slice runs cancels it
+(the worker is killed and restarted warm).
 
 ## 4. Behaviour-preservation notes (Phase 1)
 

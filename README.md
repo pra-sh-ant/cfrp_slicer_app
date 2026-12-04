@@ -5,6 +5,8 @@ ink writing (DIW) of insulation and conductive ink for structural electronics.
 Every fibre part is one unbroken stroke that never bends tighter than the tow's
 minimum bend radius.
 
+![Preview: the sample structural panel sliced, fibre and ink in the 3D view](docs/images/preview.png)
+
 ## Run
 
 Double-click `run.bat`. The first run creates `.venv` (Python 3.12, with `uv`
@@ -13,6 +15,25 @@ if installed, otherwise `py -3.12`) and installs `requirements.txt`. After that:
 ```
 .venv\Scripts\python.exe gui_app.py
 ```
+
+## Use
+
+Four workspaces, in the bar at the top:
+
+| Workspace | What |
+|---|---|
+| Prepare (Ctrl+1) | The part's settings (Simple, Advanced or Expert) or a part from the Library, beside the 3D view; the Layer stack on the right |
+| Preview (Ctrl+2) | The slice in 3D, with the Summary, fibre per layer, the G-code and every issue with its fix |
+| Board (Ctrl+3) | The structural circuit: board, holes, parts, wires, checks |
+| Test prints (Ctrl+4) | Test specimens to a standard, and calibration coupons |
+
+F5 slices (Auto-slice does it after every change), Esc cancels, Ctrl+E
+exports the G-code. Ctrl+K finds any menu action or setting by name;
+Ctrl+\ hides the side panels; Help > Keyboard shortcuts lists the rest.
+
+| Prepare | Board | Test prints |
+|---|---|---|
+| ![Prepare](docs/images/prepare.png) | ![Board](docs/images/board.png) | ![Test prints](docs/images/test_prints.png) |
 
 ## Develop
 
@@ -37,6 +58,9 @@ uv pip install --python .venv\Scripts\python.exe -r packaging\requirements-build
 (`CFRP_Slicer_Pro.exe --smoke-slice OUT.gcode PROJECT`, no window) and fails
 unless it writes G-code; CI does the same and keeps the bundle as a build
 artifact. Add `--onefile` for a single file.
+
+The screenshots above come from `tools\readme_screenshots.py` (on a desktop
+with OpenGL; it writes `docs\images\`).
 
 ## Layout
 

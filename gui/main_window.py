@@ -1147,6 +1147,8 @@ class MainWindow(QMainWindow):
 
         import PySide6
         from PySide6.QtWidgets import QDialog, QDialogButtonBox, QVBoxLayout
+
+        import cfrp_core
         dlg = QDialog(self)
         dlg.setWindowTitle("About CFRP Slicer Pro")
         dlg.setMinimumWidth(380)
@@ -1155,6 +1157,7 @@ class MainWindow(QMainWindow):
         lines = [
             "<b>CFRP Slicer Pro</b>",
             "Continuous Fiber Reinforced Polymer multi-layer slicer",
+            f"Version {cfrp_core.__version__}",
             "",
             f"Python {sys.version.split()[0]}",
             f"PySide6 {PySide6.__version__}",

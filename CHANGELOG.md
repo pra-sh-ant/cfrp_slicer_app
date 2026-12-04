@@ -5,6 +5,19 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+## [0.2.0] - 2026-12-04
+
+The rebuilt desktop app (docs/PLAN_REMAKE_2026-12.md, phases 0 to 6): four
+workspaces (Prepare, Preview, Board, Test prints) over a Qt-free application
+layer (`src/cfrp_app/`: every setting as data, the project with undo,
+presets, the slicing service in a worker process that a change cancels), a
+design system with dark and light themes, the Library and test specimens,
+the Board rebuilt, keyboard-only use and a screen-reader name on every
+control (not yet tried with a real screen reader), a command palette,
+and a Windows exe that CI builds and smoke-tests. The rebuild left the
+golden G-code unchanged. The first numbered release in this file: it holds
+everything listed below (the version was 0.1.0 before, never tagged).
+
 ### Fixed
 - Fill Centre could stop the slice with a GEOS "unable to assign free hole
   to a shell" error (found on a heptagon, gap 1.07 mm, bend radius 2 mm):
@@ -51,6 +64,13 @@ outputs identical are listed under "Internal".
   without showing the window, write the G-code, exit 0, or write OUT.log
   with the reason. CI builds the exe after the tests, smoke-slices the
   sample with it and keeps the bundle as a build artifact.
+- Docs for 0.2.0: README with screenshots (`docs/images/`, made by
+  `tools/readme_screenshots.py` on a desktop, so the 3D view is drawn) and
+  a "Use" section with the workspaces and keys; ARCHITECTURE lists
+  `src/cfrp_app/`, every `gui/` module, `tools/` and `packaging/`, and the
+  slice through the worker process; SPEC section 14 describes the app.
+  Help > About shows the version (0.2.0, the same number as `pyproject.toml`
+  and `cfrp_core.__version__`).
 
 ### Fixed (phase 6)
 - Esc in Board never stopped drawing a wire or outline: the window's Esc

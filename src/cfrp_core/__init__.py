@@ -10,7 +10,7 @@ from .legacy import from_legacy_dict
 from .machine import DEFAULT_MACHINE, MachineProfile, load_machine_profile
 from .pipeline import SliceResult, slice_part
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "DEFAULT_MACHINE", "ConfigError", "MachineProfile", "ProcessConfig", "ResolvedConfig",

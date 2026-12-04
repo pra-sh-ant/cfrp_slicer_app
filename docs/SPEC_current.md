@@ -28,7 +28,8 @@ Settings panel ─► sys_config ─► resolve_process_constraints (check + adj
                                           ▼
                  SliceResult → dashboard / 3D viewer / G-code tab
 ```
-Auto-slice is on by default, so every setting change re-slices (in a worker thread).
+Auto-slice is on by default, so every setting change re-slices, in a worker process
+(`cfrp_app.jobs`); a change while a slice runs cancels that slice.
 
 ## 3. Material and extrusion constant (sidebar)
 ```
@@ -166,7 +167,21 @@ Cleaning pauses (`holds.place_clean_pauses`), any part: with Pause by Distance, 
 Fail > Warning > Pass.
 
 ## 14. UI
-PySide6 desktop app (`gui/`): settings panel with greyed-out settings, 3D viewer, dashboard, issue list, G-code tab, and the structural PCB editor. See `ARCHITECTURE.md` §1.
+PySide6 desktop app (`gui/`, over the Qt-free `src/cfrp_app/`); `ARCHITECTURE.md` §1 lists the modules.
+- Four workspaces in one bar (Ctrl+1 to Ctrl+4): **Prepare** (Settings and Library beside the 3D view,
+  the Layer stack), **Preview** (the 3D view after a slice; Summary, Fibre per layer, G-code; the issue
+  list with a fix for each), **Board** (the structural PCB editor), **Test prints** (specimens, calibration).
+- Settings come from `cfrp_app.schema`: three levels (Simple / Advanced / Expert), search, a setting that
+  does not apply is greyed with the reason. Presets for Part, Fibre & resin and Machine; a changed value
+  shows a reset arrow.
+- The project document has undo and redo (Ctrl+Z / Ctrl+Y) across settings and the board.
+- Slice: F5 (or Auto-slice); Esc cancels; a result that no longer matches the settings is marked stale.
+  Export: Ctrl+E.
+- Keyboard: every control has an accessible name and description; a row of choices is one Tab stop
+  (arrows move); Ctrl+K opens the command palette (every menu action and every setting); Ctrl+\ hides the
+  side panels; Help > Keyboard shortcuts lists the rest. The window remembers its panels and splits.
+- Dark and light themes from `gui/design` tokens.
+- `gui_app.py --smoke-slice OUT [PROJECT]` slices without a window (CI runs it on the built exe).
 
 ## 15. Modelling assumptions
 - Pump floor unmeasured (defaults to `v_min`).
