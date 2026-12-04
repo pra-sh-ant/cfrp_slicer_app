@@ -28,7 +28,7 @@ Request (2026-10-20), in short:
 | 43 | Bend radius everywhere | done (see CHANGELOG) |
 | 44 | Mixed patterns in one layer, wrapped holes, cavity check | done: cavity check (corner gaps named), Fill Pockets, layer recipe (edge rings, hole wraps, bolt and drill-after holes; opt-in), property test, every bolt hole wrapped (zigzag cores), Auto weighing the recipe, holes marked on the canvas. Not done: lines into leftover slivers (see Phase 44 below, restated) |
 | 45 | STL: mixed patterns per slice | done: recipe per slice and island, bores wrapped, height ranges and load direction, overhangs, UV dose cap, material limits, property test. Not met: run time with Edge Rings (see CHANGELOG, Phase 45 against its plan) |
-| 46 | Three workspaces | planned |
+| 46 | Three workspaces | mostly done another way by the UI rebuild (0.2.0, [PLAN_REMAKE_2026-12.md](PLAN_REMAKE_2026-12.md)): workspaces by task, the process chosen by Board's print mode. Open: ink greying rules in the core, a machine per print mode, Ink settings in sections; Machine & Tools and Materials move to Phase 47 (see Phase 46 below) |
 | 47 | A tool and a cure per material, coordinated | planned |
 | 48 | Accuracy and reliability | planned |
 | 49 | Sensor-ready output | planned |
@@ -265,6 +265,33 @@ coverage per slice. New test meshes for thin walls, bores and overhangs pass,
 as does a property test on random extruded shapes with holes.
 
 ### Phase 46: Three workspaces
+
+> **Reconciled 2026-12-04 with the UI rebuild (0.2.0).** The rebuild split the
+> window by task instead of by process: Prepare, Preview, Board and Test prints
+> (Ctrl+1 to Ctrl+4). The three processes are Board's print modes (Fibre only,
+> Electronics only, Structural, Embedded), so D4 below was answered differently.
+>
+> Done by the rebuild:
+> - one 3D view, in Preview, for fibre, ink or the whole build, with a filter
+>   by process and stage; slicing never jumps to another tab;
+> - one layout and toolbar in every workspace;
+> - projects keep their print mode, and older ones open in it;
+> - ink settings greyed by print mode with the reason (surface height only for
+>   Electronics only, "after fibre layer N" only for Embedded, the carbon board
+>   set by the mode);
+> - ink heads (tool command, offsets, valve and UV commands) edited at the end
+>   of Ink settings (task 7.2);
+> - the ink process is a preset like the others (task 7.1).
+>
+> Still open from this phase:
+> - the ink greying rules live in `gui/board/inspector.py` (`_diw_states`),
+>   not in `cfrp_core/capabilities.py`;
+> - no machine profile per print mode: the Machine preset is chosen once;
+> - Ink settings are one list, not sections (Materials, Layers, Spacing &
+>   checks, Flow start/stop, Curing).
+>
+> The Machine & Tools window and the Materials library go with Phase 47, which
+> defines the tools and cure devices they hold.
 
 **Goal.** Three separate workspaces with the same layout. Each shows only its own
 settings. Settings that do nothing are greyed out and disabled, with the reason.

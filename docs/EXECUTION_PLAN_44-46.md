@@ -65,6 +65,11 @@ each later milestone is checked against it.
 
 ## Step C: Phase 46, three workspaces (about 5 milestones)
 
+> **Overtaken (2026-12-04).** The UI rebuild (0.2.0, [PLAN_REMAKE_2026-12.md](PLAN_REMAKE_2026-12.md))
+> built the workspaces by task, with the process as Board's print mode, so this step is not
+> built as written. What is still open from it (C1's ink rules in the core, C2's machine per
+> printer) is listed under Phase 46 in [UPGRADE_PLAN_43-49.md](UPGRADE_PLAN_43-49.md).
+
 GUI-heavy, so the rule is that **logic goes to `cfrp_core` first, the GUI
 second**. Each GUI milestone is backed by core tests that run without Qt.
 
