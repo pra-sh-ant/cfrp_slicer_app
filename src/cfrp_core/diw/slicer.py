@@ -533,9 +533,11 @@ def slice_diw(design: BoardDesign, cfg: DiwConfig, z_base=0.0, offset=(0.0, 0.0)
     validation = drc(design, cfg)
     cut = regions.pop("clipped_mm", 0.0) / max(regions.pop("ink_layers", 0), 1)
     if cut > 0.05:
+        kept = [(m, f) for m, f in zip(validation["messages"], validation["features"], strict=True)
+                if not m.startswith("DRC passed")]
         validation = dict(validation, messages=[f"{cut:.1f} mm of conductive ink was left out: it lies off the "
                                                 f"board or over a hole. Move those wires or pads inward."]
-                          + [m for m in validation["messages"] if not m.startswith("DRC passed")],
+                          + [m for m, _ in kept], features=["conductor"] + [f for _, f in kept],
                           status="Fail" if validation["status"] == "Fail" else "Warning")
     return DiwResult(traj, layers, compile_diw_gcode(traj, cfg, design.name), validation,
                      diw_stats(traj, cfg), regions)

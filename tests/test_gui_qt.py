@@ -1489,6 +1489,28 @@ def test_preview_of_a_build_lists_fibre_and_ink_issues_and_shows_each(win):
     assert viewer.range.values() == (1, 1)
 
 
+def test_an_insulation_issue_opens_its_own_layer(win):
+    """Remake plan task 7.3: an ink issue about the insulation shows the first insulation
+    layer, not the first wires layer; a wires issue still shows the wires."""
+    from cfrp_core import from_legacy_dict
+    from cfrp_core.board import slice_structural_board
+    from cfrp_core.diw import DiwConfig, example_board
+    d = example_board()
+    params = dict(shape="Custom Outline", custom_outline=list(d.outline), layers=2)
+    build = slice_structural_board(d, from_legacy_dict(params, layup=[0.0, 90.0]),
+                                   DiwConfig(dielectric_margin_mm=0.3), win._machine, mode="structural")
+    win._on_finished(build)
+    banner = win._results.banner
+    issues = banner.issues()
+    edge = next(k for k, i in enumerate(issues) if "inside the insulation" in i.text)
+    assert issues[edge].process == "Ink" and edge in banner.show_on_part_rows()
+    first = {f: min(p["layer"] for p in build.diw.trajectory if p["extruding"] and p["feature"] == f)
+             for f in ("dielectric", "conductor")}
+    assert first["dielectric"] < first["conductor"]
+    banner.show_issue(edge)
+    assert win._results.viewer.range.values() == (first["dielectric"],) * 2
+
+
 def test_preview_filters_a_build_by_process_and_stage(win):
     """Remake plan task 5.3c: Whole build / Fibre only / Ink only / one stage."""
     build = _build_with_a_short_and_a_tight_bend(win._machine)

@@ -466,6 +466,10 @@ started 2026-12-04 after 0.2.0.
 
 7.2 done 2026-12-04. `gui/board/heads.py`: `InkHeadsEditor` at the end of Ink settings. "Several ink heads" off: `heads()` is empty and the one-head fields apply; on: Head 1 is `DiwConfig.own_head` (the one-head fields) printing every ink. Instead of an ink check box per head, each ink has one "from" choice, so `DiwConfig`'s one-head-per-ink rule always holds while editing; Remove gives the head's inks to the first head; Add makes "Head n" with no inks. The one-head fields stay greyed while heads exist, the reason now pointing to the editor. Ink settings stay inside their panel with two heads (338 of 344 px at 1280 x 800). `apply_ink_preset` now goes through `load_diw_config` (it set a dozen fields by hand), which keeps `gui/board/inspector.py` under the package's 500-line rule.
 
+7.3 done 2026-12-04. `cfrp_core.diw.validation.drc` returns `"features"` beside `"messages"` (same length): the ink each message concerns. The insulation-edge warning and "no dielectric layer" are `dielectric`, a level-2 wire over a pad is `crossover`, the pass line and "nothing to print in ink" are `None`, and every other check is about the wires (`conductor`); `slice_diw` keeps the list in step when it puts "ink was left out" (`conductor`) first. The window sends each ink issue to the first layer of its ink, else to the first wires layer as before (also when a result has no `"features"`). The DRC has no check about the cover today, so no issue is `encapsulation` yet; one added later only needs the tag. The golden G-code is unchanged (the DRC's messages and status are the same).
+
+Phase 7 done.
+
 ## 9. Order and effort
 
 ```

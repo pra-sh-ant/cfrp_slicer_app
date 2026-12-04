@@ -230,3 +230,5 @@ def test_ink_never_leaves_the_board_and_always_sits_on_insulation():
     ink = [Point(p["x"], p["y"]) for p in r.trajectory if p["extruding"] and p["feature"] == "conductor"]
     assert ink and all(board.contains(q) and not hole.contains(q) and diel.contains(q) for q in ink)
     assert any("was left out" in m for m in r.validation["messages"])
+    v = r.validation                                   # task 7.3: it concerns the wires
+    assert [f for m, f in zip(v["messages"], v["features"], strict=True) if "was left out" in m] == ["conductor"]

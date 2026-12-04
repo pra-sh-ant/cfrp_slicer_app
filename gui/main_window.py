@@ -681,14 +681,21 @@ class MainWindow(QMainWindow):
         statuses = [fibre.validation["status"]] + ([diw.validation["status"]] if diw else [])
         status = max(statuses, key=rank.get)
         # One issue list for the build (remake plan task 5.3c): each message with its process
-        # and the layer "Show on part" goes to (ink: the first wires layer; None: the layer it names).
+        # and the layer "Show on part" goes to (ink: the first layer of the ink it concerns,
+        # task 7.3, else the first wires layer; None: the layer it names).
         from .results_panel import layers_in
         rows = [(m, "Fibre", None) for m in fibre.validation["messages"] if not m.startswith("✅")]
         if diw is not None:
-            inked = [p["layer"] for p in diw.trajectory if p["extruding"]]
-            wires = [p["layer"] for p in diw.trajectory if p["extruding"] and p["feature"] == "conductor"]
-            at = min(wires or inked) if (wires or inked) else None
-            rows += [(m, "Ink", at) for m in diw.validation["messages"] if not m.startswith("DRC passed")]
+            first: dict = {}
+            for p in diw.trajectory:
+                if p["extruding"]:
+                    first[p["feature"]] = min(first.get(p["feature"], p["layer"]), p["layer"])
+            inked = min(first.values(), default=None)
+            wires = first.get("conductor", inked)
+            msgs = diw.validation["messages"]
+            features = diw.validation.get("features") or [None] * len(msgs)
+            rows += [(m, "Ink", first.get(f, wires)) for m, f in zip(msgs, features, strict=True)
+                     if not m.startswith("DRC passed")]
         upper = getattr(board, "fibre_upper", None)
         if upper is not None:
             base = min((p["layer"] for p in upper.trajectory), default=1) - 1    # its layers in the build

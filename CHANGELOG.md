@@ -23,6 +23,13 @@ outputs identical are listed under "Internal".
   setup the G-code writer would refuse cannot be made; a removed head's
   inks go to the first head. Before, a project's heads could only be kept,
   not changed.
+- An ink issue's "Show on part" opens the first layer of the ink it is
+  about: "ink is less than … inside the insulation" and "no dielectric
+  layer" open the first insulation layer, a wire crossing a pad opens the
+  first bridge layer. Before, every ink issue opened the first wires layer.
+  The ink checks now return, beside each message, the ink it concerns
+  (`"features"` in the DRC result: conductor, dielectric, crossover or
+  none).
 
 ### Fixed (phase 7)
 - Board's Ink settings were wider than their panel at any window size, so

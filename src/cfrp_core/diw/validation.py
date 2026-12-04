@@ -67,9 +67,13 @@ def _printed(e, trace, bead):
 
 
 def drc(design: BoardDesign, cfg: DiwConfig) -> dict:
-    """{"status": Pass|Warning|Fail, "messages": [...], "notes": [...],
-    "nets": [...], "traces": [...]}"""
+    """{"status": Pass|Warning|Fail, "messages": [...], "features": [...], "notes": [...],
+    "nets": [...], "traces": [...]}
+
+    "features" runs beside "messages": the ink each one concerns ("conductor",
+    "dielectric", "crossover"), or None when it is about no one ink."""
     errors, warnings, notes = [], [], []
+    about = {}                                     # message -> its ink, when not the wires
     elems = conductors(design)
     board = Polygon(design.outline).buffer(0)
     if not board.is_valid or board.is_empty:
@@ -114,6 +118,7 @@ def drc(design: BoardDesign, cfg: DiwConfig) -> dict:
         if c["under"] in pad_names:
             errors.append(f"{c['wire']} crosses pad {c['under']} of another net: the bridge would cover the "
                           f"pad, which must stay bare for its part. Route the wire round the pad.")
+            about[errors[-1]] = "crossover"
     bridges = unary_union([c["geom"] for c in cross]) if cross else Polygon()
     if cross:
         notes.append(f"{len(cross)} crossover(s): a level-2 wire crosses another net over a printed insulating "
@@ -152,6 +157,7 @@ def drc(design: BoardDesign, cfg: DiwConfig) -> dict:
     if elems and cfg.substrate_conductive and not has_insulation(cfg):
         errors.append("Carbon fibre is conductive: with no dielectric layer every trace shorts through the "
                       "laminate. Turn the dielectric on (or print on a glass/aramid laminate).")
+        about[errors[-1]] = "dielectric"
     elif elems and cfg.substrate_conductive and cfg.min_insulation_overlap_mm > 0:
         from .slicer import dielectric_region
         need = dielectric_region(design, cfg).buffer(-cfg.min_insulation_overlap_mm, join_style=1)
@@ -160,8 +166,10 @@ def drc(design: BoardDesign, cfg: DiwConfig) -> dict:
             warnings.append(f"Ink is less than {cfg.min_insulation_overlap_mm:g} mm inside the insulation near "
                             f"{_where(bare)}: ink that spreads past its edge touches the carbon fibre and shorts "
                             f"through it. Raise Dielectric Margin, or move the wire away from the edge / hole.")
+            about[warnings[-1]] = "dielectric"
     if not elems:
         warnings.append("The design has no traces, pads or conductor zones: nothing to print in ink.")
+        about[warnings[-1]] = None
 
     # parts: a two-pad part with both pads on one net is shorted out
     parts = {}
@@ -190,8 +198,10 @@ def drc(design: BoardDesign, cfg: DiwConfig) -> dict:
         traces.append(row)
     status = "Fail" if errors else ("Warning" if warnings else "Pass")
     msgs = errors + warnings
+    features = [about.get(m, "conductor") for m in msgs]
     if not msgs:
-        msgs = ["DRC passed: widths, clearances, edges and holes are fine."]
+        msgs, features = ["DRC passed: widths, clearances, edges and holes are fine."], [None]
     for n in nets:
         n.pop("geom")
-    return {"status": status, "messages": msgs, "notes": notes, "nets": nets, "traces": traces}
+    return {"status": status, "messages": msgs, "features": features, "notes": notes, "nets": nets,
+            "traces": traces}

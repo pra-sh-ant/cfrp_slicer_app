@@ -95,6 +95,26 @@ def test_ink_near_the_insulation_edge_is_reported():
     assert any("less than 0.5 mm inside the insulation" in m for m in drc(example_board(), thin)["messages"])
 
 
+def test_each_drc_message_names_the_ink_it_concerns():
+    """Remake plan task 7.3: "features" runs beside "messages", so the app can show an issue
+    on its own ink's layers (None: no one ink, e.g. the pass line)."""
+    ok = drc(example_board(), DiwConfig())
+    assert ok["features"] == [None] and len(ok["messages"]) == 1
+    thin = drc(example_board(), DiwConfig(dielectric_margin_mm=0.3))
+    assert len(thin["features"]) == len(thin["messages"])
+    where = dict(zip(thin["messages"], thin["features"], strict=True))
+    assert [f for m, f in where.items() if "inside the insulation" in m] == ["dielectric"]
+    d = _crossing_board()
+    d = d.model_copy(update=dict(pads=d.pads + (Pad(x=30, y=27, net="C", w_mm=2, h_mm=2, name="P9"),)))
+    res = drc(d, DiwConfig())
+    where = dict(zip(res["messages"], res["features"], strict=True))
+    assert [f for m, f in where.items() if "crosses pad P9" in m] == ["crossover"]
+    flat = _crossing_board()
+    flat = flat.model_copy(update=dict(traces=tuple(t.model_copy(update=dict(level=1)) for t in flat.traces)))
+    res = drc(flat, DiwConfig())
+    assert [f for m, f in zip(res["messages"], res["features"], strict=True) if m.startswith("Short")] == ["conductor"]
+
+
 def test_current_capacity_of_each_wire():
     cfg = DiwConfig()
     d = example_board()
