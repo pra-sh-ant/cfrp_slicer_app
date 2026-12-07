@@ -273,6 +273,21 @@ def test_ink_settings_fit_their_panel_without_clipping(win, app):
     assert ed.diw_box.widget().minimumSizeHint().width() <= ed.diw_box.viewport().width()
 
 
+@pytest.mark.parametrize("advanced", [False, True])
+def test_board_tools_fit_their_panel_without_clipping(win, app, advanced):
+    # UX audit 2026-12-07 (task 8.1): 308 px of steps and tools in a 286 px view cut every field's right edge
+    win.resize(1280, 800)
+    win.show()
+    win.show_workspace("board")
+    ed = win._editor
+    ed.set_advanced(advanced)
+    for _ in range(10):
+        app.processEvents()
+    view = ed.left.parentWidget().parentWidget()
+    assert ed.left.currentWidget().minimumSizeHint().width() <= view.viewport().width()
+    assert ed.left.width() <= view.viewport().width()
+
+
 # --- C8: the bar's Slice slices the board; carbon follows the print mode -----------------
 def test_bar_slice_slices_the_board(win, monkeypatch):
     called = []

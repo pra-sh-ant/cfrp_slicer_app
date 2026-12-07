@@ -5,14 +5,14 @@ HELP = {
     # --- part ---------------------------------------------------------------
     "shape": "What you are printing: a flat plate (rectangle, triangle, hexagon, circle), a hollow "
              "shell that grows upward (cylinder, tube, sphere, dome…, or a wind turbine blade standing "
-             "on its root), the overhang test, a 3D model from a file (STL), or a board you drew in the "
-             "PCB editor (Custom Outline).",
+             "on its root), the overhang test, a 3D model from a file (STL), or a board you drew in "
+             "Board (Custom Outline).",
     "width": "How wide the flat part is (left to right). For a hexagon or circle this is the diameter.",
     "height": "How deep the flat part is (front to back on the bed). This is NOT the thickness; "
               "thickness comes from Total Layers x Layer Height.",
     "include_boundary": "Adds one extra loop of fibre right along the outer edge of every layer. "
                         "Gives a clean, strong edge; costs a little fibre.",
-    "custom_outline": "The board shape (and its holes) you drew in the Structural PCB editor. "
+    "custom_outline": "The board shape (and its holes) you drew in Board. "
                       "Click Edit… to change it.",
     "stl_path": "The 3D model to print. It is cut into flat slices, one per layer, and each slice is "
                 "filled with fibre.",
@@ -110,7 +110,7 @@ HELP = {
     "hole_rings": "How many fibre laps a wrapped hole gets on each of its two layers (the first lap one "
                   "Track Gap from the hole's edge; a hole too small for the bend radius gets its first lap at "
                   "the bend radius from its centre).",
-    "bolt_holes": "Hole numbers (1 = the first hole drawn in the PCB editor) that carry a bolt or a load: "
+    "bolt_holes": "Hole numbers (1 = the first hole drawn in Board) that carry a bolt or a load: "
                   "Wrap Holes wraps these first, and only these. Empty = every hole in turn.",
     "drill_holes": "Custom Outline: hole numbers (1 = the first hole drawn) that are printed over and "
                    "drilled after curing, for small holes the fibre cannot bend round. Drilling cuts the "

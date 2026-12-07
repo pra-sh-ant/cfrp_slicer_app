@@ -366,6 +366,8 @@ def test_every_setting_has_plain_help(panel):
     for key in panel.setting_keys():
         assert len(HELP.get(key, "")) > 20, key
     assert all(len(v) > 20 for v in DIW_HELP.values())
+    # the workspace is called Board (UX audit 2026-12-07, task 8.1)
+    assert not [k for k, v in {**HELP, **DIW_HELP}.items() if "PCB editor" in v]
 
 
 def test_easy_mode_drop_rotate_move_and_wire(editor):

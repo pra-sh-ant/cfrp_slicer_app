@@ -170,6 +170,8 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         self.left = QStackedWidget()
         self.left.addWidget(self._build_easy())
         self.left.addWidget(self._build_advanced())
+        for i in range(self.left.count()):          # the scroll area frames them: no second margin (task 8.1)
+            self.left.widget(i).layout().setContentsMargins(0, 0, 2, 0)
         left_scroll = QScrollArea()
         left_scroll.setWidgetResizable(True)
         left_scroll.setHorizontalScrollBarPolicy(Qt.ScrollBarAlwaysOff)
@@ -359,14 +361,15 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         v.addWidget(box)
 
         box, lay = _step("", "Selection")
-        row = QHBoxLayout()
-        for label, cb, tip in (("Rotate 90°", lambda: self.rotate_selected(90), "Rotate 90° (R; Shift+R back)"),
-                               ("Duplicate", self.duplicate_selected, "Copy and paste the selection (Ctrl+D)"),
-                               ("Delete", self.delete_selected, "Remove (Delete)")):
+        row = QGridLayout()                          # two columns, like Sensors: three in a row did not fit
+        for k, (label, cb, tip) in enumerate((
+                ("Rotate 90°", lambda: self.rotate_selected(90), "Rotate 90° (R; Shift+R back)"),
+                ("Duplicate", self.duplicate_selected, "Copy and paste the selection (Ctrl+D)"),
+                ("Delete", self.delete_selected, "Remove (Delete)"))):
             b = QPushButton(label)
             b.setToolTip(tip)
             b.clicked.connect(cb)
-            row.addWidget(b)
+            row.addWidget(b, k // 2, k % 2)
         lay.addLayout(row)
         tip = QLabel("Shift+click adds to the selection · drag on empty board to select an area · "
                      "select a wire or the board edge to drag its corners · right-click for Copy and Paste")
@@ -380,6 +383,8 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
         for label, key in MODES:
             self.adv_mode_cb.addItem(label, key)
         self.adv_mode_cb.setToolTip(DIW_HELP["print_mode"])
+        self.adv_mode_cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
+        self.adv_mode_cb.setMinimumContentsLength(16)   # long mode names elide: the panel has no side scroll
         lay.addWidget(self.adv_mode_cb)
         lay.addWidget(_slice_hint())
         v.addWidget(box)
@@ -389,6 +394,11 @@ class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardF
     def set_advanced(self, on: bool):
         self.advanced = bool(on)
         self.left.setCurrentIndex(1 if on else 0)
+        for i in range(self.left.count()):              # the stack sizes to the page shown, not the widest
+            page = self.left.widget(i)
+            pol = QSizePolicy.Preferred if i == self.left.currentIndex() else QSizePolicy.Ignored
+            page.setSizePolicy(pol, pol)
+        self.left.updateGeometry()
         self.side_tabs.setTabVisible(1, on)          # Ink settings: advanced only
         # (the tab shows / hides its page: forcing the page visible drew it
         # over whichever tab was open)

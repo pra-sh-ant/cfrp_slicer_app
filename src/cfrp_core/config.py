@@ -666,8 +666,8 @@ class ProcessConfig(_Frozen):
         if g.shape == "Custom Outline":
             from shapely.geometry import Polygon
             if len(g.custom_outline) < 3:
-                raise ValueError("Custom Outline needs an outline of at least 3 points (draw one in the "
-                                 "Structural PCB editor).")
+                raise ValueError("Custom Outline needs an outline of at least 3 points (draw one in "
+                                 "Board).")
             poly = Polygon(g.custom_outline, [h for h in g.custom_holes if len(h) >= 3]).buffer(0)
             if poly.is_empty or poly.area <= 0:
                 raise ValueError("The custom outline encloses no area.")

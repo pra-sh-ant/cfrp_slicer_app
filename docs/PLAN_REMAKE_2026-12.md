@@ -470,6 +470,25 @@ started 2026-12-04 after 0.2.0.
 
 Phase 7 done.
 
+### Phase 8: the UX audit of 2026-12-07
+
+From [AUDIT_UX_2026-12-07.md](AUDIT_UX_2026-12-07.md); decisions U1, U2, U3
+and U5 accepted 2026-12-07 ("yes go ahead with all"); U4 (Auto as the default
+pattern) asked separately, as it changes the output for new parts. Keys,
+project files and the golden G-code stay as they are.
+
+| # | Task | Acceptance | Size |
+|---|---|---|---|
+| 8.1 | Bugs: Board's left panel cut off; help names the old "PCB editor" | Board's left content fits its view in Simple and Advanced (test); no "PCB editor" in user text | S |
+| 8.2 | Prepare by preset (U1); the Machine section out of the panel into a Machine window from the Machine preset (U2) | Each section holds settings of one preset; the panel has no Machine section; the window edits the 10 and they still reach the slice | M |
+| 8.3 | Words (U5): sentence case, the new labels (audit 2.7), brackets to the help, no A/E letters, preset names elided with "…" | Old names still found by search; no label wider than its column | M |
+| 8.4 | Units (U3): tow weight in tex, resin density in g/cm³, UV power in %, purge and approach in mm/s | Shown values convert exactly both ways; files keep the old values | S |
+| 8.5 | Merges: fill (solid / tracks), bend radius mode, pause every distance / time, layer height growth | Each pair is one row; every old combination round-trips | M |
+| 8.6 | Ink settings as settings-as-data: sections, Simple / Advanced / Expert, search; greying rules in the core; machine commands in the Machine window | Simple shows about 7 ink settings; rules tested without Qt | L |
+| 8.7 | Smaller items: Preview summary order, units and wording; "Fibre" everywhere; plain pass line; empty board state; Test prints levels and warnings at the button | Screenshots and tests | M |
+
+8.1 done 2026-12-07. Board's left stack sized itself to its widest page (Advanced, 308 px) in a 286 px view at any window size; now the hidden page's size policy is Ignored, both pages drop the layout margin the scroll area already gives, the three Selection buttons are a two-column grid like Sensors, and the Advanced print mode list elides. A test checks both modes at 1280 x 800. "PCB editor" is gone from the help (Shape, Outline, Bolt Holes) and from two core messages; a test keeps it out of the help. Found on the way, not caused by this: `tests/test_strict_phase43.py::test_strict_random_outlines_keep_the_radius` fails on a random outline Hypothesis found (it fails the same before these edits).
+
 ## 9. Order and effort
 
 ```

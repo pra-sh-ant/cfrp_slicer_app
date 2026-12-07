@@ -144,7 +144,7 @@ def field_states(p: dict) -> dict[str, OptionState]:
         "flat": "",
     }[family]
     if family == "flat" and shape == CUSTOM:
-        size_reason = "A custom outline takes its size from the outline (PCB editor)."
+        size_reason = "A custom outline takes its size from the outline (drawn in Board)."
     s["width"] = _off(size_reason) if size_reason else ON
     if size_reason:
         s["height"] = _off(size_reason)

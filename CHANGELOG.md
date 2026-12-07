@@ -31,6 +31,14 @@ outputs identical are listed under "Internal".
   (`"features"` in the DRC result: conductor, dielectric, crossover or
   none).
 
+### Fixed (phase 8 of docs/PLAN_REMAKE_2026-12.md: the UX audit of 2026-12-07)
+- Board's left panel (the Simple steps and the Advanced tools) was wider than
+  its space, so the right edge of every field and button was cut off: the
+  panel now takes the width of the page shown, the Selection buttons sit in
+  two columns and the print mode list shortens long names.
+- The help and two messages still sent you to the "PCB editor"; the
+  workspace is called Board.
+
 ### Fixed (phase 7)
 - Board's Ink settings were wider than their panel at any window size, so
   the right edge of every field was cut off: the check boxes now take a
