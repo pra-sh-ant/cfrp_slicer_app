@@ -82,15 +82,49 @@ def test_mushroom_keeps_only_its_own_speeds(panel):
 
 def test_section_headers_count_unused_settings(panel):
     # Only rows that are listed count: the Archimedean default greys out Layup Angles.
-    assert "not used here" in panel.section_header("Fibre Path")
-    assert "not used here" not in panel.section_header("Holds & Pauses")
+    assert "not used here" in panel.section_header("Fibre layout")
+    assert "not used here" not in panel.section_header("Holds & pauses")
 
 
 def test_sections_follow_the_profiles(panel):
     from cfrp_core.profiles import KINDS
     by_section = {title: set(keys) for title, keys in panel.sections().items()}
-    assert by_section["Fibre & Resin"] | by_section["Speed"] == set(KINDS["material"])
+    assert by_section["Fibre & resin"] | by_section["Speed"] == set(KINDS["material"])
     assert by_section["Machine"] == set(KINDS["machine"])
+
+
+def test_each_section_is_saved_by_one_preset(panel):
+    """UX audit 2026-12-07 (task 8.2, U1): a section's settings are all saved by one
+    preset, so "Modified from …" under a preset names whole sections of the panel."""
+    from cfrp_app.presets import KEYS, PRESET_KINDS
+    owner = {k: kind for kind in PRESET_KINDS for k in KEYS[kind]}
+    for title, keys in panel.sections().items():
+        kinds = {owner.get(k, "part") for k in keys}          # the outline and the STL file: the part's
+        assert len(kinds) == 1, (title, kinds)
+    assert list(panel.sections()) == ["Part", "Fibre layout", "Top & bottom", "Layers & seams", "3D moves",
+                                      "Holds & pauses", "Fibre & resin", "Speed", "Machine"]
+
+
+def test_machine_settings_are_in_their_own_window(panel):
+    """Task 8.2 (U2): the machine's settings are not in the part's list; the Machine
+    preset's menu opens them, at any level, and they still reach the slice."""
+    assert "Machine" not in panel.listed_sections()
+    panel.set_level("simple")
+    menu = panel.presets["machine"].menu_btn.menu()
+    assert menu.actions()[0].text() == "Machine settings…"
+    menu.actions()[0].trigger()
+    assert panel.machine_window.isVisible() and panel.level() == "simple"
+    assert all(panel.row_shown(k) for k in panel.sections()["Machine"])
+    panel.set_setting("bed_x", 300.0)
+    assert panel.get_machine().bed_x_mm == 300.0
+    panel.machine_window.close()
+
+
+def test_a_search_points_to_the_machine_window(panel):
+    panel.search_settings("bed width")
+    assert panel.machine_note().startswith("Found in Machine settings")
+    panel.search_settings("track gap")
+    assert panel.machine_note() == ""
 
 
 def test_search_filters_rows(panel):
@@ -98,7 +132,7 @@ def test_search_filters_rows(panel):
     form_rows = {key: panel.row_visible(key) for key in panel.setting_keys()}
     assert form_rows["min_radius"]
     assert not form_rows["base_radius"]            # matches, but belongs to Z shells
-    assert not form_rows["purge_f"]
+    assert not form_rows["v_max"]
     panel.search_settings("")
     assert all(panel.row_visible(key) == panel.row_shown(key) for key in panel.setting_keys())
     assert all(panel.row_shown(k) for k in ("width", "infill_type", "min_radius", "purge_f"))
@@ -1088,7 +1122,9 @@ def test_slice_from_prepare_prints_the_build_chosen_in_the_stack(win, monkeypatc
 
 # --- settings pane from the schema (remake plan task 2.2) ------------------------
 def _listed(panel):
-    return [k for k in panel.setting_keys() if panel.row_shown(k)]
+    """The rows the panel's list shows (the machine's window lists all of its own)."""
+    in_list = {k for t in panel.listed_sections() for k in panel.sections()[t]}
+    return [k for k in panel.setting_keys() if panel.row_shown(k) and k in in_list]
 
 
 def test_simple_level_lists_a_short_plate_page(app):

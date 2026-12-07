@@ -31,7 +31,22 @@ outputs identical are listed under "Internal".
   (`"features"` in the DRC result: conductor, dielectric, crossover or
   none).
 
-### Fixed (phase 8 of docs/PLAN_REMAKE_2026-12.md: the UX audit of 2026-12-07)
+### Changed (phase 8 of docs/PLAN_REMAKE_2026-12.md: the UX audit of 2026-12-07)
+- The settings are grouped by the preset that saves them: Part, Fibre layout,
+  Top & bottom, Layers & seams, 3D moves and Holds & pauses are the part's;
+  Fibre & resin and Speed are the fibre & resin preset's. "Modified from …"
+  under a preset now points to whole sections. Pressure advance, the PA
+  table and the pump-stall floor are under Fibre & resin (they were under
+  Speed); Seam stagger and the adaptive layer heights under Layers & seams;
+  the overhang and Mushroom moves under 3D moves. Settings, projects and
+  G-code are unchanged.
+- The machine's settings (bed size, edge margin, UV light, purge and approach)
+  have their own window: "Machine settings…" in the Machine preset's menu or
+  Edit > Machine Settings…. It lists all ten at any level. They are set once
+  per machine, so they no longer sit in every part's list. Searching for one
+  says where it is and opens the window on a click.
+
+### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than
   its space, so the right edge of every field and button was cut off: the
   panel now takes the width of the page shown, the Selection buttons sit in

@@ -90,7 +90,7 @@ def test_file_menu_is_open_save_import_export(win):
                                            "Slice", "Export", "Quit"]
     keys = {a.text(): a.shortcut().toString() for a in win._file_menu.actions()}
     assert keys["Open…"] == "Ctrl+O" and keys["Save"] == "Ctrl+S" and keys["Save As…"] == "Ctrl+Shift+S"
-    assert _menu_texts(win._edit_menu) == ["Undo", "Redo", "Reset to Defaults"]
+    assert _menu_texts(win._edit_menu) == ["Undo", "Redo", "Reset to Defaults", "Machine Settings…"]
 
 
 def test_ctrl_s_saves_the_whole_project(win, tmp_path, monkeypatch):

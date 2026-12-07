@@ -306,6 +306,9 @@ class MainWindow(QMainWindow):
         act_reset = edit_menu.addAction("Reset to Defaults")
         act_reset.setShortcut(QKeySequence("Ctrl+Shift+R"))
         act_reset.triggered.connect(self._reset_params)
+        self._act_machine = edit_menu.addAction("Machine Settings…")
+        self._act_machine.setToolTip("The bed, UV light, purge and approach moves of the machine in use")
+        self._act_machine.triggered.connect(self._controls.open_machine_window)
 
         view_menu = mb.addMenu("View")
         for n, (key, label, tip) in enumerate(WORKSPACES, 1):

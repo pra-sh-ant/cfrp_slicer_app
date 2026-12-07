@@ -10,6 +10,7 @@ parts (controls audit D2), so `list_changed` tells the Library to reload.
 from __future__ import annotations
 
 from PySide6.QtCore import Signal
+from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
     QComboBox,
     QGridLayout,
@@ -86,6 +87,17 @@ class PresetPicker(QWidget):
         grid.addWidget(self.status, 1, 1, 1, 3)
         grid.setColumnStretch(1, 1)
         self.refresh()
+
+    def add_first_action(self, text: str, slot):
+        """An action above "Save as…", set off by a line (the Machine preset's
+        "Machine settings…", which opens its settings)."""
+        menu = self.menu_btn.menu()
+        act = QAction(text, menu)
+        act.triggered.connect(slot)
+        menu.insertAction(self.save_action, act)
+        menu.insertSeparator(self.save_action)
+        self.menu_btn.setToolTip(f"{text} / Save as… / Delete")
+        return act
 
     # --- state ------------------------------------------------------------------
     def current(self) -> store.Preset:

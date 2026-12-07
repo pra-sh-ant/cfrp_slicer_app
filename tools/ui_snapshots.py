@@ -92,7 +92,7 @@ def main(argv=None) -> int:
     c.set_setting("hold_points", "40: 20 s; 80: 30 s, cut")
     c.set_setting("pa_table", "5:1.0, 10:3.0")
     for sec in c._sections:
-        if sec.title == "Holds & Pauses":
+        if sec.title == "Holds & pauses":
             sec.set_open(True)
     app.processEvents()
     c._scroll.ensureWidgetVisible(c._rows["hold_points"][1], 0, 200)

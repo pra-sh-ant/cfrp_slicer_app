@@ -9,9 +9,11 @@ to another kind of part (shell sizes on a flat plate, say) are hidden; rows
 that do not apply to the current setup are greyed out with the reason as
 tooltip, and patterns that do not apply are greyed in the Infill
 drop-down; the rules come from `cfrp_core.capabilities`, not from this
-file. Three preset pickers sit on top (Part, Fibre & resin, Machine):
-"Fibre & Resin" + "Speed" are the fibre & resin preset's settings,
-"Machine" the machine preset's, the rest the part's (cfrp_app.presets).
+file. Three preset pickers sit on top (Part, Fibre & resin, Machine), and
+each section holds one preset's settings (UX audit 2026-12-07, U1): the
+part's first, then "Fibre & resin" and "Speed" (the fibre & resin
+preset's). The machine preset's settings are set once per machine, so they
+sit in a window of their own, opened from the Machine preset's menu (U2).
 """
 from __future__ import annotations
 
@@ -91,7 +93,8 @@ _ATTR = {
 }
 _EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
 _TEXT = (QLineEdit, TextTable)                               # fields holding a text value
-_CLOSED = frozenset({"Holds & Pauses", "Machine"})            # sections that start folded
+_CLOSED = frozenset({"Holds & pauses"})                      # sections that start folded
+_WINDOWED = "Machine"                                         # the section in a window of its own
 # Settings edited in a view of their own instead of a row: the height ranges
 # are the Layer Stack beside the 3D view (gui/fibre_stack.py).
 EDITED_ELSEWHERE = frozenset({"height_ranges"})
@@ -246,6 +249,13 @@ class ControlsPanel(QWidget):
         self._search.setAccessibleName("Search settings")
         self._search.setToolTip("Type part of a setting's name to show only the settings that match")
         self._search.textChanged.connect(self._filter)
+        # A search that matches a machine setting says where it is (its window).
+        self._machine_hint = QPushButton("")
+        self._machine_hint.setObjectName("quiet")
+        self._machine_hint.setToolTip("Open the machine settings")
+        self._machine_hint.setAccessibleName("Machine settings the search found")
+        self._machine_hint.clicked.connect(self.open_machine_window)
+        self._machine_hint.setVisible(False)
 
         scroll = QScrollArea()
         scroll.setWidgetResizable(True)
@@ -281,6 +291,7 @@ class ControlsPanel(QWidget):
         outer.addWidget(self._preset_box())
         outer.addLayout(self._level_switch())
         outer.addWidget(self._search)
+        outer.addWidget(self._machine_hint)
         outer.addWidget(scroll)
 
         self._update_shape_visibility()
@@ -309,6 +320,7 @@ class ControlsPanel(QWidget):
             self._labels.append(picker.label)
             self.presets[kind] = picker
             col.addWidget(picker)
+        self.presets["machine"].add_first_action("Machine settings…", self.open_machine_window)
         self.params_changed.connect(self._update_presets)
         return box
 
@@ -474,11 +486,52 @@ class ControlsPanel(QWidget):
     # ------------------------------------------------------------------
     # Row registry
     # ------------------------------------------------------------------
-    def _section(self, title):
+    def _section(self, title, listed=True):
+        """A section; `listed` puts it in the panel's list (else its window holds it)."""
         sec = _Section(title)
         self._sections.append(sec)
-        self._vbox.addWidget(sec)
+        if listed:
+            self._vbox.addWidget(sec)
         return sec
+
+    def _build_machine_window(self, sec: _Section) -> None:
+        """The machine preset's settings in a window of their own (task 8.2, U2):
+        every row at every level, opened from the Machine preset's menu."""
+        from PySide6.QtWidgets import QDialog, QDialogButtonBox
+        win = QDialog(self)
+        win.setObjectName("machineWindow")
+        win.setWindowTitle("Machine settings")
+        win.setModal(False)
+        win.setMinimumWidth(380)
+        lay = QVBoxLayout(win)
+        note = QLabel("The bed, the UV light and the purge and approach moves of the machine in use. "
+                      "They are saved with the Machine preset, not with the part.")
+        note.setObjectName("hint")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        sec._header.setVisible(False)            # the window's title names it
+        sec.set_open(True)
+        lay.addWidget(sec)
+        buttons = QDialogButtonBox(QDialogButtonBox.Close)
+        buttons.rejected.connect(win.close)
+        buttons.button(QDialogButtonBox.Close).setToolTip("Close the machine settings (changes are kept)")
+        lay.addWidget(buttons)
+        self.machine_window = win
+        self._machine_sec = sec
+
+    def open_machine_window(self) -> None:
+        """Show the machine settings (the Machine preset's menu, a search hit)."""
+        self.machine_window.show()
+        self.machine_window.raise_()
+        self.machine_window.activateWindow()
+
+    def listed_sections(self) -> list[str]:
+        """The sections in the panel's list (the machine's are in their window)."""
+        return [sec.title for sec in self._sections if sec is not self._machine_sec]
+
+    def machine_note(self) -> str:
+        """The line under the search box naming machine settings it found ("" when none)."""
+        return "" if self._machine_hint.isHidden() else self._machine_hint.text()
 
     def mark_problems(self, message: str) -> list[str]:
         """Outline in red the settings a slicing error names -- by their
@@ -512,8 +565,9 @@ class ControlsPanel(QWidget):
             set_problem(w, True)
             w.setToolTip(f"<b>Problem:</b> {message}<br><br>{w.toolTip()}")
             sec.set_open(True)
-        if keys:
-            self._scroll.ensureWidgetVisible(self._rows[keys[0]][1], 0, 40)
+        listed = [k for k in keys if self._rows[k][2] is not self._machine_sec]
+        if listed:
+            self._scroll.ensureWidgetVisible(self._rows[listed[0]][1], 0, 40)
         return keys
 
     def clear_problems(self):
@@ -667,10 +721,10 @@ class ControlsPanel(QWidget):
         return box
 
     def _build_from_schema(self):
-        """Every section and row, in schema order. The Fibre & Resin and
-        Machine sections are the settings of those two presets."""
+        """Every section and row, in schema order; each section is one preset's
+        settings. The machine's go into their own window."""
         for title in schema.SECTIONS:
-            sec = self._section(title)
+            sec = self._section(title, listed=title != _WINDOWED)
             for s in schema.SETTINGS:
                 if s.section != title:
                     continue
@@ -684,6 +738,8 @@ class ControlsPanel(QWidget):
                     sec.form.addRow(self._plain_label(""), self.infill_hint)
             if title in _CLOSED:
                 sec.set_open(False)
+            if title == _WINDOWED:
+                self._build_machine_window(sec)
 
     # ------------------------------------------------------------------
     # Levels, modified values and the label column
@@ -698,6 +754,12 @@ class ControlsPanel(QWidget):
         it is cleared. False when it does not apply to this part."""
         if key not in self._rows:
             return False
+        if self._rows[key][2] is self._machine_sec:
+            if not self._shown.get(key):
+                return False
+            self.open_machine_window()
+            self._rows[key][1].setFocus(Qt.ShortcutFocusReason)
+            return True
         s = schema.BY_KEY[key]
         if not self._shown.get(key) and self._search_text:
             self._search.clear()
@@ -941,6 +1003,7 @@ class ControlsPanel(QWidget):
         unused = {sec.title: 0 for sec in self._sections}
         levels = schema.LEVELS[: schema.LEVELS.index(self._level) + 1]
         self._shown = {}
+        machine_hits = []
         for key, (lbl, widget, sec) in self._rows.items():
             s = schema.BY_KEY[key]
             shapes = self._shapes.get(key)
@@ -952,6 +1015,11 @@ class ControlsPanel(QWidget):
                        or text in key)
             else:
                 hit = s.level in levels
+            windowed = sec is self._machine_sec
+            if windowed:        # its window lists every machine setting; a search points to it
+                if text and hit and listed_row:
+                    machine_hits.append(s.short)
+                hit = True
             shown = listed_row and hit
             self._shown[key] = shown
             sec.form.setRowVisible(lbl, shown)
@@ -968,7 +1036,7 @@ class ControlsPanel(QWidget):
                 lbl.setToolTip(tip)
                 widget.setToolTip(tip)
             badge, reset = self._extras[key]
-            badge.setVisible(bool(badge.text()) and (self._level != "simple" or bool(text)))
+            badge.setVisible(bool(badge.text()) and (self._level != "simple" or bool(text)) and not windowed)
             modified = self.is_modified(key)
             reset.setVisible(modified)
             reset.setEnabled(enabled)
@@ -980,11 +1048,17 @@ class ControlsPanel(QWidget):
             if shown and not enabled:
                 unused[sec.title] += 1
         for sec in self._sections:
+            if sec is self._machine_sec:
+                continue
             any_shown = any(self._shown[k] for k, (_l, _w, s) in self._rows.items() if s is sec)
             sec.setVisible(any_shown)
             sec.set_unused(unused[sec.title])
             if text and any_shown:
                 sec.set_open(True)
+        more = f" + {len(machine_hits) - 2} more" if len(machine_hits) > 2 else ""
+        self._machine_hint.setText(f"Found in Machine settings: {', '.join(machine_hits[:2])}{more}  ›"
+                                   if machine_hits else "")
+        self._machine_hint.setVisible(bool(machine_hits))
         # One field, two meanings: a shell's height, or the Mushroom's stem top.
         self._rows["stem_height"][0].setText(
             "Stem Top (abs. Z)" if shape in MUSHROOM else "Blade Length" if shape == BLADE else "Height (Z)")
@@ -1219,7 +1293,7 @@ class ControlsPanel(QWidget):
         return params
 
     def get_machine(self):
-        """Machine profile from the Machine section."""
+        """Machine profile from the machine settings (their own window)."""
         from cfrp_core.machine import MachineProfile
         return MachineProfile(name="custom", bed_x_mm=self.bed_x_spin.value(), bed_y_mm=self.bed_y_spin.value(),
                               z_max_mm=self.z_max_spin.value(), margin_mm=self.margin_spin.value())

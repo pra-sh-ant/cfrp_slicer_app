@@ -34,8 +34,9 @@ _HINTS: tuple[tuple[str, str], ...] = (
     ("No toolpath on layer", "Those layers are too small to fill, leaving a gap in the part. Lower Track Gap "
                              "or Min Bend Radius, or check the model."),
     ("exceeds the bed", "The part does not fit the machine. Make it smaller, move Start X/Y, or check the "
-                        "Machine section's bed size."),
-    ("Z travel", "The part is taller than the machine can reach. Use fewer layers or check Max Z."),
+                        "bed size in Machine settings."),
+    ("Z travel", "The part is taller than the machine can reach. Use fewer layers or check Max Height (Z) in "
+                 "Machine settings."),
     ("not watertight", "Repair the model in your CAD program (close the open edges) and export it again."),
     ("mesh has holes", "Repair the model in your CAD program (close the open edges) and export it again."),
     ("came out empty", "Repair the model, or check that its bodies touch."),
