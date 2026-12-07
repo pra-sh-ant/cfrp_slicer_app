@@ -45,6 +45,20 @@ outputs identical are listed under "Internal".
   Edit > Machine Settings…. It lists all ten at any level. They are set once
   per machine, so they no longer sit in every part's list. Searching for one
   says where it is and opens the window on a click.
+- Plainer setting names, in sentence case like the rest of the app: "Fibre
+  pattern", "Nozzle height above the layer", "Start anchor", "Layer-change
+  climb angle", "Resin flow", "Resin density", "Tow weight", "Lowest feeding
+  speed", "Pressure advance by speed", "Speed in tight bends", "Position X",
+  "Edge loop", "Print separate pieces" and others. No label carries an
+  explanation in brackets any more; the help gives it. The old names are
+  still found by the search (and by the command palette), and a slicing
+  error that uses an old name still marks its setting.
+- The pattern lists show short names: Spiral, Double spiral, Back and forth,
+  Diagonal 45°, Corner-step spiral, Auto. Project files keep the full names.
+- The "A" and "E" letters beside advanced and expert settings are gone; the
+  setting's tooltip says its level.
+- Long preset names end with "…" instead of being cut off mid-letter; the
+  tooltip gives the whole name.
 
 ### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than

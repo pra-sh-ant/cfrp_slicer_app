@@ -159,8 +159,6 @@ QToolButton#chip:hover {{ background: {t.hover}; }}
 QToolButton#chip:checked {{ background: {t.accent_fill}; border-color: {t.accent_fill}; color: {t.on_accent}; }}
 QLabel#chartTitle {{ font-weight: bold; color: {t.text_strong}; }}
 QLabel#settingLabel[modified="true"] {{ color: {t.info}; font-weight: bold; }}
-QLabel#levelBadge {{ color: {t.text_muted}; font-size: {small}px; border: 1px solid {t.border};
-                     border-radius: 3px; }}
 QLabel#processTag {{ color: {t.text}; font-size: {small}px; border: 1px solid {t.border_control};
                      border-radius: 3px; padding: 0 3px; }}
 QToolButton#resetBtn {{ background: transparent; border: 1px solid transparent; border-radius: {r0}px;

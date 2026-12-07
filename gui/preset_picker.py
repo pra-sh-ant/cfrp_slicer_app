@@ -12,7 +12,6 @@ from __future__ import annotations
 from PySide6.QtCore import Signal
 from PySide6.QtGui import QAction
 from PySide6.QtWidgets import (
-    QComboBox,
     QGridLayout,
     QInputDialog,
     QLabel,
@@ -25,6 +24,7 @@ from PySide6.QtWidgets import (
 from cfrp_app import presets as store
 
 from .design.icons import set_icon
+from .eliding_combo import ElidingComboBox
 
 _SHOW = 3          # settings named in the "modified" line before "+ n more"
 
@@ -49,12 +49,8 @@ class PresetPicker(QWidget):
         self.label = QLabel(store.LABELS[kind])
         self.label.setObjectName("settingLabel")
         self.label.setWordWrap(True)
-        self.combo = QComboBox()
-        self.combo.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
-        self.combo.setMinimumContentsLength(8)          # long names elide; the pane stays narrow
+        self.combo = ElidingComboBox(min_chars=8)          # long names end in "…"; the pane stays narrow
         self.combo.setAccessibleName(f"{store.LABELS[kind]} preset")
-        self.combo.setToolTip(f"{store.LABELS[kind]} presets: pick one to use its settings. "
-                              "Built-in presets are read-only; Save as… makes your copy.")
         self.combo.activated.connect(lambda i: self.select(self.combo.itemData(i)))
         self.reset_btn = QToolButton()
         self.reset_btn.setObjectName("resetBtn")
@@ -129,6 +125,8 @@ class PresetPicker(QWidget):
             self._current = store.default(self.kind)
         self.combo.setCurrentIndex(names.index(self._current.name))
         self.combo.blockSignals(False)
+        self.combo.setToolTip(f"<b>{self.combo.currentText()}</b><br>{store.LABELS[self.kind]} presets: pick one "
+                              "to use its settings. Built-in presets are read-only; Save as… makes your copy.")
         self.delete_action.setEnabled(not self._current.bundled)
         self.update_status()
 

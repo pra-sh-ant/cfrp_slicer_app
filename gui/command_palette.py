@@ -38,6 +38,7 @@ class Command:
     enabled: bool = True
     tip: str = ""
     action: QAction | None = None       # the menu action it runs, if it is one
+    words: str = ""                     # more words it is found by, not shown (a setting's old name)
 
 
 def _plain(text: str) -> str:
@@ -91,7 +92,8 @@ def rank(query: str, commands: Sequence[Command]) -> list[Command]:
     words = query.lower().split()
     if not words:
         return list(commands)
-    scored = [(s, i, c) for i, c in enumerate(commands) if (s := _score(words, c.text)) is not None]
+    scored = [(s, i, c) for i, c in enumerate(commands)
+              if (s := _score(words, f"{c.text} {c.words}")) is not None]
     return [c for _s, _i, c in sorted(scored, key=lambda t: (-t[0], t[1]))]
 
 

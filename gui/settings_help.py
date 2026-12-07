@@ -9,7 +9,7 @@ HELP = {
              "Board (Custom Outline).",
     "width": "How wide the flat part is (left to right). For a hexagon or circle this is the diameter.",
     "height": "How deep the flat part is (front to back on the bed). This is NOT the thickness; "
-              "thickness comes from Total Layers x Layer Height.",
+              "thickness comes from Layers x Layer height.",
     "include_boundary": "Adds one extra loop of fibre right along the outer edge of every layer. "
                         "Gives a clean, strong edge; costs a little fibre.",
     "custom_outline": "The board shape (and its holes) you drew in Board. "
@@ -36,7 +36,7 @@ HELP = {
                        "point to the tip.",
     "blade_thickness": "Wind turbine blade: how thick the airfoil is, as % of its chord (a NACA airfoil with "
                        "2 % camber). Thicker = stiffer and easier for the fibre; real blades run about 15-25 %. "
-                       "The trailing edge is cut blunt so the fibre can turn round it at the Min Bend Radius.",
+                       "The trailing edge is cut blunt so the fibre can turn round it at the Min bend radius.",
     "blade_twist": "Wind turbine blade: how far the airfoil is turned at its widest point, falling to 0 at "
                    "the tip (most of the turn near the root, as on real blades).",
     "blade_pitch": "Wind turbine blade: the angle the whole airfoil is set at against the root's flat faces, "
@@ -44,7 +44,7 @@ HELP = {
                    "every blade comes out the same.",
     "blade_root_shape": "Wind turbine blade and hub: the root the hub's two discs clamp. Rectangle: flat faces "
                         "sit on the discs, so it grips over its whole face and cannot turn. Square: the same, "
-                        "Root Width on every side (the discs are that far apart). Round: a circle (Outer Radius); "
+                        "Root width on every side (the discs are that far apart). Round: a circle (Outer radius); "
                         "you set each blade's angle by hand when you clamp it.",
     "blade_root_length": "Wind turbine blade and hub: how long the straight root is, below the blade. The hub's "
                          "discs clamp all of it, so longer = a firmer grip but a taller print.",
@@ -62,56 +62,56 @@ HELP = {
     "disc_radius": "Radius of the overhang test's top disc (how far it sticks out).",
 
     # --- pattern & layers -------------------------------------------------------
-    "infill_type": "How the fibre is laid in each layer. Spirals (Archimedean, Fermat, Corner-Step) "
-                   "go round and round following the outline - smooth, few tight turns. Zigzags "
-                   "(Serpentine, 45° Hatch) lay straight lines at an angle and turn back at the "
-                   "edges - stiff in one direction, many tight turns. Auto (Best Fit) tries them all "
+    "infill_type": "How the fibre is laid in each layer. Spirals (Spiral, Double spiral, Corner-step "
+                   "spiral) go round and round following the outline - smooth, few tight turns. Zigzags "
+                   "(Back and forth, Diagonal 45°) lay straight lines at an angle and turn back at the "
+                   "edges - stiff in one direction, many tight turns. Auto tries them all "
                    "on each layer (zigzags in several directions too) and keeps the one that never "
                    "crosses itself or a hole, bends least below the min bend radius and covers most; "
                    "the notes say what it chose.",
     "tracks_per_layer": "How many rounds of fibre each layer gets (spirals), or how thick the wall of "
                         "a shell is. More = stronger and heavier; fewer = faster, lighter, hollow "
                         "in the middle.",
-    "fill_solid": "Ignore Tracks Per Layer and fill every layer completely (as many rounds as fit).",
-    "fill_centre": "Spirals (Archimedean, Corner-Step) leave the middle of each layer empty: no ring fits "
+    "fill_solid": "Ignore Tracks per layer and fill every layer completely (as many rounds as fit).",
+    "fill_centre": "Spirals (Spiral, Corner-step spiral) leave the middle of each layer empty: no ring fits "
                    "inside twice the min bend radius. On: that middle is filled with short back-and-forth "
                    "lines. Their turns are tighter than the bend radius, so the fibre is slowed there. Use "
-                   "with Fill Solid for a fully covered layer (not on a first layer that starts in the "
+                   "with Fill solid for a fully covered layer (not on a first layer that starts in the "
                    "middle under zigzag layers).",
     "zigzag_respect_radius": "Zigzag patterns turn 180° between neighbouring lines, which is much tighter than "
-                             "the min bend radius when the lines are one Track Gap apart (the fibre is slowed "
+                             "the min bend radius when the lines are one Track gap apart (the fibre is slowed "
                              "there). On: the turns keep the bend radius instead. Lines are then about twice "
                              "the bend radius apart, and each layer at the same angle is moved over by one "
-                             "Track Gap, so a few layers together fill the area.",
+                             "Track gap, so a few layers together fill the area.",
     "strict_bend_radius": "No fibre bend tighter than the min bend radius anywhere: zigzag turns, the joins "
-                          "between runs, the Fermat spiral's centre turn, Fill Centre lines and the climbs "
+                          "between runs, the double spiral's centre turn, Fill centre lines and the climbs "
                           "between layers. A bend that cannot keep the radius is replaced by a curve at the "
                           "radius, or that spot is left empty and listed in the notes ('left empty because "
                           "of the bend radius'). Zigzag lines are then about twice the bend radius apart "
-                          "(a few layers fill the area), Fill Centre lays one line per layer. Off: tight "
+                          "(a few layers fill the area), Fill centre lays one line per layer. Off: tight "
                           "bends are printed slowly and only warned about. On for new projects; projects "
                           "saved before it existed open with it off.",
-    "fill_pockets": "Auto (Best Fit) only. Spots that every layer so far left empty (the hollow middle of "
+    "fill_pockets": "Auto pattern only. Spots that every layer so far left empty (the hollow middle of "
                     "spirals, corners, round holes) stack up into a void through the whole part. On: each "
                     "layer's pattern is chosen partly by how much of those spots it covers, so layers take "
                     "turns to fill them. A layer may then cover a little less itself. The notes and the 3D "
                     "view (Cavities) show the spots left empty in every layer.",
-    "edge_rings": "Layer recipe, flat parts with a zigzag, Fermat or Auto pattern. This many fibre rings run along "
+    "edge_rings": "Layer recipe, flat parts with a zigzag, Double spiral or Auto pattern. This many fibre rings run along "
                   "the outline (bending round the holes) before the pattern fills the middle, or after it on "
                   "the layers that run outward. The rings give the edge continuous fibre in the outline's "
-                  "direction; the middle keeps the layer's fibre angle. Off = the pattern alone (Print Outer "
-                  "Boundary still adds one ring). With Auto (Best Fit), each layer also weighs that many "
-                  "rings round a zigzag or Fermat middle, and lays it where it scores best.",
+                  "direction; the middle keeps the layer's fibre angle. Off = the pattern alone (Edge loop "
+                  "still adds one ring). With Auto, each layer also weighs that many "
+                  "rings round a zigzag or double-spiral middle, and lays it where it scores best.",
     "wrap_holes": "Layer recipe, Custom Outline with holes, two layers or more. A layer ends by spiralling "
-                  "into a hole (Hole Rings laps round it) and the next layer starts by spiralling out of the "
+                  "into a hole (Hole rings laps round it) and the next layer starts by spiralling out of the "
                   "same hole, turning the same way, so the hole gets full fibre laps with no cut and no "
-                  "travel. Each wrap takes two layers: Bolt Holes are wrapped first, every hole in turn when "
+                  "travel. Each wrap takes two layers: Bolt holes are wrapped first, every hole in turn when "
                   "none is listed. A layer whose wrap would cross its own fibre wraps no hole (see the notes).",
     "hole_rings": "How many fibre laps a wrapped hole gets on each of its two layers (the first lap one "
-                  "Track Gap from the hole's edge; a hole too small for the bend radius gets its first lap at "
+                  "Track gap from the hole's edge; a hole too small for the bend radius gets its first lap at "
                   "the bend radius from its centre).",
     "bolt_holes": "Hole numbers (1 = the first hole drawn in Board) that carry a bolt or a load: "
-                  "Wrap Holes wraps these first, and only these. Empty = every hole in turn.",
+                  "Wrap holes wraps these first, and only these. Empty = every hole in turn.",
     "drill_holes": "Custom Outline: hole numbers (1 = the first hole drawn) that are printed over and "
                    "drilled after curing, for small holes the fibre cannot bend round. Drilling cuts the "
                    "fibre at the hole, so use it for holes that carry no load.",
@@ -135,7 +135,7 @@ HELP = {
                   "load. 0 = along X.",
     "height_ranges": "From one height to another (mm above the first layer), other settings: entries "
                      "separated by ';', each 'from-to:' then any of a pattern (archimedean, fermat, "
-                     "serpentine, hatch, corner, auto), 'layup a/b/...', 'edge N' (Edge Rings) and "
+                     "serpentine, hatch, corner, auto), 'layup a/b/...', 'edge N' (Edge rings) and "
                      "'solid' or 'sparse'. E.g. '0-1: solid, edge 2; 1-20: serpentine, layup 45/-45' "
                      "for a stiff flange at the bottom. The first range that holds a layer applies; "
                      "layers outside every range keep the part's settings.",
@@ -176,7 +176,7 @@ HELP = {
     "min_radius": "Tightest bend the fibre may take without breaking or kinking. Bigger = safer for "
                   "the fibre but corners and small details can't be reached.",
     "uv_dose": "UV energy the resin needs to cure as it is laid (from the resin's data sheet or the UV "
-               "dose ladder). With LED Irradiance and LED Spot Length set, every speed is capped so "
+               "dose ladder). With LED irradiance and LED spot length set, every speed is capped so "
                "the tow passes the LED slowly enough to get it: speed <= irradiance x spot / dose. "
                "Off = no cap.",
     "uv_irradiance": "Irradiance of the head's UV LED at the tow (measure it with a radiometer).",
@@ -190,19 +190,19 @@ HELP = {
                         "layer.",
     "seam_stagger": "Turn each layer's start point by this angle so the starts (where the fibre steps up "
                     "a layer) don't line up into one weak seam (137.5° spreads them evenly). Round "
-                    "shells, and flat Archimedean parts (the spiral is twisted a little; at most 20° "
+                    "shells, and flat Spiral parts (the spiral is twisted a little; at most 20° "
                     "per ring).",
 
     "brim_rings": "Wind turbine blade: extra fibre rings round the first layer, flat on the bed, laid first and "
                   "leading straight into the part in the same stroke. A part one track thick grips the bed far "
                   "better with a brim. Trim it off after curing. Off = no brim.",
     "adaptive_layers": "Z shells (cylinders, tubes, spheres, domes, cones, the blade and the hub): each layer a "
-                       "little taller than the one before (Layer Height Step), from Layer Height up to Layer Height "
-                       "Limit. Layers of exactly the same height can stack up taller than planned and meet the "
+                       "little taller than the one before (Layer height step), from Layer height up to Layer height "
+                       "limit. Layers of exactly the same height can stack up taller than planned and meet the "
                        "nozzle. Each layer's resin follows its height. The notes say how many layers it made.",
-    "layer_height_step": "Adaptive Layer Height: how much taller each layer is than the one before, in percent (1 % "
+    "layer_height_step": "Adaptive layer height: how much taller each layer is than the one before, in percent (1 % "
                          "of 0.2 mm = 0.002 mm). Negative: each layer a little thinner.",
-    "layer_height_limit": "Adaptive Layer Height: the layer height stops changing once it reaches this.",
+    "layer_height_limit": "Adaptive layer height: the layer height stops changing once it reaches this.",
 
     # --- holds & pauses ------------------------------------------------------------------------------
     "hold_points": "Stops on the one continuous stroke, any part: entries separated by ';', each the "
@@ -212,11 +212,11 @@ HELP = {
                    "(M0) so you can cut the fibre there; resuming turns the UV back on and tacks the tow "
                    "before the stroke goes on. The slice notes say where each hold landed.",
     "clean_by_distance": "Stop every so many metres of fibre path to clean the nozzle: the UV goes off, the head "
-                         "stays exactly where it is for Pause Length, then the UV comes back on and tacks the tow.",
-    "clean_every_m": "Pause by Distance: metres of fibre path between cleaning pauses.",
+                         "stays exactly where it is for Pause length, then the UV comes back on and tacks the tow.",
+    "clean_every_m": "Pause by distance: metres of fibre path between cleaning pauses.",
     "clean_by_time": "Stop every so many minutes of printing to clean the nozzle: the UV goes off, the head stays "
-                     "exactly where it is for Pause Length, then the UV comes back on and tacks the tow.",
-    "clean_every_min": "Pause by Time: minutes of printing between cleaning pauses.",
+                     "exactly where it is for Pause length, then the UV comes back on and tacks the tow.",
+    "clean_every_min": "Pause by time: minutes of printing between cleaning pauses.",
     "clean_pause_s": "How long each cleaning pause lasts (UV off, head still), in seconds.",
 
     # --- mushroom ----------------------------------------------------------------------------

@@ -1105,7 +1105,8 @@ class MainWindow(QMainWindow):
         from cfrp_app import schema
 
         from .command_palette import Command, menu_commands
-        settings = [Command(f"Setting: {s.short} ({s.section})", lambda k=s.key: self.go_to_setting(k), tip=s.label)
+        settings = [Command(f"Setting: {s.short} ({s.section})", lambda k=s.key: self.go_to_setting(k), tip=s.label,
+                            words=s.old)                                 # its name before task 8.3
                     for s in schema.SETTINGS if s.key in self._controls._rows]
         return menu_commands(self.menuBar()) + settings
 

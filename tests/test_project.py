@@ -23,9 +23,9 @@ def test_edit_undo_redo_and_the_dirty_flag():
     assert not p.dirty and not p.history.can_undo
     p.set("track_gap", 1.5)
     assert p.params["track_gap"] == 1.5 and p.dirty
-    assert p.history.undo_label == "Change Track Gap"
-    assert p.undo() == "Change Track Gap" and p.params["track_gap"] == 1.2 and not p.dirty
-    assert p.redo() == "Change Track Gap" and p.params["track_gap"] == 1.5 and p.dirty
+    assert p.history.undo_label == "Change Track gap"
+    assert p.undo() == "Change Track gap" and p.params["track_gap"] == 1.2 and not p.dirty
+    assert p.redo() == "Change Track gap" and p.params["track_gap"] == 1.5 and p.dirty
     assert p.redo() is None
 
 

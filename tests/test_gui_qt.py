@@ -73,7 +73,7 @@ def test_mushroom_keeps_only_its_own_speeds(panel):
     panel.set_setting("shape", "3D Overhang (Mushroom)")
     for key in ("v_z", "v_overhang", "dwell", "disc_radius", "stem_height", "v_max"):
         assert _enabled(panel, key) and panel.row_shown(key), key
-    assert panel.setting_label("stem_height") == "Stem Top (abs. Z)"
+    assert panel.setting_label("stem_height") == "Stem top (abs. Z)"
     assert not panel.row_shown("width") and not panel.row_shown("layup_seq")
     for key in ("accel", "infill_type", "tracks_per_layer", "layers"):
         assert not _enabled(panel, key), key
@@ -118,6 +118,43 @@ def test_machine_settings_are_in_their_own_window(panel):
     panel.set_setting("bed_x", 300.0)
     assert panel.get_machine().bed_x_mm == 300.0
     panel.machine_window.close()
+
+
+def test_old_setting_names_are_still_found(panel):
+    """Task 8.3 (U5): new labels; the old ones stay search words and still
+    mark their row when a core message names them."""
+    assert panel.setting_label("pump_stall_floor") == "Lowest feeding speed"
+    panel.search_settings("pump-stall")
+    assert panel.row_shown("pump_stall_floor")
+    panel.search_settings("e-multiplier")
+    assert panel.row_shown("e_mult")
+    panel.search_settings("")
+    assert panel.mark_problems("Z-Offset / SOD must be at least 0 mm") == ["z_offset"]
+    panel.clear_problems()
+
+
+def test_no_level_letters_beside_the_fields(panel):
+    """Task 8.3: the A / E letters are gone; the tooltip says the level."""
+    assert not hasattr(panel, "setting_level_badge")
+    assert "Expert setting" in panel.setting_tooltip("p_advance")
+    assert "Advanced setting" in panel.setting_tooltip("v_min")
+    assert "setting:" not in panel.setting_tooltip("track_gap")
+
+
+def test_pattern_lists_show_short_names(panel):
+    """Task 8.3: the pattern lists show "Spiral", "Back and forth" …; the
+    setting keeps its value."""
+    panel.set_setting("infill_type", "Oriented Serpentine")
+    assert panel.shown_choice("infill_type") == "Back and forth"
+    assert panel.setting("infill_type") == "Oriented Serpentine"
+    assert panel.shown_choice("first_layer_infill") == "Same as other layers"
+
+
+def test_long_preset_names_end_with_an_ellipsis(panel):
+    combo = panel.presets["part"].combo
+    combo.resize(90, combo.height())
+    assert combo.shown_text().endswith("…")
+    assert panel.presets["part"].current().name in combo.toolTip()
 
 
 def test_a_search_points_to_the_machine_window(panel):
@@ -600,7 +637,7 @@ def test_presets_from_the_panel(win, tmp_path):
     c = win._controls
     machine = c.presets["machine"]
     c.set_setting("bed_x", 250.0)
-    assert machine.is_modified() and "Bed Width (X)" in machine.status_text()
+    assert machine.is_modified() and "Bed width (X)" in machine.status_text()
     machine.save_named("Big bed")
     assert not machine.is_modified() and machine.current().name == "Big bed"
     assert machine.current().parent == "Default bed 180 x 220"
@@ -996,7 +1033,7 @@ def test_calibrate_cards_say_what_they_measure_and_save_it_to_the_material(win):
     win.show_workspace("calibrate")
     page = win._calibrate
     assert set(page.fields) == set(COUPONS)
-    assert "Min Bend Radius" in page.measures_text("bend_radius")
+    assert "Min bend radius" in page.measures_text("bend_radius")
     field, save = page.fields["bend_radius"], page.save_buttons["bend_radius"]
     assert field.text() == "" and field.placeholderText() and not save.isEnabled()   # empty, no fake zero
     field.setText("2.5")
@@ -1145,13 +1182,11 @@ def test_simple_level_lists_a_short_plate_page(app):
         p.set_level("guru")
 
 
-def test_search_finds_every_level_and_badges_say_the_level(app):
+def test_search_finds_every_level(app):
     from gui.controls_panel import ControlsPanel
     p = ControlsPanel()
     p.search_settings("pressure")
     assert p.row_shown("p_advance")                           # an Expert setting, found from Simple
-    assert p.setting_level_badge("p_advance") == "E" and p.setting_level_badge("v_min") == "A"
-    assert p.setting_level_badge("track_gap") == ""
     p.search_settings("")
     assert not p.row_shown("p_advance")
 
@@ -1171,8 +1206,8 @@ def test_clicking_a_switch_label_flips_it(panel):
     before = panel.setting("fill_centre")
     panel.click_label("fill_centre")
     assert panel.setting("fill_centre") is (not before)
-    assert panel.setting_label("fill_centre") == "Fill Centre"
-    assert "no hollow middle" in panel.setting_tooltip("fill_centre")
+    assert panel.setting_label("fill_centre") == "Fill centre"
+    assert "middle of each layer" in panel.setting_tooltip("fill_centre")
 
 
 @pytest.mark.parametrize("shape", ["Square/Rectangle", "Custom Outline", "STL Import", "3D Overhang (Mushroom)",
@@ -1199,7 +1234,7 @@ def test_pickers_start_on_the_built_ins_and_track_changes(panel, tmp_path, monke
     assert mat.current().bundled and not mat.delete_action.isEnabled()
     panel.set_setting("track_gap", 1.6)
     assert mat.is_modified() and mat.changed_keys() == ["track_gap"] and not part.is_modified()
-    assert mat.status_text().startswith("Modified from Starting values: Track Gap")
+    assert mat.status_text().startswith("Modified from Starting values: Track gap")
     mat.reset()
     assert panel.setting("track_gap") == pytest.approx(1.2) and not mat.is_modified()
     mach.select("CFRP printer 180 x 180")

@@ -219,7 +219,7 @@ class LayerStackPanel(QWidget):
         self.pattern_cb = QComboBox()
         self.pattern_cb.addItem(_OWN, None)
         for name in schema.INFILL_OPTIONS:
-            self.pattern_cb.addItem(name, name)
+            self.pattern_cb.addItem(schema.CHOICE_NAMES.get(name, name), name)
         self.pattern_cb.setSizeAdjustPolicy(QComboBox.AdjustToMinimumContentsLengthWithIcon)
         self.pattern_cb.setMinimumContentsLength(10)
         self.layup_edit = QLineEdit()

@@ -52,6 +52,7 @@ from .a11y import one_tab_stop
 from .design.icons import set_icon
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
+from .eliding_combo import ElidingComboBox
 from .settings_help import HELP
 from .text_table import TextTable
 
@@ -93,14 +94,15 @@ _ATTR = {
 }
 _EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
 _TEXT = (QLineEdit, TextTable)                               # fields holding a text value
+_PATTERN_LISTS = frozenset({"infill_type", "first_layer_infill"})   # shown by their short names
 _CLOSED = frozenset({"Holds & pauses"})                      # sections that start folded
 _WINDOWED = "Machine"                                         # the section in a window of its own
 # Settings edited in a view of their own instead of a row: the height ranges
 # are the Layer Stack beside the 3D view (gui/fibre_stack.py).
 EDITED_ELSEWHERE = frozenset({"height_ranges"})
-_BADGE = {"simple": "", "advanced": "A", "expert": "E"}
-_BADGE_TIP = {"simple": "", "advanced": "Advanced setting: listed in Advanced and Expert",
-              "expert": "Expert setting: listed in Expert only"}
+# The level in words at the end of a row's tooltip (the A / E letters went in task 8.3).
+_LEVEL_TIP = {"simple": "", "advanced": "Advanced setting: listed in Advanced and Expert.",
+              "expert": "Expert setting: listed in Expert only."}
 _LEVEL_TEXT = {"simple": "Simple", "advanced": "Advanced", "expert": "Expert"}
 _LABEL_MIN, _LABEL_MAX, _ROW_H = 96, 180, 24
 
@@ -230,7 +232,7 @@ class ControlsPanel(QWidget):
             raise ValueError(f"level must be one of {schema.LEVELS}, not {level!r}")
         self._level = level
         self._rows: dict[str, tuple[QLabel, QWidget, _Section]] = {}
-        self._extras: dict[str, tuple[QLabel, QToolButton]] = {}   # key -> (level badge, reset button)
+        self._resets: dict[str, QToolButton] = {}                  # key -> its reset button
         self._below: dict[str, QWidget] = {}        # key -> its table, on a row of its own
         self._labels: list[QLabel] = []                            # the label column
         self._shown: dict[str, bool] = {}
@@ -545,9 +547,12 @@ class ControlsPanel(QWidget):
         self.clear_problems()
         text = str(message).lower()
         spans, keys = [], []
-        labels = sorted(((lbl.text().strip(), key) for key, (lbl, _w, _s) in self._rows.items() if lbl.text().strip()),
-                        key=lambda t: -len(t[0]))
+        names = [(lbl.text().strip(), key) for key, (lbl, _w, _s) in self._rows.items() if lbl.text().strip()]
+        names += [(old.split(" (")[0], key) for key, old in schema.OLD_LABELS.items() if key in self._rows]
+        labels = sorted(names, key=lambda t: -len(t[0]))       # core messages still use the old names
         for label, key in labels:
+            if key in keys:
+                continue
             for m in re.finditer(r"(?<![\w])" + re.escape(label.lower()) + r"(?![\w])", text):
                 if any(m.start() < b and a < m.end() for a, b in spans):
                     continue
@@ -580,7 +585,7 @@ class ControlsPanel(QWidget):
 
     def _add(self, sec, s: schema.Setting, widget):
         """One setting row: the label (one column, wraps rather than cut
-        off), then the field, its level badge and its reset button."""
+        off), then the field and its reset button."""
         lbl = _RowLabel(s.short)
         lbl.setObjectName("settingLabel")
         lbl.setWordWrap(True)
@@ -599,14 +604,6 @@ class ControlsPanel(QWidget):
             row.addStretch(1)
         else:
             row.addWidget(widget, 1)
-        badge = QLabel(_BADGE[s.level])
-        badge.setObjectName("levelBadge")
-        badge.setAlignment(Qt.AlignCenter)
-        badge.setFixedWidth(16)
-        badge.setToolTip(_BADGE_TIP[s.level])
-        keep = badge.sizePolicy()
-        keep.setRetainSizeWhenHidden(True)                # fields line up with or without a badge
-        badge.setSizePolicy(keep)
         reset = QToolButton()
         reset.setObjectName("resetBtn")
         set_icon(reset, "reset", role="info")
@@ -618,14 +615,13 @@ class ControlsPanel(QWidget):
         keep.setRetainSizeWhenHidden(True)
         reset.setSizePolicy(keep)
         reset.setVisible(False)
-        row.addWidget(badge)
         row.addWidget(reset)
         sec.form.addRow(lbl, cell)
         if isinstance(widget, TextTable):
             sec.form.addRow(widget)
             self._below[s.key] = widget
         self._rows[s.key] = (lbl, widget, sec)
-        self._extras[s.key] = (badge, reset)
+        self._resets[s.key] = reset
         self._shapes[s.key] = frozenset(s.shapes) if s.shapes is not None else None
         if s.when:
             self._show_when[s.key] = lambda p, pairs=s.when: any(p.get(k) == v for k, v in pairs)
@@ -645,9 +641,9 @@ class ControlsPanel(QWidget):
 
     @staticmethod
     def _help(key: str) -> str:
-        s = schema.BY_KEY[key]
+        level = _LEVEL_TIP[schema.BY_KEY[key].level]
         help_text = HELP.get(key, "")
-        return f"<b>{s.label}</b><br>{help_text}" if s.explanation else help_text
+        return f"{help_text}<br><br><i>{level}</i>" if level else help_text
 
     def _field(self, s: schema.Setting):
         """The input widget for one schema row, wired to `_emit`."""
@@ -664,7 +660,7 @@ class ControlsPanel(QWidget):
             w.setChecked(bool(s.default))
             w.toggled.connect(self._emit)
         elif s.kind == "choice":
-            w = QComboBox()
+            w = ElidingComboBox(schema.CHOICE_NAMES if s.key in _PATTERN_LISTS else None, min_chars=10)
             w.addItems(list(s.choices))
             w.setCurrentText(str(s.default))
             w.currentTextChanged.connect(self._on_shape_changed if s.key == "shape" else self._emit)
@@ -834,11 +830,13 @@ class ControlsPanel(QWidget):
             return f"{s.default:.{s.decimals or 0}f} {s.unit}".strip()
         return f"{s.default} {s.unit}".strip() if s.default != "" else "empty"
 
-    def setting_level_badge(self, key: str) -> str:
-        return self._extras[key][0].text()
-
     def reset_shown(self, key: str) -> bool:
-        return self._extras[key][1].isVisibleTo(self)
+        return self._resets[key].isVisibleTo(self)
+
+    def shown_choice(self, key: str) -> str:
+        """The name a choice field shows ("Spiral" for the stored
+        "Archimedean (Concentric Spiral)")."""
+        return self._widget(key).shown_name()
 
     def label_cut_off(self) -> list[str]:
         """Keys of listed rows whose label does not fit its column."""
@@ -1011,8 +1009,8 @@ class ControlsPanel(QWidget):
             listed = (shapes is None or shape in shapes) and (when is None or bool(when(params)))
             listed_row = listed and key not in EDITED_ELSEWHERE
             if text:            # a search finds a setting at any level
-                hit = (text in lbl.text().lower() or text in s.label.lower() or text in HELP.get(key, "").lower()
-                       or text in key)
+                hit = (text in lbl.text().lower() or text in s.label.lower() or text in s.old.lower()
+                       or text in HELP.get(key, "").lower() or text in key)
             else:
                 hit = s.level in levels
             windowed = sec is self._machine_sec
@@ -1035,8 +1033,7 @@ class ControlsPanel(QWidget):
             if key not in self._problems:
                 lbl.setToolTip(tip)
                 widget.setToolTip(tip)
-            badge, reset = self._extras[key]
-            badge.setVisible(bool(badge.text()) and (self._level != "simple" or bool(text)) and not windowed)
+            reset = self._resets[key]
             modified = self.is_modified(key)
             reset.setVisible(modified)
             reset.setEnabled(enabled)
@@ -1061,7 +1058,7 @@ class ControlsPanel(QWidget):
         self._machine_hint.setVisible(bool(machine_hits))
         # One field, two meanings: a shell's height, or the Mushroom's stem top.
         self._rows["stem_height"][0].setText(
-            "Stem Top (abs. Z)" if shape in MUSHROOM else "Blade Length" if shape == BLADE else "Height (Z)")
+            "Stem top (abs. Z)" if shape in MUSHROOM else "Blade length" if shape == BLADE else "Height (Z)")
 
         # Infill patterns: grey out what the slicer would not use.
         states = infill_states(params)

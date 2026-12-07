@@ -91,10 +91,22 @@ def panel():
     return ControlsPanel(level="expert")
 
 
-def test_switch_labels_split_into_name_and_explanation():
-    s = BY_KEY["strict_bend_radius"]
-    assert (s.short, s.explanation) == ("Strict Bend Radius", "no bend under Min Bend Radius")
-    assert BY_KEY["layup_seq"].short == "Layup Angles (°)"           # only switches are cut
+def test_labels_are_sentence_case_without_explanations():
+    """UX audit 2026-12-07 (task 8.3): "Fill pockets", not "Fill Pockets (layers
+    take turns …)"; brackets hold only a unit or an axis. The old label stays
+    a search word."""
+    import re
+
+    from cfrp_app.schema import OLD_LABELS, search
+    for s in SETTINGS:
+        for word in s.label.split()[1:]:
+            bare = word.strip("()")
+            assert word == word.lower() or bare.isupper(), (s.key, s.label)
+        assert all(len(inside) <= 8 for inside in re.findall(r"\(([^)]*)\)", s.label)), s.label
+        assert s.short == s.label
+    assert BY_KEY["strict_bend_radius"].label == "Strict bend radius"
+    for key, old in OLD_LABELS.items():
+        assert BY_KEY[key] in search(old.split(" (")[0]), key
 
 
 def test_schema_has_every_panel_row_in_order(panel):

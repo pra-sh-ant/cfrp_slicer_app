@@ -274,6 +274,14 @@ def test_the_palette_ranks_word_starts_first():
     assert rank("zzz", cmds) == []
 
 
+def test_the_palette_finds_a_setting_by_its_old_name(win):
+    """Task 8.3: "Pump-Stall Floor" is now "Lowest feeding speed"; the old
+    name still finds it."""
+    from gui.command_palette import rank
+    found = [c.text for c in rank("pump-stall", win._palette_commands())]
+    assert found and found[0].startswith("Setting: Lowest feeding speed")
+
+
 def test_help_lists_every_shortcut(win):
     from PySide6.QtGui import QKeySequence
     dlg = win.shortcut_map()
