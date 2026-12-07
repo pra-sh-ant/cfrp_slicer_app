@@ -158,6 +158,24 @@ def test_strict_is_off_by_default_in_the_core():
     assert from_legacy_dict({}).strict_bend_radius is False
 
 
+def test_a_tight_start_after_a_hop_over_a_hole_keeps_the_layer():
+    """Found by the property test below (2026-12-07): the 90° serpentine layer
+    starts with a square stub 1.2 mm past its first point, its own hop from the
+    last layer crossing a hole. Its repair could not start a curve before the
+    climb's guard and refused a later start for that hop, so it ended the layer
+    after 23 of its 511 mm."""
+    from tests.test_property_fibre import _plate
+    outline_pts, holes = _plate(63.0, 46.0, (22.0, 37.0, 4.0), (30.0, 36.0, 6.0))
+    cfg = dict(shape="Custom Outline", custom_outline=outline_pts, custom_holes=holes, infill_type=SERP,
+               track_gap=1.59375, min_radius=2.0, layers=2, layup_seq="0, 90", fill_solid=True,
+               fill_centre=False, tracks_per_layer=4, start_x=20.0, start_y=20.0, strict_bend_radius=True)
+    res = slice_part(from_legacy_dict(cfg, layup=[0.0, 90.0]))
+    second = [p for p in res.trajectory if p["layer"] == 2 and not p["is_transition"]]
+    assert sum(p["dist"] for p in second) > 300.0
+    assert _tight_points(res.trajectory, 2.0) == 0
+    assert not any(m.startswith("Bend radius (strict)") for m in res.validation["messages"])
+
+
 @settings(max_examples=10, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(shape=outline(), pattern=st.sampled_from([ARCH, CORNER, FERMAT, SERP, HATCH, AUTO]),
        gap=st.floats(0.9, 1.8), r_min=st.floats(1.0, 3.5), layers=st.integers(1, 3), centre=st.booleans())

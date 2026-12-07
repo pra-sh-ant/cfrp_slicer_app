@@ -288,7 +288,11 @@ def _repair(P, pts, sa, sb, R, r_min, zone, gap, head_s, keep):
     if lost_head < lost_tail and sb + 1.0 < total:
         kj, pj, _ = P.at(sb + 1.0)
         new = [tuple(q) for q in pts[:max(keep, 0)]] + [pj] + [tuple(q) for q in pts[kj + 1:]]
-        if not keep or _hop_ok(tuple(pts[keep - 1]), pj, zone):
+        # A later start is refused when its hop leaves where fibre may lie, unless the
+        # layer's own hop to its first point did too: then it is no worse, and the climb
+        # replaces either (an early end there dropped 488 of a layer's 511 mm).
+        head = tuple(pts[keep - 1]) if keep else None
+        if not keep or _hop_ok(head, pj, zone) or not _hop_ok(head, tuple(pts[keep]), zone):
             return _dedupe(new), low, ("later start", head_s, sb + 1.0)
     ki, pi, _ = P.at(max(sa - 1.0, low))
     new = [tuple(q) for q in pts[:ki + 1]] + [pi]

@@ -38,6 +38,12 @@ outputs identical are listed under "Internal".
   two columns and the print mode list shortens long names.
 - The help and two messages still sent you to the "PCB editor"; the
   workspace is called Board.
+- Strict Bend Radius could drop almost a whole layer: when a layer began with
+  a tight corner just past its start and its own hop from the last layer
+  already crossed a hole, the repair ended the layer there (23 of 511 mm
+  kept on a 90° zigzag layer of a plate with two close holes). It now
+  starts the layer after the corner, as the climb replaces that hop anyway.
+  Found by the random-outline property test.
 
 ### Fixed (phase 7)
 - Board's Ink settings were wider than their panel at any window size, so
