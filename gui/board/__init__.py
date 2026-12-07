@@ -17,8 +17,9 @@ makes a new design (cfrp_core.diw.edit) and pushes the old one on the undo
 stack; the scene is redrawn from the design.
 
 The package (remake plan task 5.1): `editor` (the widget and its layout),
-`canvas`, `palette` (Easy mode and the parts list), `inspector` (Selected
-and Ink settings), `commands` (editing), `render` (drawing and checks),
+`canvas`, `palette` (Easy mode and the parts list), `inspector` (Selected),
+`ink_settings` and `ink_form` (Ink settings, from `cfrp_app.ink_schema`),
+`commands` (editing), `render` (drawing and checks),
 `files` (files, generators, slicing); `common` holds the constants.
 """
 from .editor import PcbEditor

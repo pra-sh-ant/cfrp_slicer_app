@@ -284,11 +284,11 @@ as does a property test on random extruded shapes with holes.
 > - the ink process is a preset like the others (task 7.1).
 >
 > Still open from this phase:
-> - the ink greying rules live in `gui/board/inspector.py` (`_diw_states`),
->   not in `cfrp_core/capabilities.py`;
-> - no machine profile per print mode: the Machine preset is chosen once;
-> - Ink settings are one list, not sections (Materials, Layers, Spacing &
->   checks, Flow start/stop, Curing).
+> - no machine profile per print mode: the Machine preset is chosen once.
+>
+> Done since (remake plan task 8.6): the ink greying rules are in the core
+> (`cfrp_core/diw/states.py`), and Ink settings have sections and levels
+> (`cfrp_app/ink_schema.py`).
 >
 > The Machine & Tools window and the Materials library go with Phase 47, which
 > defines the tools and cure devices they hold.

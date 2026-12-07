@@ -74,6 +74,15 @@ outputs identical are listed under "Internal".
   height and Layer height step). Project files and presets keep both
   settings, every old combination opens and saves back the same, and the
   old names still find the rows.
+- Board's Ink settings are grouped like the part's: Ink & insulation, Lines,
+  Spacing & checks, Speeds, Dispensing, Curing & drying, with Simple /
+  Advanced / Expert, a search and a reset button per setting. Simple lists
+  six settings under the ink preset. Surface height and "Board is carbon
+  fibre" are listed for Electronics only, "Embed after layer" for Embedded.
+  The printer's commands for the ink head (valve, tool, UV on and off), the
+  head offset, the pause before the ink and the ink heads are in their own
+  window, "Ink machine settings…". Projects, ink presets and G-code are
+  unchanged.
 
 ### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than

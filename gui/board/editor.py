@@ -52,12 +52,13 @@ from .common import (
     _step,
 )
 from .files import BoardFiles
+from .ink_settings import BoardInkSettings
 from .inspector import BoardInspector
 from .palette import BoardPalette
 from .render import BoardRender
 
 
-class PcbEditor(BoardPalette, BoardInspector, BoardCommands, BoardRender, BoardFiles, QWidget):
+class PcbEditor(BoardPalette, BoardInspector, BoardInkSettings, BoardCommands, BoardRender, BoardFiles, QWidget):
     """Board editor. `slice_requested(design, diw_config, mode)` asks the
     main window to slice; `design_changed` fires on every edit."""
 

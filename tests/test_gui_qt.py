@@ -467,6 +467,32 @@ def test_ink_heads_stay_with_the_ink_settings(editor):
     assert editor.diw_config().heads == () and editor.d_tool.isEnabled()
 
 
+def test_ink_settings_have_levels_a_search_and_a_machine_window(editor):
+    """Task 8.6: Ink settings from `cfrp_app.ink_schema`: Simple lists about seven, a search finds
+    any setting, the machine's commands and the ink heads are in their own window, each
+    setting has a reset, and every value goes to the config and comes back."""
+    from cfrp_core.diw import DiwConfig
+    form = editor.ink_form
+    assert form.level() == "simple" and form.shown_keys() == [
+        "diel_preset", "conductor_layers", "dielectric", "encapsulate", "line_width", "clearance"]
+    assert form.machine_window.isAncestorOf(editor.d_tool) and form.machine_window.isAncestorOf(editor.heads_editor)
+    form.search("valve on")
+    assert form.machine_note().startswith("Found in Ink machine settings: Valve on")
+    form.search("solvent")                                   # a word of the help: Dry between layers
+    assert form.shown_keys() == ["layer_wait"]
+    form.search("")
+    form.set_level("expert")
+    assert "spread_factor" in form.shown_keys() and "surface_z" not in form.shown_keys()
+    editor.d_lw.setValue(1.0)
+    assert form.reset_shown("line_width") and editor.diw_config().line_width_mm == 1.0
+    form.reset_setting("line_width")
+    assert editor.diw_config().line_width_mm == DiwConfig().line_width_mm and not form.reset_shown("line_width")
+    cfg = DiwConfig(nozzle_mm=0.3, dispense="volumetric", tool_offset=(1.5, -2.0, 0.25), insulation_coverage="board",
+                    resistivity_ohm_mm=0.1, uv_cure_between_layers=True, embed_after_layer=3, layer_wait_s=4.0)
+    editor.load_diw_config(cfg)
+    assert editor.diw_config() == cfg
+
+
 def test_ink_heads_are_edited_in_ink_settings(editor):
     """Remake plan task 7.2: add, edit and remove heads; each ink is printed by one head, always."""
     from cfrp_core.diw import DiwConfig, InkHead

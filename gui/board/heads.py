@@ -1,5 +1,6 @@
-"""Ink heads (remake plan task 7.2): the heads of the ink process, edited at
-the end of Board's Ink settings.
+"""Ink heads (remake plan task 7.2): the heads of the ink process, edited in
+Ink settings' "Ink machine settings" window (task 8.6), under the one-head
+commands.
 
 Off "Several ink heads", the one-head fields of Ink settings apply
 (`DiwConfig.heads` is empty). On, it starts from them as Head 1. Each ink
