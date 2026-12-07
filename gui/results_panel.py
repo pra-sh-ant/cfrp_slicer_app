@@ -30,7 +30,10 @@ from .design.runtime import repolish, set_tone
 from .fibre_chart import FibreChart
 from .viewer_gl import ViewerGL
 
-_KIND_ROLE = {"error": "error", "warning": "warn", "info": "info", "ok": "ok"}
+_KIND_ROLE = {"error": "error", "warning": "warn", "info": None, "ok": "ok"}   # notes: body text (blue = links)
+# The core's pass line (kept for the golden files), in plain words (UX audit 2026-12-07).
+_PLAIN = {"Continuous Flow Verified. Layers are strictly pinned and collision-free.":
+          "One continuous stroke, every bend within the radius, no layer collisions."}
 # Drawn icons, not font glyphs: some fonts have no ⚠ ✖ ℹ and show a box.
 _ICON = {"error": QStyle.SP_MessageBoxCritical, "warning": QStyle.SP_MessageBoxWarning,
          "info": QStyle.SP_MessageBoxInformation, "ok": QStyle.SP_DialogApplyButton}
@@ -228,11 +231,13 @@ class IssuesPanel(QWidget):
             self._add(kind, m, pr, ly)
         for m in list(notes) + list(info):
             self._add("info", m)
+        passed = msgs[0].lstrip("✅ ") if msgs else "All checks passed."
+        passed = _PLAIN.get(passed, passed)
         if not problems:
-            self._add("ok", msgs[0].lstrip("✅ ") if msgs else "All checks passed.")
+            self._add("ok", passed)
         self._set_pill(status)
         n = len(problems)
-        first = problems[0] if problems else (msgs[0].lstrip("✅ ") if msgs else "All checks passed.")
+        first = problems[0] if problems else passed
         more = f"  (+{n - 1} more)" if n > 1 else ""
         self._summary.setText((first[:160] + ("…" if len(first) > 160 else "")) + more)
         self._toggle.setText(_count(n, len(notes) + len(info)))
@@ -276,6 +281,11 @@ class DashboardTab(QScrollArea):
         self._layout.setAlignment(Qt.AlignTop)
         self.setWidget(inner)
         self._labels: list[QWidget] = []
+        self._rows: list[tuple[str, str]] = []
+
+    def rows(self) -> list[tuple[str, str]]:
+        """The summary's rows, top first (name, value; the separator left out)."""
+        return [r for r in self._rows if not r[0].startswith("─")]
 
     def update_stats(self, trajectory: list[dict], gcode: str,
                      constraint_notes, info_notes, print_stats: dict | None = None, extra_rows=()):
@@ -301,15 +311,8 @@ class DashboardTab(QScrollArea):
         vs = [p['v'] for p in trajectory]
         layers = max(p.get('layer', 1) for p in trajectory)
 
-        rows = [
-            ("Points", f"{len(trajectory):,}"),
-            ("Layers", str(layers)),
-            ("X span", f"{min(xs):.1f} – {max(xs):.1f} mm"),
-            ("Y span", f"{min(ys):.1f} – {max(ys):.1f} mm"),
-            ("Z span", f"{min(zs):.2f} – {max(zs):.2f} mm"),
-            ("Speed range", f"{min(vs):.1f} – {max(vs):.1f} mm/s"),
-            ("G-code lines", f"{gcode.count(chr(10)):,}"),
-        ]
+        # What a person plans with first (time, fibre, layers, size); the counts last (UX audit 2.2).
+        rows = []
         if print_stats:
             t = print_stats.get("print_time_s", 0.0)
             fl = print_stats.get("fiber_length_mm", 0.0)
@@ -323,20 +326,33 @@ class DashboardTab(QScrollArea):
             else:
                 time_str = f"{secs}s"
             rows += [
-                ("─" * 20, ""),
                 ("Print time", time_str),
-                ("Fiber length", f"{fl / 1000:.2f} m  ({fl:.0f} mm)"),
-                ("Fiber mass", f"{fm * 1000:.1f} mg  ({fm:.4f} g)"),
+                ("Fibre length", f"{fl / 1000:.2f} m"),
+                ("Fibre mass", f"{fm:.1f} g" if fm >= 0.1 else f"{fm * 1000:.0f} mg"),
             ]
             if "coverage" in print_stats:
                 rows += [
-                    ("Fiber coverage", f"{print_stats['coverage'] * 100:.1f} %  "
+                    ("Fibre coverage", f"{print_stats['coverage'] * 100:.1f} %  "
                                        f"(worst L{print_stats['worst_layer']}: "
                                        f"{print_stats['worst_coverage'] * 100:.1f} %)"),
                     ("Tow overlap", f"{print_stats['overlap'] * 100:.1f} %"),
                 ]
+        rows += [
+            ("Layers", str(layers)),
+            ("Size", f"{max(xs) - min(xs):.1f} x {max(ys) - min(ys):.1f} x {max(zs) - min(zs):.2f} mm"),
+        ]
         rows += list(extra_rows)
+        rows += [
+            ("─" * 20, ""),                                # details: the counts last
+            ("X span", f"{min(xs):.1f} – {max(xs):.1f} mm"),
+            ("Y span", f"{min(ys):.1f} – {max(ys):.1f} mm"),
+            ("Z span", f"{min(zs):.2f} – {max(zs):.2f} mm"),
+            ("Speed range", f"{min(vs):.1f} – {max(vs):.1f} mm/s"),
+            ("Points", f"{len(trajectory):,}"),
+            ("G-code lines", f"{gcode.count(chr(10)):,}"),
+        ]
 
+        self._rows = list(rows)
         for key, val in rows:
             if key.startswith("─"):
                 sep = QLabel()
@@ -361,8 +377,7 @@ class DashboardTab(QScrollArea):
         for note in list(constraint_notes) + list(info_notes):
             lbl = QLabel(f"•  {note}")                  # not ℹ: missing from some fonts (a box)
             lbl.setWordWrap(True)
-            lbl.setContentsMargins(4, 4, 4, 4)
-            set_tone(lbl, "info")
+            lbl.setContentsMargins(4, 4, 4, 4)                # body text: blue is for links
             self._layout.addWidget(lbl)
             self._labels.append(lbl)
 

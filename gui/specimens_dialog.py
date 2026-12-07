@@ -35,6 +35,7 @@ from PySide6.QtWidgets import (
     QSplitter,
     QTableWidget,
     QTableWidgetItem,
+    QToolButton,
     QVBoxLayout,
     QWidget,
 )
@@ -183,6 +184,16 @@ class SpecimenForm(QWidget):
         self.count.setValue(12)
         self.count.setToolTip("Specimens per level. 1 with no spares = a single specimen per file.")
         form.addRow("Per level", self.count)
+        # Simple: the specimen, its thickness, the levels and how many; the rest folds away (UX audit 2.4).
+        self.more_btn = QToolButton()
+        self.more_btn.setObjectName("sectionHeader")
+        self.more_btn.setText("More options")
+        self.more_btn.setCheckable(True)
+        self.more_btn.setToolButtonStyle(Qt.ToolButtonTextBesideIcon)
+        self.more_btn.setArrowType(Qt.RightArrow)
+        self.more_btn.setToolTip("Project code, layer height, spares, spacing, bed margin, mixed beds, "
+                                 "outline pad and the yarn for the fibre volume")
+        self.more_btn.toggled.connect(self.set_more_options)
         # Too many for the bed: said here, at the cause, with the fix (one click).
         self.count_note = QLabel()
         self.count_note.setWordWrap(True)
@@ -222,7 +233,7 @@ class SpecimenForm(QWidget):
         self.seed.setToolTip("Same seed, same bed: it is written in the report.")
         form.addRow("Seed", self.seed)
         # the seed only means something while the levels are shuffled (controls audit C6)
-        self.randomise.toggled.connect(lambda on: form.setRowVisible(self.seed, on))
+        self.randomise.toggled.connect(lambda _on: self.set_more_options(self.more_btn.isChecked()))
         self.pad = QComboBox()
         self.pad.addItem("Nominal (on the outline)", "nominal")
         self.pad.addItem("Fill (solid, part larger)", "fill")
@@ -240,6 +251,14 @@ class SpecimenForm(QWidget):
         self.density.setSpecialValueText(NOT_SET)
         self.density.setToolTip("Fibre density, for the nominal Vf. Optional.")
         form.addRow("Fibre density", self.density)
+        # the fold sits under Per level: Project and Layer height move down into it
+        for w in (self.project, self.layer_h):
+            taken = form.takeRow(w)
+            form.insertRow(form.getWidgetPosition(self.spares)[0], taken.labelItem.widget(), w)
+        self._more_rows = (self.project, self.layer_h, self.spares, self.gap, self.margin, self.mix,
+                           self.randomise, self.seed, self.pad, self.tex, self.density)
+        form.insertRow(form.getWidgetPosition(self.project)[0], self.more_btn)
+        self.set_more_options(False)
 
         # The full plan: sizes, layers, pad, the template's warnings.
         self.plan_lbl = QLabel()
@@ -252,6 +271,13 @@ class SpecimenForm(QWidget):
         self.footer = QWidget()
         foot = QVBoxLayout(self.footer)
         foot.setContentsMargins(0, 6, 0, 0)
+        # The template's warnings, at the button that prints them (not at the end of the form).
+        self.warnings_lbl = QLabel()
+        self.warnings_lbl.setWordWrap(True)
+        self.warnings_lbl.setAccessibleName("Warnings")
+        set_tone(self.warnings_lbl, "warn")
+        self.warnings_lbl.setVisible(False)
+        foot.addWidget(self.warnings_lbl)
         self.summary = QLabel()
         self.summary.setAccessibleName("Job summary")
         foot.addWidget(self.summary)
@@ -424,25 +450,44 @@ class SpecimenForm(QWidget):
             self.asked = per_file
             lines.append(f"{files} file(s), {per_file} specimen(s) each, on {bed} (Machine settings).")
             set_tone(self.plan_lbl, None)
-            self.plan_lbl.setText("\n".join(lines))
+            self.plan_lbl.setText("\n".join(line for line in lines if not line.startswith("  !")))   # warnings: at Write
             try:
                 self.pages = preview_job(job, self._base(), machine, self._root)   # the bed must lay out too
             except DoesNotFit as exc:
                 self._too_many(job, exc, machine)
                 return
-            warn = sum(line.startswith("  !") for line in lines)
+            warns = [line[4:] for line in lines if line.startswith("  !")]
+            self._show_warnings(warns)
+            n_warn = f"{len(warns)} warning{'' if len(warns) == 1 else 's'}"
             self._set_summary(f"{files} file(s) x {per_file} specimen(s): ready"
-                              + (f"; {warn} warning(s), see the plan at the end of the form" if warn else "")
-                              + f" · {bed}", ok=True)
+                              + (f"; {n_warn} (above)" if warns else "") + f" · {bed}", ok=True)
             self.write_btn.setEnabled(self._worker is None)
         except ValueError as exc:
             self.pages, self.error = [], str(exc).split("\n")[0]
             self.plan_lbl.setText("")
+            self._show_warnings([])
             self._set_summary("Cannot print this: " + self.error, ok=False)
             self.write_btn.setEnabled(False)
         else:
             self.error = ""
         self.changed.emit()
+
+    def set_more_options(self, on: bool) -> None:
+        """Show the options past the simple four (the seed only while levels are shuffled)."""
+        if self.more_btn.isChecked() != on:
+            self.more_btn.setChecked(on)                  # comes back here through toggled
+            return
+        self.more_btn.setArrowType(Qt.DownArrow if on else Qt.RightArrow)
+        for w in self._more_rows:
+            self._form.setRowVisible(w, on and (w is not self.seed or self.randomise.isChecked()))
+
+    def warnings_text(self) -> str:
+        """The warnings shown above Write files ("" when none)."""
+        return "" if self.warnings_lbl.isHidden() else self.warnings_lbl.text()
+
+    def _show_warnings(self, warns) -> None:
+        self.warnings_lbl.setText("\n".join(f"• {w}" for w in warns))
+        self.warnings_lbl.setVisible(bool(warns))
 
     def _too_many(self, job, exc: DoesNotFit, machine):
         """Say it at Per level, with the largest job that fits as the fix,

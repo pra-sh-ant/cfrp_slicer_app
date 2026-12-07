@@ -13,11 +13,23 @@ from cfrp_app import schema
 from cfrp_core.calibration import COUPONS, MEASURES, coupon_instructions
 
 _TITLES = {
-    "pump_floor": "Pump-stall floor",
+    "pump_floor": "Lowest feeding speed",
     "bend_radius": "Min bend radius",
     "pressure_advance": "Pressure advance",
     "track_gap": "Track gap",
 }
+
+
+def plain_instructions(kind: str) -> str:
+    """The coupon's instructions as the card shows them: the settings by their
+    names in the panel, and "slow, then fast" for "slow -> fast" (no arrow
+    glyph: some fonts lack it). The G-code header keeps the core's text."""
+    text = " ".join(coupon_instructions(kind)).replace(" -> ", ", then ")
+    names = {old.split(" (")[0]: schema.BY_KEY[k].label for k, old in schema.OLD_LABELS.items()}
+    names.update({s.label.title(): s.label for s in schema.SETTINGS})          # "Track Gap" -> "Track gap"
+    for old in sorted(names, key=len, reverse=True):
+        text = text.replace(old, names[old])
+    return text
 
 
 class CalibratePage(QWidget):
@@ -62,7 +74,7 @@ class CalibratePage(QWidget):
             unit = f" ({setting.unit})" if setting.unit else ""
             measures = QLabel(f"Measures: {setting.label}{unit}")
             self._measures[kind] = measures
-            how = QLabel(" ".join(coupon_instructions(kind)))
+            how = QLabel(plain_instructions(kind))
             how.setWordWrap(True)
             how.setObjectName("hint")
             btn = QPushButton("Write G-code…")

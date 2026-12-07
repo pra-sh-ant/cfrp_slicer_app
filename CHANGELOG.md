@@ -83,6 +83,19 @@ outputs identical are listed under "Internal".
   head offset, the pause before the ink and the ink heads are in their own
   window, "Ink machine settings…". Projects, ink presets and G-code are
   unchanged.
+- Preview's summary starts with what you plan with: print time, fibre length,
+  fibre mass (in grams, one decimal: "11.2 g"), layers and size; the spans,
+  points and G-code lines come last. "Fibre" everywhere. A clean slice says
+  "One continuous stroke, every bend within the radius, no layer
+  collisions." Notes are in body text; blue is kept for links.
+- An empty board says "Add parts and wires (steps 3–4), or load the
+  Example." instead of a yellow warning; Checks lists notes and wires in
+  body text.
+- Test prints: Simple shows the specimen, thickness, fibre levels and how
+  many per level; the rest is under "More options". The template's warnings
+  are shown above Write files, not at the end of the form.
+- Calibrate cards use the panel's names ("Set Lowest feeding speed to…")
+  and say "slow, then fast, then slow".
 
 ### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than

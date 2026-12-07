@@ -1173,7 +1173,7 @@ class MainWindow(QMainWindow):
 
         lines = [
             "<b>CFRP Slicer Pro</b>",
-            "Continuous Fiber Reinforced Polymer multi-layer slicer",
+            "Continuous Fibre Reinforced Polymer multi-layer slicer",
             f"Version {cfrp_core.__version__}",
             "",
             f"Python {sys.version.split()[0]}",

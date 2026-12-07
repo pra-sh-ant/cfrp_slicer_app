@@ -233,6 +233,8 @@ def test_specimens_show_seed_and_file_list_only_when_they_apply(app, tmp_path):
     form = page.form
     form.select_template("D7264-FLEX-32")
     form.thickness.setValue(1.6)
+    assert not form.randomise.isVisibleTo(page)              # under More options (task 8.7)
+    form.set_more_options(True)
     form.randomise.setChecked(False)
     assert not form.seed.isVisibleTo(page)
     form.randomise.setChecked(True)

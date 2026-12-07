@@ -1833,6 +1833,58 @@ def test_prepare_and_preview_fit_a_1280_wide_screen(win):
 _GLYPHS = re.compile("[\u2100-\u214f\u2190-\u21ff\u2300-\u23ff\u25a0-\u27bf\u2900-\u297f\u2b00-\u2bff\U0001f300-\U0001faff]")
 
 
+def test_the_preview_summary_puts_time_and_fibre_first_in_plain_words(app):
+    """Task 8.7 (UX audit 2.2): print time, fibre length and mass, layers and size first, the
+    counts last; "Fibre"; grams to one decimal; the pass line in plain words; notes in body text."""
+    from gui.results_panel import DashboardTab, IssuesPanel
+    traj = [dict(x=0.0, y=0.0, z=0.2, v=10.0, layer=1), dict(x=135.0, y=25.0, z=1.6, v=20.0, layer=8)]
+    dash = DashboardTab()
+    dash.update_stats(traj, "G1 X0" + chr(10) + "G1 X1" + chr(10), [], ["a note"],
+                      {"print_time_s": 3725.0, "fiber_length_mm": 12345.0, "fiber_mass_g": 11.2494})
+    rows = dash.rows()
+    assert [k for k, _ in rows[:5]] == ["Print time", "Fibre length", "Fibre mass", "Layers", "Size"]
+    assert dict(rows)["Fibre mass"] == "11.2 g" and dict(rows)["Fibre length"] == "12.35 m"
+    assert [k for k, _ in rows[-2:]] == ["Points", "G-code lines"]
+    status = IssuesPanel()
+    status.set_result({"status": "Pass", "messages": [
+        "✅ Continuous Flow Verified. Layers are strictly pinned and collision-free."]}, notes=["a note"])
+    assert status.summary_text() == "One continuous stroke, every bend within the radius, no layer collisions."
+    from PySide6.QtWidgets import QLabel
+    note = next(lbl for lbl in status.findChildren(QLabel) if lbl.text() == "a note")
+    assert note.property("tone") == ""                       # body text: blue is for links
+    assert all(lbl.property("tone") in (None, "") for lbl in dash.findChildren(QLabel) if "a note" in lbl.text())
+
+
+def test_an_empty_board_says_what_to_do_not_a_warning(editor):
+    editor.new_design()
+    assert "Add parts and wires" in editor.drc_status.text() and "Printable, but" not in editor.drc_status.text()
+    assert not any("nothing to print in ink" in editor.drc_list.item(i).text()
+                   for i in range(editor.drc_list.count()))
+
+
+def test_calibrate_cards_use_the_panel_names_and_no_arrows():
+    from gui.calibrate_page import plain_instructions
+    text = plain_instructions("pump_floor")
+    assert "Set Lowest feeding speed to" in text and "Pump-Stall" not in text
+    assert "slow, then fast, then slow" in plain_instructions("pressure_advance")
+    assert "->" not in " ".join(plain_instructions(k) for k in ("bend_radius", "track_gap"))
+
+
+def test_test_prints_fold_the_extra_options_and_warn_at_the_button(app, tmp_path):
+    from cfrp_core import ProcessConfig
+    from cfrp_core.specimens import SPECIMEN_MACHINE
+    from gui.specimens_dialog import SpecimensPage
+    page = SpecimensPage(ProcessConfig, lambda: SPECIMEN_MACHINE, root=tmp_path)
+    form = page.form
+    shown = [w for w in (form.template, form.thickness, form.levels, form.count, form.project, form.layer_h,
+                         form.spares, form.pad, form.tex) if w.isVisibleTo(page)]
+    assert shown == [form.template, form.thickness, form.levels, form.count]
+    form.set_more_options(True)
+    assert form.project.isVisibleTo(page) and form.layer_h.isVisibleTo(page) and form.tex.isVisibleTo(page)
+    form._show_warnings(["Too thin for the template's span"])
+    assert form.warnings_text() == "• Too thin for the template's span" and "plan at the end" not in form.summary.text()
+
+
 def test_no_symbol_glyphs_in_the_app(win):
     from PySide6.QtGui import QAction
     from PySide6.QtWidgets import QAbstractButton, QGroupBox, QLabel, QListWidget

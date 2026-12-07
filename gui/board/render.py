@@ -23,7 +23,6 @@ from cfrp_core.diw import edit as ed
 from cfrp_core.diw.design import crossovers, pad_shape, trace_shape
 from cfrp_core.diw.router import ratsnest as ed_ratsnest
 
-from ..design.runtime import color as theme_color
 from ..design.runtime import css
 from .common import (
     _COL,
@@ -175,27 +174,28 @@ class BoardRender:
         self.last_drc = res
         self._ink_edited()
         self.drc_list.clear()
+        d = self.design
+        empty = not d.pads and not d.traces and not getattr(d, "zones", ())     # nothing in ink yet: not a warning
         color = css({"Pass": "ok", "Warning": "warn", "Fail": "error"}[res["status"]])
         plain = {"Pass": "All good: nothing touches, everything fits on the board.",
                  "Warning": "Printable, but check the yellow notes below.",
                  "Fail": "Fix the red problems below before printing."}[res["status"]]
+        if empty and res["status"] != "Fail":
+            color, plain = css("text"), "Add parts and wires (steps 3–4), or load the Example."
         self.drc_status.setText(f"<b style='color:{color}'>{plain}</b><br>{len(self.design.pads)} pads, "
                                 f"{len(self.design.traces)} wires, {len(self.design.holes)} holes, "
                                 f"{len(res['nets'])} connection(s)")
         if hasattr(self, "e_check"):
             self.e_check.setText(f"<b style='color:{color}'>{plain}</b>")
         for m in res["messages"]:
-            if res["status"] == "Pass":
+            if res["status"] == "Pass" or (empty and res["status"] != "Fail"):
                 continue
             it = QListWidgetItem("• " + m)
             it.setForeground(QColor(color))
             self.drc_list.addItem(it)
         for n in res.get("notes", ()):
-            it = QListWidgetItem("• " + n)      # not ℹ: missing from some fonts
-            it.setForeground(theme_color("info"))
-            self.drc_list.addItem(it)
+            self.drc_list.addItem(QListWidgetItem("• " + n))      # not ℹ: missing from some fonts; body text
         for t in res["traces"]:
             it = QListWidgetItem(f"• {t['name']}: {t['length_mm']:.1f} mm long, about {_ohms(t['resistance_ohm'])}, "
                                  f"up to {t['capacity_a']:.2g} A" + (" (level 2)" if t.get("level") == 2 else ""))
-            it.setForeground(theme_color("info"))
             self.drc_list.addItem(it)
