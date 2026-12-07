@@ -305,6 +305,59 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
 )
 
 
+@dataclass(frozen=True)
+class Merged:
+    """Two settings shown as one row (UX audit 2026-12-07, task 8.5). Both keep
+    their keys and values in files; `merged_shown` gives the row's value and
+    `merged_split` the settings an edit of the row sets (only what it says:
+    switching a pause off keeps its distance)."""
+    name: str
+    label: str
+    keys: tuple[str, str]              # (the value, the switch)
+    kind: str                          # see merged_shown
+    choices: tuple[str, ...] = ()
+
+
+BEND_CHOICES = ("Strict", "Zigzag turns only", "Allow tighter")
+MERGED: tuple[Merged, ...] = (
+    Merged("fill", "Fill", ("tracks_per_layer", "fill_solid"), "solid_or_value"),
+    Merged("bend", "Bend radius", ("zigzag_respect_radius", "strict_bend_radius"), "choice", BEND_CHOICES),
+    Merged("growth", "Layer height growth", ("layer_height_step", "adaptive_layers"), "switch_and_value"),
+    Merged("pause_distance", "Pause by distance", ("clean_every_m", "clean_by_distance"), "off_or_value"),
+    Merged("pause_time", "Pause by time", ("clean_every_min", "clean_by_time"), "off_or_value"),
+)
+MERGED_BY_KEY: dict[str, Merged] = {k: m for m in MERGED for k in m.keys}
+
+
+def merged_shown(m: Merged, values: dict):
+    """The row's value for the two settings' values (as their fields show them):
+    solid_or_value: 0 for solid, else the tracks; off_or_value: 0 for off, else
+    the value; choice: Strict / Zigzag turns only / Allow tighter;
+    switch_and_value: (on, value)."""
+    value, switch = values[m.keys[0]], bool(values[m.keys[1]])
+    if m.kind == "solid_or_value":
+        return 0 if switch else value
+    if m.kind == "off_or_value":
+        return value if switch else 0
+    if m.kind == "choice":
+        return m.choices[0] if switch else m.choices[1] if value else m.choices[2]
+    return (switch, value)
+
+
+def merged_split(m: Merged, shown) -> dict:
+    """The settings an edit of the row to `shown` sets (inverse of merged_shown)."""
+    vk, sk = m.keys
+    if m.kind == "solid_or_value":
+        return {sk: True} if shown == 0 else {sk: False, vk: shown}
+    if m.kind == "off_or_value":
+        return {sk: False} if shown == 0 else {sk: True, vk: shown}
+    if m.kind == "choice":
+        i = m.choices.index(shown)
+        return {sk: True} if i == 0 else {sk: False, vk: i == 1}
+    on, value = shown
+    return {sk: bool(on), vk: value}
+
+
 def _path(key: str) -> str:
     p = _MACHINE_PATHS.get(key) or config_path(key)
     if p is None:

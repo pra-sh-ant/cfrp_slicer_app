@@ -191,12 +191,66 @@ def test_search_filters_rows(panel):
 
 
 def test_sub_settings_hide_until_their_switch_is_on(panel):
-    assert not panel.row_shown("clean_every_m") and not panel.row_shown("clean_pause_s")
-    panel.set_setting("clean_by_distance", True)
-    assert panel.row_shown("clean_every_m") and panel.row_shown("clean_pause_s")
-    assert not panel.row_shown("zigzag_respect_radius")      # Strict Bend Radius covers it
-    panel.set_setting("strict_bend_radius", False)
-    assert panel.row_shown("zigzag_respect_radius")
+    assert not panel.row_shown("clean_pause_s")
+    panel.set_merged("pause_distance", 5.0)
+    assert panel.row_shown("clean_pause_s")
+
+
+def test_four_pairs_are_one_row_each(panel):
+    """Task 8.5: Fill (solid / tracks), Bend radius (strict / zigzag turns
+    only / allow tighter) and the two pauses (off / every …) are one row each;
+    an edit sets only what it says."""
+    merged = ("fill_solid", "tracks_per_layer", "strict_bend_radius", "zigzag_respect_radius",
+              "clean_by_distance", "clean_every_m", "clean_by_time", "clean_every_min")
+    assert not any(panel.row_shown(k) for k in merged)
+    assert all(panel.merged_row_shown(n) for n in ("fill", "bend", "pause_distance", "pause_time"))
+    panel.set_merged("fill", 0)
+    assert panel.setting("fill_solid") and panel.merged_text("fill") == "solid"
+    panel.set_merged("fill", 5)
+    assert not panel.setting("fill_solid") and panel.setting("tracks_per_layer") == 5
+    assert panel.merged_text("fill") == "5 tracks"
+    panel.set_merged("bend", "Zigzag turns only")
+    assert (panel.setting("strict_bend_radius"), panel.setting("zigzag_respect_radius")) == (False, True)
+    panel.set_merged("pause_distance", 2.5)
+    assert panel.setting("clean_by_distance") and panel.setting("clean_every_m") == 2.5
+    panel.set_merged("pause_distance", 0)
+    assert not panel.setting("clean_by_distance") and panel.setting("clean_every_m") == 2.5
+    assert panel.merged_text("pause_distance") == "off"
+    panel.search_settings("fill solid")                      # an old name finds its row
+    assert panel.merged_row_shown("fill") and not panel.merged_row_shown("bend")
+    panel.search_settings("")
+
+
+def test_merged_rows_keep_every_old_combination(panel):
+    from itertools import product
+    for solid, tracks, strict, zz, on, metres in product((False, True), (3, 7), (False, True), (False, True),
+                                                         (False, True), (0.5, 5.0)):
+        stored = {"fill_solid": solid, "tracks_per_layer": tracks, "strict_bend_radius": strict,
+                  "zigzag_respect_radius": zz, "clean_by_distance": on, "clean_every_m": metres}
+        panel.load_params(stored)
+        assert {k: panel.get_params()[k] for k in stored} == stored
+
+
+def test_layer_height_growth_is_one_row(panel):
+    panel.set_setting("shape", "Hollow Cylinder (Z)")
+    assert panel.merged_row_shown("growth") and not panel.row_shown("adaptive_layers")
+    assert panel.merged_text("fill") == "7 tracks" and panel.merged_minimum("fill") == 1   # no "solid" on a shell
+    panel.set_merged("growth", (True, 2.0))
+    assert panel.setting("adaptive_layers") and panel.setting("layer_height_step") == 2.0
+    assert panel.row_shown("layer_height_limit")
+
+
+def test_a_merged_row_resets_focuses_and_shows_problems_as_one(panel):
+    panel.set_merged("fill", 0)
+    panel.set_merged("pause_time", 12.0)
+    panel.reset_merged("fill")
+    assert (panel.setting("fill_solid"), panel.setting("tracks_per_layer")) == (False, 7)
+    assert panel.setting("clean_by_time")                     # the other rows keep their edits
+    assert panel.focus_setting("strict_bend_radius")          # the palette finds the merged row
+    assert panel.mark_problems("Tracks per layer must be greater than 0") == ["tracks_per_layer"]
+    assert panel.setting_marked("tracks_per_layer") and panel.setting_marked("fill_solid")
+    panel.clear_problems()
+    assert not panel.setting_marked("tracks_per_layer")
 
 
 def test_first_layer_solid_loads_as_one_bottom_skin(panel):

@@ -65,6 +65,15 @@ outputs identical are listed under "Internal".
   speeds in mm/s (1 and 10, were 60 and 600 mm/min). Only the fields change:
   project files, presets and the G-code keep the old units, and a value
   shows and saves back unchanged.
+- Four pairs of settings are one row each. Fill: a number of tracks, or
+  "solid" below 1 (was Tracks per layer and Fill solid; no "solid" on a
+  shell). Bend radius: Strict, Zigzag turns only or Allow tighter (was
+  Strict bend radius and Zigzag keeps the bend radius). Pause by distance
+  and Pause by time: "off" or a value (were a switch and a value each).
+  Layer height growth: a switch and the % per layer (was Adaptive layer
+  height and Layer height step). Project files and presets keep both
+  settings, every old combination opens and saves back the same, and the
+  old names still find the rows.
 
 ### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than

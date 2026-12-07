@@ -53,7 +53,8 @@ from .design.icons import set_icon
 from .design.runtime import color as theme_color
 from .design.runtime import set_problem
 from .eliding_combo import ElidingComboBox
-from .settings_help import HELP
+from .merged_rows import MergedField
+from .settings_help import HELP, MERGED_HELP
 from .text_table import TextTable
 
 _FLAT_SPECIALTY = SPECIALTY_SHAPES - REVOLVE_SHAPES  # just Mushroom now
@@ -102,6 +103,23 @@ _WINDOWED = "Machine"                                         # the section in a
 # Settings edited in a view of their own instead of a row: the height ranges
 # are the Layer Stack beside the 3D view (gui/fibre_stack.py).
 EDITED_ELSEWHERE = frozenset({"height_ranges"})
+
+
+def field_default_text(m: schema.Merged) -> str:
+    """A merged row's default, as it shows it ("7 tracks", "Strict", "off")."""
+    values = {k: schema.BY_KEY[k].default for k in m.keys}
+    shown = schema.merged_shown(m, values)
+    if m.kind == "choice":
+        return shown
+    if m.kind == "switch_and_value":
+        on, value = shown
+        return f"{value:g} % per layer" if on else "off"
+    if shown == 0:
+        return "solid" if m.kind == "solid_or_value" else "off"
+    unit = schema.BY_KEY[m.keys[0]].unit
+    if m.kind == "solid_or_value":
+        return f"{shown} track" + ("" if shown == 1 else "s")
+    return f"{shown:g} {unit}".strip()
 # The level in words at the end of a row's tooltip (the A / E letters went in task 8.3).
 _LEVEL_TIP = {"simple": "", "advanced": "Advanced setting: listed in Advanced and Expert.",
               "expert": "Expert setting: listed in Expert only."}
@@ -238,6 +256,11 @@ class ControlsPanel(QWidget):
         self._below: dict[str, QWidget] = {}        # key -> its table, on a row of its own
         self._labels: list[QLabel] = []                            # the label column
         self._shown: dict[str, bool] = {}
+        # merged rows (task 8.5): name -> (label, field, section, reset); both settings keep their
+        # own (never listed) rows as the values
+        self._merged: dict[str, tuple[QLabel, MergedField, _Section, QToolButton]] = {}
+        self._merged_shown: dict[str, bool] = {}
+        self._solid_ok = True                                  # Fill may say "solid" (not on a shell)
         self._shapes: dict[str, frozenset | None] = {}        # key -> shapes the row is shown for
         self._show_when: dict[str, object] = {}               # key -> predicate(raw params) -> bool
         self._sections: list[_Section] = []
@@ -565,8 +588,12 @@ class ControlsPanel(QWidget):
             key = legacy_key(path)
             if key in self._rows and key not in keys:
                 keys.append(key)
+        marked = set()
         for key in keys:
-            lbl, w, sec = self._rows[key]
+            lbl, w, sec = self._row_widgets(key)
+            if id(w) in marked:                       # both settings of one merged row
+                continue
+            marked.add(id(w))
             self._problems[key] = w.toolTip()
             set_problem(lbl, True)
             set_problem(w, True)
@@ -574,12 +601,21 @@ class ControlsPanel(QWidget):
             sec.set_open(True)
         listed = [k for k in keys if self._rows[k][2] is not self._machine_sec]
         if listed:
-            self._scroll.ensureWidgetVisible(self._rows[listed[0]][1], 0, 40)
+            self._scroll.ensureWidgetVisible(self._row_widgets(listed[0])[1], 0, 40)
         return keys
+
+    def _row_widgets(self, key: str):
+        """(label, field, section) of the row a setting is edited in: its
+        merged row for the settings of one (task 8.5)."""
+        m = schema.MERGED_BY_KEY.get(key)
+        if m is not None:
+            lbl, field, sec, _reset = self._merged[m.name]
+            return lbl, field, sec
+        return self._rows[key]
 
     def clear_problems(self):
         for key, tip in self._problems.items():
-            lbl, w, _ = self._rows[key]
+            lbl, w, _ = self._row_widgets(key)
             set_problem(lbl, False)
             set_problem(w, False)
             w.setToolTip(tip)
@@ -606,17 +642,7 @@ class ControlsPanel(QWidget):
             row.addStretch(1)
         else:
             row.addWidget(widget, 1)
-        reset = QToolButton()
-        reset.setObjectName("resetBtn")
-        set_icon(reset, "reset", role="info")
-        reset.setFixedSize(22, 22)
-        reset.setAccessibleName(f"Reset {s.short}")
-        reset.setToolTip("Back to the default")
-        reset.clicked.connect(lambda _=False, k=s.key: self.reset_setting(k))
-        keep = reset.sizePolicy()
-        keep.setRetainSizeWhenHidden(True)
-        reset.setSizePolicy(keep)
-        reset.setVisible(False)
+        reset = self._reset_button(s.short, lambda _=False, k=s.key: self.reset_setting(k))
         row.addWidget(reset)
         sec.form.addRow(lbl, cell)
         if isinstance(widget, TextTable):
@@ -633,6 +659,64 @@ class ControlsPanel(QWidget):
         if s.key in _ATTR:
             setattr(self, _ATTR[s.key], widget)
         return widget
+
+    @staticmethod
+    def _reset_button(name: str, slot) -> QToolButton:
+        reset = QToolButton()
+        reset.setObjectName("resetBtn")
+        set_icon(reset, "reset", role="info")
+        reset.setFixedSize(22, 22)
+        reset.setAccessibleName(f"Reset {name}")
+        reset.setToolTip("Back to the default")
+        reset.clicked.connect(slot)
+        keep = reset.sizePolicy()
+        keep.setRetainSizeWhenHidden(True)
+        reset.setSizePolicy(keep)
+        reset.setVisible(False)
+        return reset
+
+    def _add_merged(self, sec, m: schema.Merged):
+        """A row that edits two settings (Fill, Bend radius, Layer height
+        growth, the pauses): its label, its field and its reset button."""
+        lbl = _RowLabel(m.label)
+        lbl.setObjectName("settingLabel")
+        lbl.setWordWrap(True)
+        self._labels.append(lbl)
+        cell = QWidget()
+        cell.setObjectName("settingCell")
+        row = QHBoxLayout(cell)
+        row.setContentsMargins(0, 0, 0, 0)
+        row.setSpacing(4)
+        field = MergedField(m)
+        field.edited.connect(lambda shown, m=m: self._merged_edit(m, shown))
+        if field.check is not None:                       # the label flips the switch, as a switch row's does
+            lbl.clicked.connect(lambda f=field: f.isEnabled() and f.check.toggle())
+        row.addWidget(field, 1)
+        reset = self._reset_button(m.label, lambda _=False, n=m.name: self.reset_merged(n))
+        row.addWidget(reset)
+        sec.form.addRow(lbl, cell)
+        self._merged[m.name] = (lbl, field, sec, reset)
+
+    def _merged_values(self, m: schema.Merged) -> dict:
+        return {k: self.setting(k) for k in m.keys}
+
+    def _set_quietly(self, values: dict) -> None:
+        """Set fields without their signals (the caller emits once)."""
+        for key, value in values.items():
+            w = self._rows[key][1]
+            w.blockSignals(True)
+            if isinstance(w, QCheckBox):
+                w.setChecked(bool(value))
+            else:
+                w.setValue(value)
+            w.blockSignals(False)
+
+    def _merged_edit(self, m: schema.Merged, shown) -> None:
+        values = schema.merged_split(m, shown)
+        if m.kind == "solid_or_value" and not self._solid_ok:     # a shell: only the track count
+            values = {m.keys[0]: shown}
+        self._set_quietly(values)
+        self._emit()
 
     def _plain_label(self, text):
         lbl = QLabel(text)
@@ -726,6 +810,9 @@ class ControlsPanel(QWidget):
             for s in schema.SETTINGS:
                 if s.section != title:
                     continue
+                m = schema.MERGED_BY_KEY.get(s.key)
+                if m is not None and m.name not in self._merged:      # the merged row, where its first setting was
+                    self._add_merged(sec, m)
                 self._add(sec, s, self._field(s))
                 if s.key == "infill_type":
                     self.infill_hint = QLabel("")
@@ -752,6 +839,9 @@ class ControlsPanel(QWidget):
         it is cleared. False when it does not apply to this part."""
         if key not in self._rows:
             return False
+        m = schema.MERGED_BY_KEY.get(key)
+        if m is not None:
+            return self._focus_merged(m)
         if self._rows[key][2] is self._machine_sec:
             if not self._shown.get(key):
                 return False
@@ -769,6 +859,20 @@ class ControlsPanel(QWidget):
         sec.set_open(True)
         self._scroll.ensureWidgetVisible(widget, 0, 40)
         widget.setFocus(Qt.ShortcutFocusReason)
+        return True
+
+    def _focus_merged(self, m: schema.Merged) -> bool:
+        if not self._merged_shown.get(m.name) and self._search_text:
+            self._search.clear()
+        low = min((schema.BY_KEY[k].level for k in m.keys), key=schema.LEVELS.index)
+        if not self._merged_shown.get(m.name) and schema.LEVELS.index(low) > schema.LEVELS.index(self._level):
+            self.set_level(low)
+        if not self._merged_shown.get(m.name):
+            return False
+        _lbl, field, sec, _reset = self._merged[m.name]
+        sec.set_open(True)
+        self._scroll.ensureWidgetVisible(field, 0, 40)
+        field.box.setFocus(Qt.ShortcutFocusReason)
         return True
 
     def set_level(self, level: str) -> None:
@@ -803,6 +907,38 @@ class ControlsPanel(QWidget):
     def reset_setting(self, key: str) -> None:
         """One setting back to its default (its own undo step)."""
         self.commit_setting(key, schema.BY_KEY[key].default)
+
+    def reset_merged(self, name: str) -> None:
+        """Both settings of a merged row back to their defaults (one undo step)."""
+        m = next(m for m in schema.MERGED if m.name == name)
+        if self._hist_timer.isActive():
+            self._hist_timer.stop()
+            self._record()
+        self._set_quietly({k: schema.BY_KEY[k].default for k in m.keys})
+        self._emit()
+        self._hist_timer.stop()
+        self._record()
+
+    def set_merged(self, name: str, shown) -> None:
+        """Edit a merged row as a user would: 0 = solid / off, a number, a
+        Bend radius choice, or (on, % per layer) for Layer height growth."""
+        _lbl, field, _sec, _reset = self._merged[name]
+        if field.m.kind == "choice" and shown not in field.m.choices:
+            raise ValueError(f"{name}: {shown!r} is not one of the choices")
+        self._merged_edit(field.m, shown)
+
+    def merged_row_shown(self, name: str) -> bool:
+        return self._merged_shown.get(name, False)
+
+    def merged_text(self, name: str) -> str:
+        """What the row shows ("solid", "5 tracks", "off", "Strict" …)."""
+        return self._merged[name][1].text()
+
+    def merged_minimum(self, name: str):
+        return self._merged[name][1].minimum()
+
+    def merged_names(self) -> list[str]:
+        return list(self._merged)
 
     def modified_marked(self, key: str) -> bool:
         """The row's label shows the "changed from default" style."""
@@ -849,6 +985,12 @@ class ControlsPanel(QWidget):
             too_wide = max((fm.horizontalAdvance(w) for w in lbl.text().split()), default=0) > lbl.width()
             if self._shown.get(key) and (too_tall or too_wide):
                 out.append(key)
+        for name, (lbl, _f, _s, _r) in self._merged.items():
+            fm = lbl.fontMetrics()
+            too_tall = lbl.heightForWidth(lbl.width()) > lbl.height() + 1
+            too_wide = max((fm.horizontalAdvance(w) for w in lbl.text().split()), default=0) > lbl.width()
+            if self._merged_shown.get(name) and (too_tall or too_wide):
+                out.append(name)
         return out
 
     def resizeEvent(self, event):
@@ -962,7 +1104,7 @@ class ControlsPanel(QWidget):
 
     def setting_marked(self, key: str) -> bool:
         """True while the row is outlined as a problem (mark_problems)."""
-        return self._rows[key][0].property("problem") == "true"
+        return self._row_widgets(key)[0].property("problem") == "true"
 
     def section_open(self, key: str) -> bool:
         return self._rows[key][2].is_open()
@@ -1009,7 +1151,7 @@ class ControlsPanel(QWidget):
             shapes = self._shapes.get(key)
             when = self._show_when.get(key)
             listed = (shapes is None or shape in shapes) and (when is None or bool(when(params)))
-            listed_row = listed and key not in EDITED_ELSEWHERE
+            listed_row = listed and key not in EDITED_ELSEWHERE and key not in schema.MERGED_BY_KEY
             if text:            # a search finds a setting at any level
                 hit = (text in lbl.text().lower() or text in s.label.lower() or text in s.old.lower()
                        or text in HELP.get(key, "").lower() or text in key)
@@ -1046,10 +1188,12 @@ class ControlsPanel(QWidget):
                 lbl.style().polish(lbl)
             if shown and not enabled:
                 unused[sec.title] += 1
+        self._apply_merged_states(params, f_states, text, unused)
         for sec in self._sections:
             if sec is self._machine_sec:
                 continue
-            any_shown = any(self._shown[k] for k, (_l, _w, s) in self._rows.items() if s is sec)
+            any_shown = (any(self._shown[k] for k, (_l, _w, s) in self._rows.items() if s is sec)
+                         or any(self._merged_shown[n] for n, (_l, _f, s, _r) in self._merged.items() if s is sec))
             sec.setVisible(any_shown)
             sec.set_unused(unused[sec.title])
             if text and any_shown:
@@ -1085,6 +1229,65 @@ class ControlsPanel(QWidget):
         self.infill_hint.setText(f"Caution: {hint}" if hint else "")
         self.infill_hint.setVisible(bool(hint))
         self._rows["infill_type"][2].form.setRowVisible(self.infill_hint, bool(hint) and self._shown["infill_type"])
+
+    def _apply_merged_states(self, params, f_states, text, unused):
+        """The merged rows: listed when either setting is (for this part),
+        enabled when either is, the value from the two settings' fields."""
+        shape = params["shape"]
+        self._merged_shown = {}
+        for name, (lbl, field, sec, reset) in self._merged.items():
+            m = field.m
+            members = [schema.BY_KEY[k] for k in m.keys]
+            by_shape = {k: self._shapes.get(k) is None or shape in self._shapes[k] for k in m.keys}
+            listed = any(by_shape.values())
+            if text:
+                hit = (text in m.label.lower() or text in MERGED_HELP.get(name, "").lower()
+                       or any(text in s.label.lower() or text in s.old.lower() or text in s.key
+                              for s in members))
+            else:
+                low = min(schema.LEVELS.index(s.level) for s in members)
+                hit = low <= schema.LEVELS.index(self._level)
+            shown = listed and hit
+            self._merged_shown[name] = shown
+            sec.form.setRowVisible(lbl, shown)
+            usable = {k: by_shape[k] and (f_states.get(k) is None or f_states[k].enabled) for k in m.keys}
+            enabled = any(usable.values())
+            if m.kind == "solid_or_value":
+                self._solid_ok = usable[m.keys[1]]
+                field.set_solid_allowed(self._solid_ok)
+            values = self._merged_values(m)
+            shown_value = schema.merged_shown(m, values)
+            if m.kind == "solid_or_value" and not self._solid_ok:
+                shown_value = values[m.keys[0]]
+            field.set_shown(shown_value)
+            if m.kind == "choice":
+                strict = f_states.get(m.keys[1])
+                field.set_choice_enabled(m.choices[0], strict is None or strict.enabled,
+                                         "" if strict is None or strict.enabled else strict.reason)
+                zz = field_states({**params, m.keys[1]: False}).get(m.keys[0])
+                field.set_choice_enabled(m.choices[1], zz is None or zz.enabled,
+                                         "" if zz is None or zz.enabled else zz.reason)
+            field.set_usable(enabled)
+            lbl.setEnabled(enabled)
+            level = _LEVEL_TIP[min((s.level for s in members), key=schema.LEVELS.index)]
+            help_text = MERGED_HELP.get(name, "")
+            help_text = f"{help_text}<br><br><i>{level}</i>" if level else help_text
+            reasons = [f_states[k].reason for k in m.keys if f_states.get(k) is not None and not f_states[k].enabled]
+            reason = reasons[0] if reasons else "It belongs to another kind of part."
+            tip = help_text if enabled else f"<b>Not used here.</b> {reason}<br><br>{help_text}"
+            if not any(k in self._problems for k in m.keys):
+                lbl.setToolTip(tip)
+                field.set_tip(tip)
+            modified = any(self.is_modified(k) for k in m.keys)
+            reset.setVisible(modified)
+            reset.setEnabled(enabled)
+            reset.setToolTip("Back to the default: " + field_default_text(m) if modified else "Back to the default")
+            if (lbl.property("modified") == "true") != modified:
+                lbl.setProperty("modified", "true" if modified else "false")
+                lbl.style().unpolish(lbl)
+                lbl.style().polish(lbl)
+            if shown and not enabled:
+                unused[sec.title] += 1
 
     def _filter(self, text):
         self._search_text = text.strip().lower()

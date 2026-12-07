@@ -241,6 +241,29 @@ HELP = {
     "bed_margin": "Keep the print this far from the bed edges when it is moved to fit.",
 }
 
+# The rows that edit two settings at once (task 8.5, `cfrp_app.schema.MERGED`).
+MERGED_HELP = {
+    "fill": "How many rounds of fibre each layer gets (spirals), or how thick the wall of a shell is. "
+            "More = stronger and heavier; fewer = faster, lighter, hollow in the middle. Below 1: solid, "
+            "every layer filled completely (as many rounds as fit; not on a shell).",
+    "bend": "Strict: no fibre bend tighter than the min bend radius anywhere (zigzag turns, joins between "
+            "runs, the double spiral's centre turn, Fill centre lines, the climbs between layers). A bend "
+            "that cannot keep the radius becomes a curve at the radius, or that spot is left empty and "
+            "listed in the notes. Zigzag turns only: just the zigzag turns keep the radius (lines about "
+            "twice the bend radius apart; layers at the same angle are moved over by one Track gap). "
+            "Allow tighter: tight bends are printed slowly and only warned about.",
+    "growth": "Z shells (cylinders, tubes, spheres, domes, cones, the blade and the hub): tick to make each "
+              "layer a little taller than the one before, by this percent (1 % of 0.2 mm = 0.002 mm; "
+              "negative: a little thinner), from Layer height up to Layer height limit. Layers of exactly "
+              "the same height can stack up taller than planned and meet the nozzle.",
+    "pause_distance": "Stop every so many metres of fibre path to clean the nozzle: the UV goes off, the "
+                      "head stays where it is for Pause length, then the UV comes back on and tacks the "
+                      "tow. Off: no pauses by distance.",
+    "pause_time": "Stop every so many minutes of printing to clean the nozzle: the UV goes off, the head "
+                  "stays where it is for Pause length, then the UV comes back on and tacks the tow. Off: "
+                  "no pauses by time.",
+}
+
 DIW_HELP = {
     "print_mode": "What to print: Structural = carbon-fibre board AND the electronics on top; "
                   "Fibre only = just the board; Electronics only = just the ink, on a part that "

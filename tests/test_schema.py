@@ -91,6 +91,30 @@ def panel():
     return ControlsPanel(level="expert")
 
 
+def test_merged_rows_round_trip_every_old_combination():
+    """Task 8.5: four pairs become one row each (fill, bend radius, layer
+    height growth, the two pauses). Both keys stay in files; an edit sets
+    only what it says, so every old pair of values shows and comes back."""
+    from itertools import product
+
+    from cfrp_app.schema import MERGED, merged_shown, merged_split
+    assert [m.name for m in MERGED] == ["fill", "bend", "growth", "pause_distance", "pause_time"]
+    samples = {"tracks_per_layer": (1, 7), "fill_solid": (False, True), "zigzag_respect_radius": (False, True),
+               "strict_bend_radius": (False, True), "layer_height_step": (-2.0, 0.0, 1.0),
+               "adaptive_layers": (False, True), "clean_every_m": (0.1, 5.0), "clean_by_distance": (False, True),
+               "clean_every_min": (0.5, 30.0), "clean_by_time": (False, True)}
+    for m in MERGED:
+        for combo in product(*(samples[k] for k in m.keys)):
+            old = dict(zip(m.keys, combo, strict=True))
+            assert {**old, **merged_split(m, merged_shown(m, old))} == old, (m.name, old)
+    fill, bend = MERGED[0], MERGED[1]
+    assert merged_shown(fill, {"tracks_per_layer": 7, "fill_solid": True}) == 0          # "solid"
+    assert merged_split(fill, 5) == {"fill_solid": False, "tracks_per_layer": 5}
+    assert merged_shown(bend, {"zigzag_respect_radius": True, "strict_bend_radius": False}) == "Zigzag turns only"
+    assert merged_split(bend, "Allow tighter") == {"strict_bend_radius": False, "zigzag_respect_radius": False}
+    assert merged_split(MERGED[3], 0) == {"clean_by_distance": False}                   # "off" keeps the distance
+
+
 def test_shown_units_convert_exactly_both_ways():
     """Task 8.4 (U3): tow weight in tex, resin density in g/cm³, UV power in %,
     purge and approach in mm/s. Files keep the old units: a stored value
