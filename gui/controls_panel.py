@@ -95,6 +95,8 @@ _ATTR = {
 _EDIT_ON_FINISH = frozenset({"pa_table", "hold_points"})     # parsed text: sent when typing ends
 _TEXT = (QLineEdit, TextTable)                               # fields holding a text value
 _PATTERN_LISTS = frozenset({"infill_type", "first_layer_infill"})   # shown by their short names
+# Fields shown in another unit than stored (tex, g/cm³, %, mm/s: task 8.4).
+_SCALED_KEYS = tuple(s.key for s in schema.SETTINGS if s.convert in schema.SCALED)
 _CLOSED = frozenset({"Holds & pauses"})                      # sections that start folded
 _WINDOWED = "Machine"                                         # the section in a window of its own
 # Settings edited in a view of their own instead of a row: the height ranges
@@ -1285,6 +1287,8 @@ class ControlsPanel(QWidget):
             "purge_f": self.purge_f_spin.value(),
             "travel_f": self.travel_f_spin.value(),
         }
+        for key in _SCALED_KEYS:                       # the stored units (g/mm, g/mm³, PWM, mm/min)
+            params[key] = schema.to_param(schema.BY_KEY[key], self.setting(key))
         if shape == "Custom Outline":
             params.update(self._custom)
         return params
@@ -1323,6 +1327,8 @@ class ControlsPanel(QWidget):
                 finally:
                     widget.blockSignals(False)
 
+        p = {**p, **{k: schema.from_param(schema.BY_KEY[k], p[k]) for k in _SCALED_KEYS
+                     if p.get(k) is not None}}           # stored units -> the units shown
         _set(self.shape_cb, "shape")
 
         _set(self.w_spin, "width")
@@ -1444,7 +1450,7 @@ class ControlsPanel(QWidget):
         _set(self.vz_spin, "v_z")
         _set(self.v_overhang_spin, "v_overhang")
         _set(self.dwell_spin, "dwell")
-        _set(self.uv_spin, "uv", int)
+        _set(self.uv_spin, "uv")
         _set(self.purge_e_spin, "purge_e")
         _set(self.purge_f_spin, "purge_f")
         _set(self.travel_f_spin, "travel_f")

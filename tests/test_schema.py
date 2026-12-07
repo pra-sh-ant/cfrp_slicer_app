@@ -91,6 +91,27 @@ def panel():
     return ControlsPanel(level="expert")
 
 
+def test_shown_units_convert_exactly_both_ways():
+    """Task 8.4 (U3): tow weight in tex, resin density in g/cm³, UV power in %,
+    purge and approach in mm/s. Files keep the old units: a stored value
+    shows and comes back unchanged, and a shown value does too."""
+    from cfrp_app.schema import from_param, to_param
+    units = {"weight": "tex", "density": "g/cm³", "uv": "%", "purge_f": "mm/s", "travel_f": "mm/s"}
+    assert {k: BY_KEY[k].unit for k in units} == units
+    stored = {"weight": [0.004489, 0.0008, 0.00001, 0.123456], "density": [0.00115, 0.0012, 0.00001],
+              "uv": list(range(256)), "purge_f": [1.0, 60.0, 61.0, 100.0, 599.0, 600.0, 3000.0],
+              "travel_f": [1.0, 600.0, 1000.0, 1234.0]}
+    for key, values in stored.items():
+        s = BY_KEY[key]
+        for v in values:
+            assert to_param(s, from_param(s, v)) == pytest.approx(v, abs=1e-12), (key, v)
+            shown = from_param(s, v)
+            assert from_param(s, to_param(s, shown)) == pytest.approx(shown), (key, v)
+    assert isinstance(to_param(BY_KEY["uv"], 88.2), int) and to_param(BY_KEY["uv"], 88.2) == 225
+    assert (from_param(BY_KEY["weight"], 0.004489), from_param(BY_KEY["density"], 0.00115),
+            from_param(BY_KEY["purge_f"], 60.0)) == (4489.0, 1.15, 1.0)
+
+
 def test_labels_are_sentence_case_without_explanations():
     """UX audit 2026-12-07 (task 8.3): "Fill pockets", not "Fill Pockets (layers
     take turns …)"; brackets hold only a unit or an axis. The old label stays

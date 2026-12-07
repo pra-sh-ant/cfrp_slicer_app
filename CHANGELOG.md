@@ -59,6 +59,12 @@ outputs identical are listed under "Internal".
   setting's tooltip says its level.
 - Long preset names end with "…" instead of being cut off mid-letter; the
   tooltip gives the whole name.
+- Units as data sheets and people give them: tow weight in tex (was g/mm:
+  4489 tex = 0.004489 g/mm), resin density in g/cm³ (1.15, was 0.00115
+  g/mm³), UV power in % (88.2 %, was PWM 225 of 255), purge and approach
+  speeds in mm/s (1 and 10, were 60 and 600 mm/min). Only the fields change:
+  project files, presets and the G-code keep the old units, and a value
+  shows and saves back unchanged.
 
 ### Fixed (phase 8)
 - Board's left panel (the Simple steps and the Advanced tools) was wider than

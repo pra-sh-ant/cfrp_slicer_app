@@ -82,7 +82,7 @@ class Setting:
     choices: tuple[str, ...] = ()
     shapes: frozenset[str] | None = None
     when: tuple[tuple[str, object], ...] = ()
-    convert: str = ""                   # "", "islands", "percent", "same_is_none"
+    convert: str = ""                   # "", "islands", "percent", "same_is_none" or a SCALED unit
     placeholder: str = ""               # example text in an empty text field
     path: str = field(default="", compare=False)
 
@@ -164,6 +164,18 @@ OLD_LABELS: dict[str, str] = {
     "v_max": "Print Speed Max",
     "v_min": "Min Bend Speed",
     "purge_e": "Purge Amount (E)",
+    "uv": "UV Intensity (PWM)",
+}
+
+# Units the panel shows that differ from the stored ones (task 8.4, audit U3):
+# stored = round(shown x factor, places), places being the stored value's own
+# precision, so a stored value shows and comes back unchanged. Files, presets
+# and the core keep g/mm, g/mm³, PWM 0-255 and mm/min.
+SCALED: dict[str, tuple[float, int]] = {
+    "tex": (1e-6, 6),               # tow weight: tex (g/km) -> g/mm
+    "g_per_cm3": (1e-3, 5),         # resin density: g/cm³ -> g/mm³
+    "uv_percent": (2.55, 0),        # UV power: % -> PWM 0-255 (an integer)
+    "per_minute": (60.0, 0),        # purge and approach: mm/s -> mm/min
 }
 _ADAPTIVE = (("adaptive_layers", True),)
 
@@ -264,8 +276,9 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _f("track_gap", "Track gap", 0.05, 20, 0.1, 1.2, 2, "mm", level=S),
         _f("min_radius", "Min bend radius", 0, 50, 0.5, 3.0, 1, "mm", level=S),
         _f("e_mult", "Resin flow", 0.01, 10, 0.1, 1.6, 2, level=E),
-        _f("density", "Resin density", 0.00001, 1, 0.0001, 0.00115, 5, "g/mm³", level=E),
-        _f("weight", "Tow weight", 0.00001, 1, 0.00001, round(0.55 / (math.pi * 39), 6), 6, "g/mm", level=E),
+        _f("density", "Resin density", 0.01, 1000, 0.1, 1.15, 2, "g/cm³", level=E, convert="g_per_cm3"),
+        _f("weight", "Tow weight", 10, 1000000, 10, float(round(0.55 / (math.pi * 39) * 1e6)), 0, "tex", level=E,
+           convert="tex"),
         _f("uv_dose", "UV dose needed", 0, 10000, 10, 0.0, 0, "mJ/cm²", level=E, off_text="off"),
         _f("p_advance", "Pressure advance", 0, 50, 0.5, 3.0, 1, "mm", level=E),
         _t("pa_table", "Pressure advance by speed", level=E, placeholder="empty = fixed advance; e.g. 5:1.0, 10:3.0"),
@@ -282,12 +295,12 @@ _SECTIONS: tuple[tuple[str, tuple[Setting, ...]], ...] = (
         _f("bed_y", "Bed depth (Y)", 10, 2000, 10, 220.0, 0, "mm"),
         _f("z_max", "Max height (Z)", 1, 2000, 10, 200.0, 0, "mm"),
         _f("bed_margin", "Edge margin", 0, 50, 0.5, 1.0, 1, "mm"),
-        _i("uv", "UV intensity (PWM)", 0, 255, 225, level=E),
+        _f("uv", "UV power", 0, 100, 1, 88.2, 1, "%", level=E, convert="uv_percent"),
         _f("uv_irradiance", "LED irradiance", 0, 100000, 10, 0.0, 0, "mW/cm²", level=E),
         _f("uv_spot", "LED spot length", 0, 50, 0.5, 0.0, 1, "mm", level=E),
         _f("purge_e", "Purge amount", 0, 100, 1, 15.0, 1, level=E),
-        _f("purge_f", "Purge speed", 1, 3000, 10, 60.0, 0, "mm/min", level=E),
-        _f("travel_f", "Approach speed", 1, 3000, 10, 600.0, 0, "mm/min", level=E),
+        _f("purge_f", "Purge speed", 0.02, 50, 0.1, 1.0, 2, "mm/s", level=E, convert="per_minute"),
+        _f("travel_f", "Approach speed", 0.02, 50, 1, 10.0, 2, "mm/s", level=E, convert="per_minute"),
     )),
 )
 
@@ -324,6 +337,10 @@ def to_param(s: Setting, shown):
         return shown / 100.0
     if s.convert == "same_is_none":
         return None if shown in ("", SAME_AS_OTHER_LAYERS) else shown
+    if s.convert in SCALED:
+        factor, places = SCALED[s.convert]
+        stored = round(shown * factor, places)
+        return int(stored) if s.convert == "uv_percent" else stored
     return shown
 
 
@@ -335,6 +352,8 @@ def from_param(s: Setting, stored):
         return (stored or 0.0) * 100.0
     if s.convert == "same_is_none":
         return SAME_AS_OTHER_LAYERS if stored in (None, "", "N/A") else stored
+    if s.convert in SCALED:
+        return round(float(stored or 0.0) / SCALED[s.convert][0], s.decimals or 0)
     return stored
 
 
@@ -363,7 +382,7 @@ def _check():
     for s in SETTINGS:
         if s.level not in LEVELS or s.kind not in KINDS:
             raise ValueError(f"{s.key}: bad level or kind")
-        if s.convert not in ("", "islands", "percent", "same_is_none"):
+        if s.convert not in ("", "islands", "percent", "same_is_none", *SCALED):
             raise ValueError(f"{s.key}: unknown conversion {s.convert!r}")
         if s.kind == "choice" and s.default not in s.choices:
             raise ValueError(f"{s.key}: default not among the choices")

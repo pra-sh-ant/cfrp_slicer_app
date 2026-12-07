@@ -157,6 +157,21 @@ def test_long_preset_names_end_with_an_ellipsis(panel):
     assert panel.presets["part"].current().name in combo.toolTip()
 
 
+def test_the_panel_shows_plain_units_and_keeps_the_stored_values(panel):
+    """Task 8.4: the fields show tex, g/cm³, % and mm/s; parameter files and
+    presets keep g/mm, g/mm³, PWM 0-255 and mm/min, value for value."""
+    stored = {"weight": 0.0008, "density": 0.0012, "uv": 128, "purge_f": 61.0, "travel_f": 1234.0}
+    panel.load_params(stored)
+    assert (panel.setting("weight"), panel.setting("density"), panel.setting("purge_f")) == (800.0, 1.2, 1.02)
+    assert panel.setting("uv") == pytest.approx(50.2)
+    params = panel.get_params()
+    assert {k: params[k] for k in stored} == pytest.approx(stored)
+    assert isinstance(params["uv"], int)
+    assert {k: panel.preset_values()[k] for k in stored} == pytest.approx(stored)
+    panel.set_setting("travel_f", 12.5)                       # typed in mm/s
+    assert panel.get_params()["travel_f"] == 750.0
+
+
 def test_a_search_points_to_the_machine_window(panel):
     panel.search_settings("bed width")
     assert panel.machine_note().startswith("Found in Machine settings")

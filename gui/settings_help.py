@@ -156,9 +156,10 @@ HELP = {
     "layer_height": "Thickness of one layer (and how thinly an STL model is sliced). Thinner = finer "
                     "but more layers and longer prints.",
     "e_mult": "Resin amount multiplier. Raise it if the fibre looks dry, lower it if resin pools.",
-    "density": "Density of the liquid resin (from its data sheet).",
-    "weight": "How heavy the fibre tow is per millimetre (from its data sheet). Sets how much resin "
-              "each millimetre of fibre needs.",
+    "density": "Density of the liquid resin, in g/cm³ as data sheets give it (water is 1.0).",
+    "weight": "How heavy the fibre tow is per length, in tex (grams per kilometre). With Resin flow it sets "
+              "how much resin each millimetre of fibre gets: a heavier tow gets less. The starting value "
+              "is the one the resin flow was tuned with, so change the two together.",
 
     # --- speed & flow ---------------------------------------------------------------------
     "v_max": "Fastest printing speed, used on straight runs. Faster = shorter prints but less time "
@@ -228,10 +229,10 @@ HELP = {
     "dwell": "Pause at the top of the overhang test's stem so the UV light can cure it.",
 
     # --- G-code start -------------------------------------------------------------------------
-    "uv": "UV light brightness while printing (0-255).",
+    "uv": "UV light brightness while printing, in percent of full power (the G-code sends 0-255).",
     "purge_e": "How much resin is pushed out before the print to clear the needle.",
-    "purge_f": "How fast that purge is pushed.",
-    "travel_f": "Speed of the first move to the start point.",
+    "purge_f": "How fast that purge is pushed, in mm/s (the G-code sends mm/min).",
+    "travel_f": "Speed of the first move to the start point, in mm/s (the G-code sends mm/min).",
 
     # --- machine ---------------------------------------------------------------------------------
     "bed_x": "Usable bed width of your printer (left to right).",
