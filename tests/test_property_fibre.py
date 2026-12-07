@@ -53,6 +53,14 @@ def _plate(w, h, *holes):
          fill=True, first_solid=False)
 @example(shape=_plate(40, 30, (6.5, 8, 2.5)), pattern=PATTERNS[3], gap=1.0, r_min=1.0, layers=1,
          fill=False, first_solid=False)
+# A layer that ended by a hole entered the nearest zigzag corner straight
+# over the hole (no detour found), when another corner's way in was clear.
+@example(shape=_plate(90, 30, (37, 6.5, 2.5), (9, 8.25, 4), (20, 9.5, 5)), pattern=PATTERNS[2],
+         gap=1.0930935806041053, r_min=1.25, layers=2, fill=False, first_solid=False)
+# ... and when every corner's way in crossed a hole: the detour's rings were
+# too far apart for its short hops, so it was not found.
+@example(shape=_plate(85, 30, (44, 7.5, 3.5), (8.5, 7, 3), (16, 9, 4)), pattern=PATTERNS[2],
+         gap=1.09375, r_min=1.5, layers=2, fill=False, first_solid=False)
 @settings(max_examples=30, deadline=None, suppress_health_check=[HealthCheck.too_slow])
 @given(shape=outline(), pattern=st.sampled_from(PATTERNS), gap=st.floats(0.8, 2.0), r_min=st.floats(1.0, 4.0),
        layers=st.integers(1, 3), fill=st.booleans(), first_solid=st.booleans())

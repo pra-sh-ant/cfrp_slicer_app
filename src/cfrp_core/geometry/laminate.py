@@ -117,6 +117,12 @@ def _corridor_route(entry_from, path, corridor, allowed, gap, min_rad):
                    if zone.covers(LineString([entry_from] + r))]
         if not options:
             detour = _Roadmap(zone, rings, max(min_rad, gap) + 1.5 * gap, max(gap, 0.75))(entry_from, path[0])
+            if not detour:
+                # Rings farther apart than a short hop (a layer that ended
+                # by a hole mid-plate): any straight hop on the part, along
+                # rings half a track in -- found when there is a way round.
+                detour = _Roadmap(zone, _margin_rings(corridor, gap), math.inf, max(gap, 0.75))(
+                    entry_from, path[0])
             options = [detour] if detour else []
         if not options:
             return []
@@ -355,10 +361,15 @@ def laminate_layer(base_poly, track_gap, min_radius, infill_type, tracks_per_lay
             # lines, run along a ring between the outline and the line ends
             # (the lines are eroded by min_rad, so the corridor is clear).
             corridor = largest_polygon(wall_poly.buffer(-gap, join_style=1) if include_boundary else wall_poly)
+            on_part = wall_poly.buffer(1e-6)
 
             def entry(p):
                 route = _entry_route(entry_from, p, corridor, allowed=wall_poly, gap=gap, min_rad=min_rad,
                                      wide=line_spacing is not None)
+                way = [tuple(entry_from)] + [tuple(q) for q in route] + [tuple(p[0])]
+                # A way in over a hole (no detour round it was found) is
+                # the last resort: a farther corner reached on the part wins.
+                off = holed and math.dist(way[0], way[-1]) > 1e-9 and not on_part.covers(LineString(way))
                 hits = (count_crossings([tuple(entry_from)] + [tuple(q) for q in route] + list(p))
                         - count_crossings(p)) if holed else 0
                 if exit_to is not None:
@@ -367,7 +378,7 @@ def laminate_layer(base_poly, track_gap, min_radius, infill_type, tracks_per_lay
                     q = exit_to.interpolate(exit_to.project(Point(p[-1])))
                     hits += _crossing_count(LineString([p[-1], (q.x, q.y)]),
                                             LineString([tuple(entry_from)] + [tuple(c) for c in route] + list(p)))
-                return (count_crossings(p), hits, cost(p)), route
+                return (off, count_crossings(p), hits, cost(p)), route
             # On a part with holes: fewest lines crossed on the way in, then
             # the nearest corner. (A layer that ended by a hole, mid-part,
             # entered the nearest corner across the new layer's lines.)

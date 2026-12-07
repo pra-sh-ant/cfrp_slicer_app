@@ -110,6 +110,13 @@ outputs identical are listed under "Internal".
   kept on a 90° zigzag layer of a plate with two close holes). It now
   starts the layer after the corner, as the climb replaces that hop anyway.
   Found by the random-outline property test.
+- A zigzag layer (Oriented Serpentine, 45° Diagonal Hatch) on a part with
+  holes could climb from the last layer's end straight over a hole (on a
+  90 x 30 mm plate with three holes, up to 1.75 mm into a 4 mm hole). The
+  detour search only hopped a few mm between the rings round holes and the
+  outline, so mid-plate it found nothing; it now also takes longer straight
+  hops on the part, and a start corner reached on the part comes before a
+  nearer one that is not. Found by the random-outline property test.
 
 ### Fixed (phase 7)
 - Board's Ink settings were wider than their panel at any window size, so
