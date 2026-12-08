@@ -10,7 +10,8 @@ SCRIPT = r"""
 import importlib, pkgutil, sys
 
 class _BlockUI:
-    BLOCKED = ("streamlit", "plotly", "PySide6", "pyvista", "pyvistaqt", "vtk")
+    # scipy too: the built-in solver (cfrp_core/fea) is numpy only.
+    BLOCKED = ("streamlit", "plotly", "PySide6", "pyvista", "pyvistaqt", "vtk", "scipy")
     def find_spec(self, name, path=None, target=None):
         if name.split(".")[0] in self.BLOCKED:
             raise ImportError(f"UI library {name!r} imported by the core")

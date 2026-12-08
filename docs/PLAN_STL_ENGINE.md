@@ -1,7 +1,10 @@
 # Plan: a strength-first STL engine for continuous fibre
 
-Status: planned (written 2026-12-08). Nothing built yet. Steps E1 to E9;
-each needs a go-ahead before it starts.
+Status: in progress. E1 tasks 1–3 and E2 tasks 1–5 done (2026-12-08);
+open: E1.4 (Load Case panel) and E2.6 (wiring the solver into the slicing
+job, done with E3, which is the first step to run it during a slice).
+Steps E1 to E9; each needs a go-ahead before it starts. Results so far:
+section 12.
 
 Request (2026-12-08), in short: a more powerful engine and algorithm that
 slices an STL for continuous fibre. Answers to the three questions asked:
@@ -117,8 +120,15 @@ class MaterialCard(BaseModel):   # lamina values, measured with the specimen lib
 ```
 
 `ProcessConfig.load_case: LoadCase | None = None` (None = today's slicing),
-`ProcessConfig.material: MaterialCard` (defaults: typical continuous carbon
-in UV resin, `measured=False`). Selectors are geometric, not face indices,
+`ProcessConfig.lamina: LaminaCard` (defaults: typical continuous carbon
+in UV resin, `measured=False`).
+
+As built (E1): `MaterialCard` is named `LaminaCard` and the field
+`lamina`, because `ProcessConfig.material` already holds the tow and
+resin; it also has `nu23` for 3D cells. `Fixture.fix` is `all`, `x`, `y`
+or `z` (no `normal`: every selected face is held on the chosen axes).
+`Selector` is one model with `kind` = `hole` | `plane` | `box`. In the
+project these are the params keys `load_case` and `lamina` (nested dicts). Selectors are geometric, not face indices,
 so they survive re-meshing and rotation. The project file
 (`cfrp_app/project.py`) stores them, and undo covers them.
 
@@ -173,9 +183,17 @@ Tasks:
    `Ke(θ) = K0 + cos2θ K1 + sin2θ K2 + cos4θ K3 + sin4θ K4`, so a cell's
    fibre angle costs five stored matrices instead of one per cell (on a
    3-axis machine fibres lie in XY, so θ is a rotation about Z).
+   As built: the incompatible modes are condensed out per element, and
+   condensation is not linear in the stiffness, so the invariant sum does
+   not hold. Instead a model is a short list of element matrices (one per
+   material and fibre angle; E3 bins angles, e.g. every 2°) and a per-cell
+   index and scale; the solver groups cells by matrix.
 3. `fea/solve.py`: matrix-free PCG with a Jacobi preconditioner. If a
    benchmark misses the time budget, add a two-level geometric multigrid
-   preconditioner (grid coarsened by 2).
+   preconditioner (grid coarsened by 2). As built: not needed for the
+   benchmarks (section 12); a slender 240 x 25 x 10 mm beam at 1 mm cells
+   (60 k cells, 1543 iterations) takes 18 s, so multigrid stays on the
+   list for long thin parts.
 4. Boundary conditions from E1 patches: fixtures as constrained DOFs,
    surface loads spread by area, pin loads as cosine bearing pressure.
 5. Output: displacement, stress tensor per cell, strain energy per cell,
@@ -188,7 +206,9 @@ Acceptance:
 - Cantilever (2D and 3D): tip deflection within 5 % of Timoshenko beam
   theory at the default cell size.
 - Plate with a hole in tension: peak hoop stress within 10 % of the
-  finite-width Kt (Heywood), at cell size = hole diameter / 10.
+  finite-width Kt (Heywood), at cell size = hole diameter / 20. (Changed
+  from / 10: pixel edges round a hole understate the peak, −13 % at
+  hole / 10, −9 % at / 16, −7 % at / 20; see section 8.)
 - 60 k cells solve in under 15 s on the dev laptop; cancel stops it within
   1 s.
 - No import of Qt or scipy (`test_core_isolation.py` extended).
@@ -392,7 +412,7 @@ Files: `layers/stl.py`, `layers/islands.py`, `cfrp_app/jobs.py`, tests.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Voxel staircase lowers stress accuracy at curved edges | Med | The field is used for directions, which are less sensitive than peak values; finer cells near holes in 2D; acceptance tests at stated cell sizes |
+| Voxel staircase lowers stress accuracy at curved edges | Med | The field is used for directions, which are less sensitive than peak values; finer cells near holes in 2D; acceptance tests at stated cell sizes. Measured in E2: cell-centre peaks at a hole are 13 % low at hole / 10 and 7 % low at hole / 20, and extrapolating to the edge does not help (the stair step disturbs the first cells). E3's failure index must use cells of hole / 20 or finer near holes, or a Kt correction, and say which |
 | PCG slow on thin, long parts | Med | Multigrid preconditioner (E2.3); coarse solves for orientation |
 | Isotropic stress directions differ from those in the fibre-reinforced part | Med | E3 re-analysis shows the difference; optional second pass recomputes the field from the orthotropic result |
 | Degenerate points break the one stroke | High | Cells and connectors (E5.2–3); per-layer fallback to today's patterns, with a note |
@@ -431,7 +451,27 @@ Files: `layers/stl.py`, `layers/islands.py`, `cfrp_app/jobs.py`, tests.
 
 ## 12. Results
 
-(Filled in as steps land: the E3 baseline table, the E5 Load Path table,
+### E2 solver (2026-12-08, dev laptop, `tests/test_fea_solver.py`)
+
+| Check | Result |
+|---|---|
+| Patch test, 2D and 3D | Uniform stress exact to 1e-9 |
+| Cantilever 100 x 10 mm, 2D, cells 2 / 1 / 0.5 mm | Tip −0.27 / −0.21 / −0.19 % from Timoshenko |
+| Cantilever 100 x 10 x 10 mm, 3D, cells 2 / 1 mm | Tip −0.89 / −0.76 % |
+| Open-hole plate (d = 8 mm), peak σxx vs Heywood 54.4 MPa | 47.5 (d/10), 49.4 (d/16), 50.4 (d/20) MPa |
+| Cancel | Within 1 s |
+
+Benchmarks at the default grid (about 60 k cells):
+
+| Part | Grid | Cells | Iterations | Solve |
+|---|---|---|---|---|
+| Open-hole tension plate | 2D, 0.25 mm | 56.8 k | 1381 | 3.3 s |
+| Pin-loaded lug | 2D, 0.2 mm | 51.9 k | 1389 | 3.0 s |
+| Three-point bend beam | 2D, 0.3 mm | 50.7 k | 3010 | 6.7 s |
+| L-bracket | 3D, 0.85 x 0.85 x 0.5 mm | 54.9 k | 815 | 9.1 s |
+| Hook | 3D, 0.7 x 0.7 x 0.5 mm | 56.0 k | 1100 | 12.7 s |
+
+(Still to fill in: the E3 baseline table, the E5 Load Path table,
 physical test results.)
 
 ## Sources

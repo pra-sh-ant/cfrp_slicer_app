@@ -37,7 +37,9 @@ from .history import Group, History, SetValues
 PROCESSES = ("fibre", "ink")
 
 # Settings a project may hold beyond the schema's rows (outline data, old keys).
-EXTRA_KEYS = frozenset({"custom_holes", "hole_ring_counts", "first_layer_solid"})
+# Keys not in the settings schema: edited by their own panels. load_case and
+# lamina are nested dicts (plan E1, docs/PLAN_STL_ENGINE.md).
+EXTRA_KEYS = frozenset({"custom_holes", "hole_ring_counts", "first_layer_solid", "load_case", "lamina"})
 
 # Ink stage names (the Layer Stack, Preview); crossover bridges are printed insulation.
 INK_NAMES = {"dielectric": "Insulation", "conductor": "Wires", "encapsulation": "Cover", "crossover": "Bridges"}

@@ -99,6 +99,8 @@ _FIELD_MAP = {
     "overhang_span": (None, "overhang_span_mm"),
     "height_ranges": (None, "height_ranges"),
     "hold_points": (None, "hold_points"),
+    "load_case": (None, "load_case"),          # nested dict / None (plan E1)
+    "lamina": (None, "lamina"),
     "clean_by_distance": (None, "clean_by_distance"),
     "clean_every_m": (None, "clean_every_m"),
     "clean_by_time": (None, "clean_by_time"),

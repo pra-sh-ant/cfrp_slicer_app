@@ -5,6 +5,30 @@ outputs identical are listed under "Internal".
 
 ## [Unreleased]
 
+### Added (steps E1 and E2 of docs/PLAN_STL_ENGINE.md: load case and built-in solver)
+- Load cases in the core: where the part is held (Fixture) and how it is
+  loaded (Load, N), picked by geometry -- a hole by number (1 = largest),
+  the faces on a plane, or the faces in a box -- so they survive
+  re-meshing and turning the part. A load spreads by area, or as a pin
+  bearing on the side of a hole it pushes against. `ProcessConfig` has
+  `load_case` (None by default: slicing is unchanged) and `lamina`, a
+  material card for one fibre layer (typical values, marked not measured,
+  until the specimen library measures them). Both are kept in the project
+  file and undo. Problems are reported in plain words ("Load 1: the part
+  has 3 holes, so there is no hole 4.").
+- A built-in structural solver (`cfrp_core/fea`), numpy only: plane stress
+  on square pixels for flat parts, 3D on voxels a whole number of layers
+  tall for meshes. Cells carry incompatible bending modes, so they do not
+  lock: cantilever tip deflections are within 1 % of Timoshenko beam
+  theory in 2D and 3D, and the patch test is exact. Solved matrix-free by
+  conjugate gradients; about 60 k cells in 9 to 13 s on the benchmark
+  meshes, with progress, cancel within a second, and a cache. Isotropic
+  and fibre-layer (orthotropic, any angle) cells, mixed per cell.
+- Five benchmark parts with their load cases (open-hole tension plate,
+  pin-loaded lug, three-point bend beam with holes, L-bracket, hook), for
+  the strength steps that follow. Flat outlines are extruded to watertight
+  meshes without a triangulation library.
+
 ### Changed (phase 7 of docs/PLAN_REMAKE_2026-12.md: what phases 5 and 6 left open)
 - Ink is a preset like Part, Fibre & resin and Machine (controls audit C8):
   Board's Ink settings start with an Ink picker (the five built-in inks,

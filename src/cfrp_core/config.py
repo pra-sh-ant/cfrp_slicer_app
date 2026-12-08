@@ -403,6 +403,122 @@ class HoldPoint(_Frozen):
         return self
 
 
+# --- Load case (plan E1, docs/PLAN_STL_ENGINE.md) ----------------------------
+# Where the part is held and how it is loaded, for the built-in analysis
+# (cfrp_core/fea, cfrp_core/loads.py). Places are picked by geometry, not by
+# face numbers, so they survive re-meshing and turning the part.
+
+def _vec3(v, what: str) -> tuple[float, float, float]:
+    if len(v) != 3 or not all(math.isfinite(float(c)) for c in v):
+        raise ValueError(f"{what} needs three numbers (x, y, z).")
+    return tuple(float(c) for c in v)
+
+
+class Selector(_Frozen):
+    """A place on the part's surface.
+
+    hole:  the inside of hole number `hole` (1 = the largest);
+    plane: the faces lying on the plane `normal . p = offset_mm`, facing
+           along `normal` (e.g. normal (1, 0, 0), offset 120: the end at x = 120);
+    box:   the faces whose centres are inside `box_min`..`box_max`.
+    """
+
+    kind: Literal["hole", "plane", "box"]
+    hole: int = 1
+    normal: tuple[float, float, float] = (1.0, 0.0, 0.0)
+    offset_mm: float = 0.0
+    box_min: tuple[float, float, float] = (0.0, 0.0, 0.0)
+    box_max: tuple[float, float, float] = (0.0, 0.0, 0.0)
+
+    @model_validator(mode="after")
+    def _selector(self):
+        if self.kind == "hole" and self.hole < 1:
+            raise ValueError("Hole numbers start at 1 (the largest hole).")
+        if self.kind == "plane":
+            n = _vec3(self.normal, "The plane's normal")
+            if math.hypot(*n) < 1e-9:
+                raise ValueError("The plane's normal cannot be (0, 0, 0).")
+            if not math.isfinite(self.offset_mm):
+                raise ValueError("The plane's position must be a number.")
+        if self.kind == "box":
+            lo, hi = _vec3(self.box_min, "The box's low corner"), _vec3(self.box_max, "The box's high corner")
+            if any(a >= b for a, b in zip(lo, hi, strict=True)):
+                raise ValueError("The box's low corner must be below its high corner on every axis.")
+        return self
+
+
+class Fixture(_Frozen):
+    """Where the part is held: every direction (`all`) or one axis."""
+
+    select: Selector
+    fix: Literal["all", "x", "y", "z"] = "all"
+
+
+class Load(_Frozen):
+    """A force on the part, in N, spread over the selected place: by area
+    (`surface`), or as a pin bearing on the side of a hole it pushes
+    against (`pin`)."""
+
+    select: Selector
+    force_n: tuple[float, float, float]
+    kind: Literal["surface", "pin"] = "surface"
+
+    @model_validator(mode="after")
+    def _load(self):
+        f = _vec3(self.force_n, "A load's force")
+        if math.hypot(*f) <= 0:
+            raise ValueError("A load's force cannot be zero.")
+        if self.kind == "pin" and self.select.kind != "hole":
+            raise ValueError("A pin load needs a hole to push in.")
+        return self
+
+
+class LoadCase(_Frozen):
+    name: str = "Load case 1"
+    fixtures: tuple[Fixture, ...]
+    loads: tuple[Load, ...]
+
+    @model_validator(mode="after")
+    def _case(self):
+        if not self.fixtures:
+            raise ValueError(f"{self.name}: hold the part somewhere (add a fixture).")
+        if not self.loads:
+            raise ValueError(f"{self.name}: add a load.")
+        return self
+
+
+class LaminaCard(_Frozen):
+    """Stiffness and strength of one printed fibre layer along (1) and
+    across (2) the fibre. The defaults are typical of continuous carbon in
+    a cured thermoset at about 35 % fibre: `measured` stays False until the
+    values come from tests (the specimen library: D3039, D7264), and every
+    strength figure says so."""
+
+    e1_gpa: float = 60.0
+    e2_gpa: float = 4.0
+    g12_gpa: float = 2.5
+    nu12: float = 0.3
+    nu23: float = 0.4
+    xt_mpa: float = 700.0
+    xc_mpa: float = 350.0
+    yt_mpa: float = 20.0
+    yc_mpa: float = 80.0
+    s_mpa: float = 35.0
+    matrix_e_gpa: float = 3.0
+    measured: bool = False
+
+    @model_validator(mode="after")
+    def _card(self):
+        for name in ("e1_gpa", "e2_gpa", "g12_gpa", "xt_mpa", "xc_mpa", "yt_mpa", "yc_mpa", "s_mpa",
+                     "matrix_e_gpa"):
+            v = getattr(self, name)
+            if not (math.isfinite(v) and v > 0):
+                raise ValueError(f"Lamina {name.split('_')[0].upper()} must be above 0 (got {v:g}).")
+        if not (0.0 <= self.nu12 < 0.5 and 0.0 <= self.nu23 < 0.5):
+            raise ValueError("Lamina Poisson's ratios must be from 0 up to 0.5.")
+        return self
+
+
 class ProcessConfig(_Frozen):
     """Everything one slice needs, apart from the machine profile."""
 
@@ -498,6 +614,10 @@ class ProcessConfig(_Frozen):
     # Hold points: where the stroke stops for a while (a timed dwell), and
     # optionally pauses so the fibre can be cut there (holds.py). Any part.
     hold_points: tuple[HoldPoint, ...] = ()
+    # Load case and lamina card for the built-in analysis (plan E1-E3,
+    # docs/PLAN_STL_ENGINE.md). None = no analysis; slicing ignores both.
+    load_case: LoadCase | None = None
+    lamina: LaminaCard = LaminaCard()
     # Cleaning pauses (holds.py), any part: every `clean_every_m` metres of
     # path and / or every `clean_every_min` minutes of printing, the UV goes
     # off and the head stays where it is for `clean_pause_s` seconds, to
